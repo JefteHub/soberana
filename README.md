@@ -24,7 +24,7 @@
 [release-link]: https://github.com/JefteHub/soberana/releases/latest
 [license-badge]: https://img.shields.io/github/license/JefteHub/soberana?style=for-the-badge&label=licen%C3%A7a
 [license-link]: https://github.com/JefteHub/soberana/blob/main/Copying.txt
-[lidraughts-badge]: https://img.shields.io/badge/lidraughts-~2260-brightgreen?style=for-the-badge
+[lidraughts-badge]: https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Flidraughts.org%2Fapi%2Fuser%2FSoberana&query=%24.perfs.brazilian.rating&label=lidraughts&style=for-the-badge&color=brightgreen&cacheSeconds=3600
 [lidraughts-link]: https://lidraughts.org/@/Soberana
 
 ---
