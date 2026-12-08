@@ -1,0 +1,464 @@
+#include "evaluate.h"
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <sstream>
+#include <vector>
+#if defined(__AVX2__) && defined(__FMA__)
+#include <immintrin.h>
+#define SOB_AVX2 1
+#endif
+
+namespace Soberana::Eval {
+
+// ---------------------------------------------------------------------------
+// NNUE
+// ---------------------------------------------------------------------------
+namespace {
+bool g_nnue = false;
+alignas(64) float W[NNUE_INPUTS][NNUE_HIDDEN];
+alignas(64) float B[NNUE_HIDDEN];
+alignas(64) float OUT[NNUE_HIDDEN];
+float OUT_BIAS = 0;
+
+inline int feature(int color, int type, int sq) { return (color * 2 + type) * 32 + sq; }
+
+// --- v3 ---
+int g_version = 0;
+int V3_H = 0, V3_BUCKETS = 1;
+float V3_SCALE = 400;
+alignas(64) int16_t V3_W[V3_INPUTS][V3_MAX_HIDDEN];
+alignas(64) int16_t V3_B[V3_MAX_HIDDEN];
+alignas(64) int16_t V3_OUT[16][2 * V3_MAX_HIDDEN];
+float V3_OUT_B[16];
+
+// --- v4: pilha oculta por bucket (float), somada a saida direta da v3 ---
+int V4_L1 = 0, V4_L2 = 0;
+std::vector<float> V4_W1, V4_B1, V4_W2, V4_B2, V4_W3, V4_B3;
+// 1a camada em int16 (escala V4_S1), pares de entradas intercalados para madd:
+// [b][par][l1][2]. Mesmo arredondamento do treinador (quantized_eval_v4).
+constexpr float V4_S1 = 4096.0f;
+std::vector<int16_t> V4_W1Q;  // [b][l1][2H], [b][l1], [b][l2][l1], [b][l2], [b][l2], [b]
+
+inline int v3_feature(int persp, int color, int type, int sq) {
+    return ((color == persp ? 0 : 2) + type) * 32 + (persp == WHITE ? sq : 31 - sq);
+}
+
+bool load_v3(std::istream& f) {
+    char magic[4];
+    uint32_t version = 0, hidden = 0, buckets = 0;
+    float scale = 0;
+    if (!f.read(magic, 4) || std::string(magic, 4) != "SNN3") return false;
+    f.read(reinterpret_cast<char*>(&version), 4);
+    f.read(reinterpret_cast<char*>(&hidden), 4);
+    f.read(reinterpret_cast<char*>(&buckets), 4);
+    f.read(reinterpret_cast<char*>(&scale), 4);
+    if (!f || version != 3 || hidden == 0 || hidden > V3_MAX_HIDDEN || hidden % 16 || buckets == 0 || buckets > 16
+        || !(scale > 0))
+        return false;
+    for (int i = 0; i < V3_INPUTS; ++i) f.read(reinterpret_cast<char*>(V3_W[i]), 2 * hidden);
+    f.read(reinterpret_cast<char*>(V3_B), 2 * hidden);
+    for (uint32_t b = 0; b < buckets; ++b) f.read(reinterpret_cast<char*>(V3_OUT[b]), 4 * hidden);
+    f.read(reinterpret_cast<char*>(V3_OUT_B), 4 * buckets);
+    char extra;
+    if (!f || f.read(&extra, 1)) return false;
+    V3_H = int(hidden); V3_BUCKETS = int(buckets); V3_SCALE = scale;
+    return true;
+}
+
+bool load_v4(std::istream& f) {
+    char magic[4];
+    uint32_t version = 0, hidden = 0, buckets = 0, l1 = 0, l2 = 0;
+    float scale = 0;
+    if (!f.read(magic, 4) || std::string(magic, 4) != "SNN4") return false;
+    f.read(reinterpret_cast<char*>(&version), 4);
+    f.read(reinterpret_cast<char*>(&hidden), 4);
+    f.read(reinterpret_cast<char*>(&buckets), 4);
+    f.read(reinterpret_cast<char*>(&scale), 4);
+    f.read(reinterpret_cast<char*>(&l1), 4);
+    f.read(reinterpret_cast<char*>(&l2), 4);
+    if (!f || version != 4 || hidden == 0 || hidden > V3_MAX_HIDDEN || hidden % 16 || buckets == 0 || buckets > 16
+        || !(scale > 0) || l1 == 0 || l1 > 64 || l2 == 0 || l2 > 64)
+        return false;
+    for (int i = 0; i < V3_INPUTS; ++i) f.read(reinterpret_cast<char*>(V3_W[i]), 2 * hidden);
+    f.read(reinterpret_cast<char*>(V3_B), 2 * hidden);
+    for (uint32_t b = 0; b < buckets; ++b) f.read(reinterpret_cast<char*>(V3_OUT[b]), 4 * hidden);
+    f.read(reinterpret_cast<char*>(V3_OUT_B), 4 * buckets);
+    auto rd = [&](std::vector<float>& v, size_t n) { v.resize(n); f.read(reinterpret_cast<char*>(v.data()), 4 * n); };
+    rd(V4_W1, size_t(buckets) * l1 * 2 * hidden); rd(V4_B1, size_t(buckets) * l1);
+    rd(V4_W2, size_t(buckets) * l2 * l1);         rd(V4_B2, size_t(buckets) * l2);
+    rd(V4_W3, size_t(buckets) * l2);              rd(V4_B3, buckets);
+    char extra;
+    if (!f || f.read(&extra, 1)) return false;
+    // Transpoe a 1a camada para [b][entrada][l1]: o laco interno fica sobre os
+    // neuronios (vetoriza sem reordenar somas) e entradas nulas sao puladas.
+    const size_t n = 2 * size_t(hidden);
+    std::vector<float> t(V4_W1.size());
+    for (size_t b = 0; b < buckets; ++b)
+        for (size_t i = 0; i < l1; ++i)
+            for (size_t j = 0; j < n; ++j) t[(b * n + j) * l1 + i] = V4_W1[(b * l1 + i) * n + j];
+    V4_W1.swap(t);
+    V4_W1Q.assign(size_t(buckets) * n * l1, 0);
+    for (size_t b = 0; b < buckets; ++b)
+        for (size_t j = 0; j < n; ++j)
+            for (size_t i = 0; i < l1; ++i) {
+                const float w = V4_W1[(b * n + j) * l1 + i];
+                const long q = std::lround(double(w) * V4_S1);
+                V4_W1Q[((b * (n / 2) + j / 2) * l1 + i) * 2 + (j & 1)] = int16_t(std::clamp<long>(q, -32767, 32767));
+            }
+    std::vector<float> t2(V4_W2.size());  // 2a camada -> [b][entrada l1][l2]
+    for (size_t b = 0; b < buckets; ++b)
+        for (size_t i = 0; i < l2; ++i)
+            for (size_t j = 0; j < l1; ++j) t2[(b * l1 + j) * l2 + i] = V4_W2[(b * l2 + i) * l1 + j];
+    V4_W2.swap(t2);
+    V3_H = int(hidden); V3_BUCKETS = int(buckets); V3_SCALE = scale; V4_L1 = int(l1); V4_L2 = int(l2);
+    return true;
+}
+
+void v3_refresh(const Position& pos, Accumulator& acc) {
+    for (int p = 0; p < COLOR_NB; ++p) {
+        int16_t* a = acc.a[p];
+        for (int j = 0; j < V3_H; ++j) a[j] = V3_B[j];
+        for (int c = 0; c < COLOR_NB; ++c)
+            for (int t = 0; t < PIECE_TYPE_NB; ++t)
+                for (Bitboard b = pos.pieces[c][t]; b;) {
+                    const int16_t* w = V3_W[v3_feature(p, c, t, pop_lsb(b))];
+                    for (int j = 0; j < V3_H; ++j) a[j] += w[j];
+                }
+    }
+}
+
+void v3_update(const Position& parent, const Position& child, const Accumulator& from, Accumulator& to) {
+    int removed[2][16], added[2][16], nr = 0, na = 0;
+    for (int c = 0; c < COLOR_NB; ++c)
+        for (int t = 0; t < PIECE_TYPE_NB; ++t) {
+            const Bitboard before = parent.pieces[c][t], after = child.pieces[c][t];
+            for (Bitboard b = before & ~after; b && nr < 16;) {
+                int s = pop_lsb(b);
+                removed[WHITE][nr] = v3_feature(WHITE, c, t, s);
+                removed[BLACK][nr++] = v3_feature(BLACK, c, t, s);
+            }
+            for (Bitboard b = after & ~before; b && na < 16;) {
+                int s = pop_lsb(b);
+                added[WHITE][na] = v3_feature(WHITE, c, t, s);
+                added[BLACK][na++] = v3_feature(BLACK, c, t, s);
+            }
+        }
+    for (int p = 0; p < COLOR_NB; ++p) {
+        int16_t* a = to.a[p];
+        const int16_t* src = from.a[p];
+        for (int j = 0; j < V3_H; ++j) a[j] = src[j];
+        for (int i = 0; i < nr; ++i) { const int16_t* w = V3_W[removed[p][i]]; for (int j = 0; j < V3_H; ++j) a[j] -= w[j]; }
+        for (int i = 0; i < na; ++i) { const int16_t* w = V3_W[added[p][i]]; for (int j = 0; j < V3_H; ++j) a[j] += w[j]; }
+    }
+}
+
+Value v3_evaluate(const Position& pos, const Accumulator& acc) {
+    const int bucket = std::min(V3_BUCKETS - 1, (pos.count() - 1) * V3_BUCKETS / 24);
+    const int16_t* w = V3_OUT[bucket];
+    const int16_t* us = acc.a[pos.side];
+    const int16_t* them = acc.a[~pos.side];
+    int32_t sum = 0;
+    alignas(64) float x[2 * V3_MAX_HIDDEN];
+    alignas(64) int16_t q16[2 * V3_MAX_HIDDEN];
+    constexpr float INV = float(256.0 / (V3_QA * V3_QA));
+#ifdef SOB_AVX2
+    // SCReLU inteira e saida direta, 8 neuronios por instrucao (mesma conta exata).
+    {
+        __m256i vs = _mm256_setzero_si256();
+        const __m256i zero = _mm256_setzero_si256(), qa = _mm256_set1_epi32(V3_QA), r128 = _mm256_set1_epi32(128);
+        for (int h = 0; h < 2; ++h) {
+            const int16_t* src = h ? them : us;
+            const int16_t* wo = w + h * V3_H;
+            int16_t* qo = q16 + h * V3_H;
+            for (int j = 0; j < V3_H; j += 8) {
+                __m256i a = _mm256_cvtepi16_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + j)));
+                a = _mm256_min_epi32(_mm256_max_epi32(a, zero), qa);
+                const __m256i q = _mm256_srai_epi32(_mm256_add_epi32(_mm256_mullo_epi32(a, a), r128), 8);
+                const __m256i wv = _mm256_cvtepi16_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(wo + j)));
+                vs = _mm256_add_epi32(vs, _mm256_mullo_epi32(q, wv));
+                _mm_storeu_si128(reinterpret_cast<__m128i*>(qo + j),
+                                 _mm_packs_epi32(_mm256_castsi256_si128(q), _mm256_extracti128_si256(q, 1)));
+            }
+        }
+        __m128i s4 = _mm_add_epi32(_mm256_castsi256_si128(vs), _mm256_extracti128_si256(vs, 1));
+        s4 = _mm_add_epi32(s4, _mm_shuffle_epi32(s4, 0x4E));
+        s4 = _mm_add_epi32(s4, _mm_shuffle_epi32(s4, 0xB1));
+        sum = _mm_cvtsi128_si32(s4);
+    }
+    const bool need_x = V4_L1 && V4_L1 != 16;
+#else
+    for (int j = 0; j < V3_H; ++j) {
+        const int32_t v = std::clamp<int32_t>(us[j], 0, V3_QA);
+        const int32_t q = (v * v + 128) >> 8;
+        sum += q * w[j];
+        q16[j] = int16_t(q);
+    }
+    for (int j = 0; j < V3_H; ++j) {
+        const int32_t v = std::clamp<int32_t>(them[j], 0, V3_QA);
+        const int32_t q = (v * v + 128) >> 8;
+        sum += q * w[V3_H + j];
+        q16[V3_H + j] = int16_t(q);
+    }
+    const bool need_x = V4_L1 != 0;
+#endif
+    if (need_x)
+        for (int j = 0; j < 2 * V3_H; ++j) x[j] = float(q16[j]) * INV;
+    float out = float(sum) / (float(V3_QA * V3_QA / 256.0) * V3_QB) + V3_OUT_B[bucket];
+    if (V4_L1) {
+        const int n = 2 * V3_H;
+        float h1[64], h2[64];
+        const float* w1 = V4_W1.data() + size_t(bucket) * n * V4_L1;
+        for (int i = 0; i < V4_L1; ++i) h1[i] = V4_B1[size_t(bucket) * V4_L1 + i];
+        if (V4_L1 == 16) {  // caso usual: tamanho fixo, o compilador gera 2 FMAs AVX por entrada
+            alignas(64) float acc[16];
+            for (int i = 0; i < 16; ++i) acc[i] = h1[i];
+            // So as entradas nao nulas (SCReLU zera boa parte): lista sem desvios.
+            int nz[2 * V3_MAX_HIDDEN], cnt = 0;
+            for (int j = 0; j < n; ++j) { nz[cnt] = j; cnt += x[j] != 0.0f; }
+#ifdef SOB_AVX2
+            // Pares de entradas (j, j+1) em int16; madd faz 2 entradas x 8 saidas
+            // por instrucao. Pula pares nulos. Soma exata em int32.
+            const int16_t* wq = V4_W1Q.data() + size_t(bucket) * (n / 2) * 32;
+            const int32_t* qp = reinterpret_cast<const int32_t*>(q16);
+            int pz[V3_MAX_HIDDEN], pc = 0;
+            for (int p = 0; p < n / 2; ++p) { pz[pc] = p; pc += qp[p] != 0; }
+            __m256i s0 = _mm256_setzero_si256(), s1 = s0, t0 = s0, t1 = s0;
+            int k = 0;
+            for (; k + 2 <= pc; k += 2) {
+                const __m256i v0 = _mm256_set1_epi32(qp[pz[k]]), v1 = _mm256_set1_epi32(qp[pz[k + 1]]);
+                const int16_t* r0 = wq + size_t(pz[k]) * 32;
+                const int16_t* r1 = wq + size_t(pz[k + 1]) * 32;
+                s0 = _mm256_add_epi32(s0, _mm256_madd_epi16(_mm256_loadu_si256((const __m256i*)r0), v0));
+                s1 = _mm256_add_epi32(s1, _mm256_madd_epi16(_mm256_loadu_si256((const __m256i*)(r0 + 16)), v0));
+                t0 = _mm256_add_epi32(t0, _mm256_madd_epi16(_mm256_loadu_si256((const __m256i*)r1), v1));
+                t1 = _mm256_add_epi32(t1, _mm256_madd_epi16(_mm256_loadu_si256((const __m256i*)(r1 + 16)), v1));
+            }
+            for (; k < pc; ++k) {
+                const __m256i v0 = _mm256_set1_epi32(qp[pz[k]]);
+                const int16_t* r0 = wq + size_t(pz[k]) * 32;
+                s0 = _mm256_add_epi32(s0, _mm256_madd_epi16(_mm256_loadu_si256((const __m256i*)r0), v0));
+                s1 = _mm256_add_epi32(s1, _mm256_madd_epi16(_mm256_loadu_si256((const __m256i*)(r0 + 16)), v0));
+            }
+            s0 = _mm256_add_epi32(s0, t0); s1 = _mm256_add_epi32(s1, t1);
+            alignas(32) int32_t si[16];
+            _mm256_store_si256((__m256i*)si, s0); _mm256_store_si256((__m256i*)(si + 8), s1);
+            // madd intercala as saidas: [j][i][2] -> cada int32 de s0 e a saida i
+            constexpr float K1 = INV / V4_S1;
+            for (int i = 0; i < 16; ++i) h1[i] = acc[i] + float(si[i]) * K1;
+#else
+            for (int k = 0; k < cnt; ++k) {
+                const int j = nz[k];
+                const float xj = x[j];
+                const float* r = w1 + size_t(j) * 16;
+                for (int i = 0; i < 16; ++i) acc[i] += r[i] * xj;
+            }
+            for (int i = 0; i < 16; ++i) h1[i] = acc[i];
+#endif
+        } else {
+            for (int j = 0; j < n; ++j) {
+                const float xj = x[j];
+                const float* r = w1 + size_t(j) * V4_L1;
+                for (int i = 0; i < V4_L1; ++i) h1[i] += r[i] * xj;
+            }
+        }
+        for (int i = 0; i < V4_L1; ++i) h1[i] = std::clamp(h1[i], 0.0f, 1.0f);
+        const float* w2 = V4_W2.data() + size_t(bucket) * V4_L1 * V4_L2;  // [l1][l2]
+        for (int i = 0; i < V4_L2; ++i) h2[i] = V4_B2[size_t(bucket) * V4_L2 + i];
+        for (int j = 0; j < V4_L1; ++j) {  // laco interno sobre as saidas: vetoriza
+            const float hj = h1[j];
+            const float* r = w2 + size_t(j) * V4_L2;
+            for (int i = 0; i < V4_L2; ++i) h2[i] += r[i] * hj;
+        }
+        for (int i = 0; i < V4_L2; ++i) h2[i] = std::clamp(h2[i], 0.0f, 1.0f);
+        float t = V4_B3[bucket];
+        for (int i = 0; i < V4_L2; ++i) t += V4_W3[size_t(bucket) * V4_L2 + i] * h2[i];
+        out += t;
+    }
+    return Value(std::clamp(out * V3_SCALE, -20000.0f, 20000.0f));
+}
+}
+
+int nnue_version() { return g_version; }
+
+namespace {
+bool load_binary(const std::string& bytes) {
+    { std::istringstream f(bytes, std::ios::binary); if (load_v3(f)) { V4_L1 = V4_L2 = 0; g_version = 3; g_nnue = true; return true; } }
+    { std::istringstream f(bytes, std::ios::binary); if (load_v4(f)) { g_version = 4; g_nnue = true; return true; } }
+    return false;
+}
+}
+
+bool load_nnue_memory(const unsigned char* data, size_t size) {
+    return load_binary(std::string(reinterpret_cast<const char*>(data), size));
+}
+
+bool load_nnue(const std::string& path) {
+    {
+        std::ifstream b(path, std::ios::binary);
+        std::ostringstream ss;
+        ss << b.rdbuf();
+        if (b && load_binary(ss.str())) return true;
+    }
+    std::ifstream f(path);
+    std::string magic;
+    int inputs = 0, hidden = 0;
+    if (!(f >> magic >> inputs >> hidden) || magic != "SNNUE1" || inputs != NNUE_INPUTS || hidden != NNUE_HIDDEN)
+        return false;
+    auto read = [&](float& v) { return bool(f >> v) && std::isfinite(v) && std::abs(v) < 100; };
+    for (auto& row : W) for (auto& v : row) if (!read(v)) return false;
+    for (auto& v : B) if (!read(v)) return false;
+    for (auto& v : OUT) if (!read(v)) return false;
+    if (!read(OUT_BIAS)) return false;
+    std::string extra;
+    if (f >> extra) return false;
+    g_nnue = true;
+    g_version = 1;
+    return true;
+}
+
+bool nnue_enabled() { return g_nnue; }
+void disable_nnue() { g_nnue = false; g_version = 0; }
+
+void nnue_refresh(const Position& pos, Accumulator& acc) {
+    if (g_version >= 3) { v3_refresh(pos, acc); return; }
+    std::copy(B, B + NNUE_HIDDEN, acc.v);
+    for (int c = 0; c < COLOR_NB; ++c)
+        for (int t = 0; t < PIECE_TYPE_NB; ++t)
+            for (Bitboard b = pos.pieces[c][t]; b;) {
+                const float* w = W[feature(c, t, pop_lsb(b))];
+                for (int j = 0; j < NNUE_HIDDEN; ++j) acc.v[j] += w[j];
+            }
+}
+
+void nnue_update(const Position& parent, const Position& child, const Accumulator& from, Accumulator& to) {
+    if (g_version >= 3) { v3_update(parent, child, from, to); return; }
+    std::copy(from.v, from.v + NNUE_HIDDEN, to.v);
+    for (int c = 0; c < COLOR_NB; ++c)
+        for (int t = 0; t < PIECE_TYPE_NB; ++t) {
+            const Bitboard before = parent.pieces[c][t], after = child.pieces[c][t];
+            for (Bitboard b = before & ~after; b;) {
+                const float* w = W[feature(c, t, pop_lsb(b))];
+                for (int j = 0; j < NNUE_HIDDEN; ++j) to.v[j] -= w[j];
+            }
+            for (Bitboard b = after & ~before; b;) {
+                const float* w = W[feature(c, t, pop_lsb(b))];
+                for (int j = 0; j < NNUE_HIDDEN; ++j) to.v[j] += w[j];
+            }
+        }
+}
+
+namespace {
+Value nnue_evaluate(const Position& pos, const Accumulator& acc) {
+    const float* side = W[128 + int(pos.side)];
+    const float clock = std::clamp<int>(pos.halfmoves, 0, 40) / 40.0f;
+    const float* cw = W[130];
+    float value = OUT_BIAS;
+    for (int j = 0; j < NNUE_HIDDEN; ++j)
+        value += OUT[j] * std::clamp(acc.v[j] + side[j] + clock * cw[j], 0.0f, 1.0f);
+    int score = int(std::lround(std::clamp(value * 200.0f, -2000.0f, 2000.0f)));
+    return pos.side == WHITE ? score : -score;
+}
+
+// ---------------------------------------------------------------------------
+// Personalidade (bots do app): termos pequenos, limitados a +-40.
+// ---------------------------------------------------------------------------
+int g_aggression = 0, g_promotion = 0, g_blockade = 0, g_positional = 0;
+
+int personality_term(const Position& p) {
+    if (!(g_aggression || g_promotion || g_blockade || g_positional)) return 0;
+    const int own = p.side, opp = 1 - own;
+    int aggr = 0, promo = 0, block = 0, posi = 0;
+    for (int s = 0; s < 32; ++s) {
+        Bitboard b = bit(s);
+        bool om = p.pieces[own][MAN] & b, ok = p.pieces[own][KING] & b;
+        bool em = p.pieces[opp][MAN] & b, ek = p.pieces[opp][KING] & b;
+        if (!(om || ok || em || ek)) continue;
+        int r = row_of(s), c = col_of(s);
+        if (om) {
+            int adv = own == WHITE ? 7 - r : r;
+            if (adv >= 4) promo += adv - 3;
+            if (adv >= 6) promo += 3;
+            if (adv <= 1) block += 2;
+            if (c == 0 || c == 7) block += 1;
+            if (c >= 2 && c <= 5) posi += 1;
+            const int dr[4] = {-1, -1, 1, 1}, dc[4] = {-1, 1, -1, 1};
+            for (int d = 0; d < 4; ++d) {
+                int s2 = make_square(r + dr[d], c + dc[d]);
+                if (s2 >= 0 && (p.by_color(Color(opp)) & bit(s2))) aggr += 1;
+            }
+        }
+        if (ok) { aggr += 2; posi += (c >= 2 && c <= 5) ? 2 : 0; }
+        if (em) {
+            int adv = opp == WHITE ? 7 - r : r;
+            if (adv >= 5) block += 2;
+            int fdr = opp == WHITE ? -1 : 1;
+            int blocked = 0;
+            for (int dc = -1; dc <= 1; dc += 2) {
+                int s2 = make_square(r + fdr, c + dc);
+                if (s2 < 0 || (p.occupied() & bit(s2))) blocked++;
+            }
+            block += blocked;
+        }
+        if (ek) aggr += 2;
+    }
+    int t = g_aggression * aggr + g_promotion * promo + g_blockade * block + g_positional * posi;
+    return std::clamp(t, -40, 40);
+}
+}  // namespace
+
+void set_personality(int a, int p, int b, int pos) { g_aggression = a; g_promotion = p; g_blockade = b; g_positional = pos; }
+
+// ---------------------------------------------------------------------------
+// Classica (porta fiel de engine_dev/position.cpp)
+// ---------------------------------------------------------------------------
+Value classical(const Position& pos) {
+    int score = 0;
+    for (int color = 0; color < 2; ++color)
+        for (int type = 0; type < 2; ++type)
+            for (Bitboard rem = pos.pieces[color][type]; rem;) {
+                int s = pop_lsb(rem), r = row_of(s), c = col_of(s), value;
+                if (type == MAN) {
+                    int adv = color == WHITE ? 7 - r : r;
+                    value = 100 + adv * 6;
+                    if (c == 0 || c == 7) {
+                        value -= 15;
+                        if (adv == 6) value += 40;
+                        else if (adv == 5) value += 20;
+                    } else {
+                        if (adv == 6) value += 130;
+                        else if (adv == 5) value += 45;
+                    }
+                    if (c >= 2 && c <= 5 && (r == 3 || r == 4)) value += 20;
+                    if (adv == 0 && (c == 1 || c == 3 || c == 5)) value += 15;
+                } else {
+                    value = 650;
+                    if (r + c == 7) value += 60;
+                    if (r >= 2 && r <= 5 && c >= 2 && c <= 5) value += 30;
+                }
+                score += color == WHITE ? value : -value;
+            }
+    const int wk = popcount(pos.pieces[WHITE][KING]), bk = popcount(pos.pieces[BLACK][KING]);
+    const int total = pos.count();
+    if (wk > 0 && bk == 0) score += (300 + (total >= 8 ? 250 : 0)) * wk;
+    else if (bk > 0 && wk == 0) score -= (300 + (total >= 8 ? 250 : 0)) * bk;
+    return pos.side == WHITE ? score : -score;
+}
+
+Value evaluate(const Position& pos, const Accumulator* acc) {
+    if (g_nnue) {
+        if (g_version >= 3) {
+            if (acc) return v3_evaluate(pos, *acc) + personality_term(pos);
+            Accumulator local;
+            v3_refresh(pos, local);
+            return v3_evaluate(pos, local) + personality_term(pos);
+        }
+        if (acc) return nnue_evaluate(pos, *acc) + personality_term(pos);
+        Accumulator local;
+        nnue_refresh(pos, local);
+        return nnue_evaluate(pos, local) + personality_term(pos);
+    }
+    return classical(pos) + personality_term(pos);
+}
+
+}  // namespace Soberana::Eval
