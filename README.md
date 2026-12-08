@@ -1,8 +1,31 @@
-# Soberana
+<div align="center">
 
-**Engine de damas brasileiras (8x8) com rede neural NNUE, busca no estilo Stockfish e tablebases com a contagem oficial de empate.**
+  <img src="assets/soberana-logo.png" width="160" alt="Soberana">
 
-*Brazilian draughts engine (8x8, international rules) with an NNUE evaluation, a Stockfish-style search and endgame tablebases that respect the official FMJD draw-counting rules. English summary below.*
+  <h3>Soberana</h3>
+
+  Engine de damas brasileiras (8x8) com rede neural NNUE, busca no estilo Stockfish e tablebases com a contagem oficial de empate.
+  <br>
+  <em>Brazilian draughts engine (8x8, international rules) with NNUE evaluation, Stockfish-style search and FMJD-compliant endgame tablebases.</em>
+  <br><br>
+  <a href="https://github.com/JefteHub/soberana/releases/latest"><strong>Baixar / Download »</strong></a>
+  <br><br>
+  <a href="https://lidraughts.org/@/Soberana">Lidraughts</a> ·
+  <a href="https://github.com/JefteHub/soberana/issues">Reportar problema / Report bug</a>
+  <br><br>
+
+  [![Release][release-badge]][release-link]
+  [![License][license-badge]][license-link]
+  [![Lidraughts][lidraughts-badge]][lidraughts-link]
+
+</div>
+
+[release-badge]: https://img.shields.io/github/v/release/JefteHub/soberana?style=for-the-badge&label=vers%C3%A3o
+[release-link]: https://github.com/JefteHub/soberana/releases/latest
+[license-badge]: https://img.shields.io/github/license/JefteHub/soberana?style=for-the-badge&label=licen%C3%A7a
+[license-link]: https://github.com/JefteHub/soberana/blob/main/Copying.txt
+[lidraughts-badge]: https://img.shields.io/badge/lidraughts-~2260-brightgreen?style=for-the-badge
+[lidraughts-link]: https://lidraughts.org/@/Soberana
 
 ---
 
