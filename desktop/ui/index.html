@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soberana</title>
+<link rel="icon" href="soberana.png">
+<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="telas.css">
+</head>
+<body class="iniciando">
+<nav class="trilho" role="tablist" aria-label="Áreas do programa">
+  <img class="logo" src="soberana.png" alt="Soberana">
+  <button role="tab" data-aba="jogar" title="Jogar" aria-label="Jogar"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5.5"/><circle cx="15" cy="15" r="5.5"/></svg></button>
+  <button role="tab" data-aba="analisar" title="Analisar" aria-label="Analisar"><svg class="ic" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 12l2-3 2 2 2-3"/></svg></button>
+  <button role="tab" data-aba="puzzles" title="Puzzles" aria-label="Puzzles"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8h4.2a2.3 2.3 0 1 1 4.4 0H17v4.2a2.3 2.3 0 1 1 0 4.4V21H4z"/></svg></button>
+  <button role="tab" data-aba="estudos" title="Estudos" aria-label="Estudos"><svg class="ic" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 4.5v14C7 18.5 10 19 12 20.5c2-1.5 5-2 8.5-2v-14C17 4.5 14 5 12 6.5zM12 6.5v14"/></svg></button>
+  <button role="tab" data-aba="busca" title="Busca avançada" aria-label="Busca avançada"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 11h7M4 16h5"/><circle cx="15.5" cy="14.5" r="4"/><path d="M18.5 17.5L21 20"/></svg></button>
+  <span class="vao"></span>
+  <button role="tab" data-aba="sobre" title="Informações" aria-label="Informações"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.5v.2"/></svg></button>
+  <button id="abre-ajustes" title="Ajustes" aria-label="Ajustes"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+</nav>
+
+<section class="pagina" id="temas" aria-label="Temas de puzzles" hidden></section>
+
+<section class="pagina" id="pagina" hidden></section>
+
+<aside id="origem" hidden aria-label="Informações"></aside>
+<main class="palco" aria-label="Tabuleiro">
+  <div class="jogador" id="lado-cima"></div>
+  <div class="quadro">
+    <div class="barra" id="barra" aria-hidden="true"><i id="barra-nivel"></i><b id="barra-nota"></b></div>
+    <svg id="tab" viewBox="0 0 800 800" role="application" aria-label="Tabuleiro de damas"></svg>
+    <button id="puxador" title="Arraste para mudar o tamanho do tabuleiro" aria-label="Mudar o tamanho do tabuleiro"><svg viewBox="0 0 16 16"><path d="M15 3L3 15M15 8l-7 7M15 13l-2 2"/></svg></button>
+  </div>
+  <div class="jogador" id="lado-baixo"></div>
+</main>
+
+<aside class="direita">
+  <div class="painel" id="painel"></div>
+  <div class="navega">
+    <button data-acao="inicio" title="Início (seta para cima)" aria-label="Ir para o início"><svg class="ic" viewBox="0 0 24 24"><path d="M5 5v14M19 5l-8 7 8 7z"/></svg></button>
+    <button data-acao="volta" title="Lance anterior (seta para a esquerda)" aria-label="Lance anterior"><svg class="ic" viewBox="0 0 24 24"><path d="M16 4l-9 8 9 8 2-2-7-6 7-6z"/></svg></button>
+    <button data-acao="avanca" title="Próximo lance (seta para a direita)" aria-label="Próximo lance"><svg class="ic" viewBox="0 0 24 24"><path d="M8 4l9 8-9 8-2-2 7-6-7-6z"/></svg></button>
+    <button data-acao="final" title="Fim (seta para baixo)" aria-label="Ir para o fim"><svg class="ic" viewBox="0 0 24 24"><path d="M19 5v14M5 5l8 7-8 7z"/></svg></button>
+    <button data-acao="setas" title="Setas da engine (S)" aria-label="Setas da engine"><svg class="ic" viewBox="0 0 24 24"><path d="M5 19L18 6M9 6h9v9"/></svg></button>
+    <button data-acao="ameaca" title="Mostrar a ameaça do adversário (T)" aria-label="Mostrar ameaça"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+    <button data-acao="gira" title="Girar o tabuleiro (F)" aria-label="Girar o tabuleiro"><svg class="ic" viewBox="0 0 24 24"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg></button>
+  </div>
+  <div class="rodape" id="estado">Ligando a engine</div>
+</aside>
+
+<div id="aviso" role="status"></div>
+
+<dialog id="boas" aria-labelledby="boas-titulo">
+  <button id="pula">Pular</button>
+  <svg viewBox="0 0 800 800" id="amostra" role="img" aria-label="Prévia do tabuleiro"></svg>
+  <section>
+    <h1 id="boas-titulo" tabindex="-1" autofocus>Soberana</h1>
+    <div id="checagem">
+      <progress id="andamento" max="5" value="0" aria-label="Preparação"></progress>
+      <p id="etapa" role="status"></p>
+      <div id="falha-inicial" hidden><p role="alert" id="causa"></p><button id="repete">Tentar novamente</button></div>
+    </div>
+    <div id="escolhas">
+      <fieldset><legend>Tabuleiro</legend><div id="tema-inicial"></div></fieldset>
+      <fieldset><legend>Nível da Soberana</legend><div id="nivel-inicial"></div></fieldset>
+      <div class="atalhos">
+        <button data-destino="jogar">Jogar</button>
+        <button data-destino="analisar">Analisar</button>
+        <button data-destino="puzzles">Resolver puzzles</button>
+      </div>
+    </div>
+  </section>
+</dialog>
+<dialog id="ajustes">
+  <form method="dialog">
+    <h2>Ajustes</h2>
+    <h3>Aparência e som</h3>
+    <label class="linha">Tabuleiro
+      <select id="aj-tema"><option value="lidraughts">Cinza-azulado</option><option value="verde">Verde</option><option value="madeira">Madeira</option><option value="grafite">Grafite</option></select></label>
+    <label class="linha">Som das peças <input id="aj-som" type="checkbox"></label>
+    <label class="linha">Marcar captura obrigatória <input id="aj-obriga" type="checkbox"></label>
+    <label class="linha">Jogar automaticamente o único lance legal <input id="aj-unico" type="checkbox"></label>
+    <h3>Soberana</h3>
+    <label class="linha">Processadores para a engine <input id="aj-threads" type="number" min="1" max="64"></label>
+    <label class="linha">Memória da engine (MB) <input id="aj-hash" type="number" min="16" max="4096" step="16"></label>
+    <label class="linha">Tempo por lance na revisão
+      <select id="aj-revisao"><option value="300">0,3 s</option><option value="1000">1 s</option><option value="2000">2 s</option><option value="3000">3 s</option><option value="5000">5 s</option><option value="10000">10 s</option></select></label>
+    <div class="botoes"><button type="submit" value="boas">Boas-vindas</button><button class="forte">Pronto</button></div>
+  </form>
+</dialog>
+
+<dialog id="colar">
+  <form method="dialog">
+    <h2>Colar partida ou posição</h2>
+    <label for="colar-texto">PDN, lista de lances ou FEN</label>
+    <textarea id="colar-texto" rows="9" spellcheck="false" placeholder="1. c3-d4 d6-c5 2. b2-c3"></textarea>
+    <div class="botoes"><button value="ok" class="forte">Abrir</button><button value="">Cancelar</button></div>
+  </form>
+</dialog>
+
+<dialog id="form"></dialog>
+
+<div id="previa" hidden aria-hidden="true"><svg viewBox="0 0 800 800"></svg></div>
+<script src="regras.js"></script>
+<script src="aberturas.js"></script>
+<script src="partidas.js"></script>
+<script src="motor.js"></script>
+<script src="tabuleiro.js"></script>
+<script src="revisao.js"></script>
+<script src="lances.js"></script>
+<script src="relogio.js"></script>
+<script src="boas.js"></script>
+<script src="estudos.js"></script>
+<script src="editor.js"></script>
+<script src="busca.js"></script>
+<script src="sobre.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

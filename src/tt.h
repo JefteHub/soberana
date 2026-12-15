@@ -47,6 +47,17 @@ struct TTEntry {
 
     void save(Key k, Value v, bool pv, Bound b, Depth d, Move m, Value ev, uint8_t generation8);
     uint8_t relative_age(uint8_t generation8) const;
+
+    // Assinatura guardada na entrada: bits da chave que NAO escolhem o cluster.
+    // Com a multiplicacao alta o cluster sai dos bits altos (assinatura = bits
+    // baixos); com o resto da divisao sai dos baixos (assinatura = bits altos).
+    static uint32_t signature(Key k) {
+#if defined(__SIZEOF_INT128__) && !defined(TT_OLD)
+        return uint32_t(k);
+#else
+        return uint32_t(k >> 32);
+#endif
+    }
 };
 static_assert(sizeof(TTEntry) == 16, "TTEntry deve ter 16 bytes");
 
@@ -71,6 +82,9 @@ public:
     void prefetch(Key key) const;
     int hashfull() const;  // por mil
 
+#ifdef TT_DIAG
+    const TTEntry* base() const { return table[0].entry; }
+#endif
 private:
     TTCluster* first_entry(Key key) const {
 #if defined(__SIZEOF_INT128__)
@@ -86,5 +100,12 @@ private:
 };
 
 extern TranspositionTable TT;
+
+#ifdef TT_DIAG
+// Diagnostico (1 thread): chave completa em paralelo, para contar acertos falsos.
+struct TTDiag { uint64_t probes = 0, hits = 0, falseHits = 0, falseCuts = 0; bool lastFalse = false; };
+extern TTDiag ttDiag;
+Key& tt_full_key(const TTEntry* e);
+#endif
 
 }  // namespace Soberana

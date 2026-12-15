@@ -1,0 +1,245 @@
+/* Telas da versão 0.4: revisão, editor, estudos, busca e informações. */
+.barra.sumida {visibility:hidden}
+.trilho .vao {flex:1}
+.trilho #abre-ajustes {margin-top:0}
+.disco {flex:none}
+.mais {background:none;color:var(--fraco);padding:4px 8px;letter-spacing:1px;flex:none}
+.cartao.comandos,.comandos {display:grid;gap:2px}
+.comandos button {display:flex;align-items:center;gap:12px;background:none;text-align:left;padding:8px 10px;font-size:15px;color:#dfe3e8}
+.comandos button:hover:not(:disabled) {background:var(--alto)}
+.comandos .ic {color:#9fb3c8;flex:none}
+.cartao.comandos {padding:8px;border:0}
+.cartao.comandos>*+* {margin:0}
+
+/* revisar a partida */
+.revisar {border:0;border-radius:8px;padding:0 20px 20px;overflow:hidden}
+.cena {position:relative;height:clamp(92px,15vh,140px);margin:0 -20px 18px;background:#1b3a59}
+.cena svg:not(.selinho) {position:absolute;inset:0;width:100%;height:100%;display:block}
+.cena path {fill:#e9eef3}
+.cena i {position:absolute;transform:translate(-50%,-50%)}
+.cena .selinho {display:block;width:34px;height:34px;margin:0;filter:drop-shadow(0 2px 4px #0006)}
+.cena b {position:absolute;width:12px;height:12px;border-radius:50%;background:#4dabf7;box-shadow:0 0 0 4px #4dabf755;transform:translate(-50%,-50%)}
+.revisar h2 {font-size:23px;letter-spacing:-.3px}
+.revisar p {margin-top:6px;color:#bcc3cc;font-size:15px;max-width:56ch}
+.quem {display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap}
+.quem span {display:flex;align-items:center;min-width:0}
+.quem b {color:var(--forte);font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quem .disco {width:16px;height:16px}
+.quem small {margin-left:auto;font-size:14px;color:var(--fraco)}
+.ritmos {display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ritmos button {display:grid;gap:1px;padding:10px 6px;border-radius:6px}
+.ritmos b {font-size:14px;font-weight:600;color:var(--forte)}
+.ritmos span {font-size:13px;color:var(--fraco);font-variant-numeric:tabular-nums}
+.ritmos [aria-pressed=true] span {color:#cfe4fa}
+.grande {width:100%;padding:13px;font-size:16px;font-weight:600;border-radius:6px}
+.revisar .falta-partida {color:var(--forte)}
+.andou {display:flex;align-items:center;gap:18px}
+.andou output {font-size:42px;line-height:1;font-weight:700;letter-spacing:-1.5px;color:var(--forte);font-variant-numeric:tabular-nums;min-width:2.4em}
+#andou progress {appearance:none;display:block;height:6px;margin-top:16px}
+#andou progress::-webkit-progress-bar {background:#373b42;border-radius:3px;overflow:hidden}
+#andou progress::-webkit-progress-value {background:var(--azul-c)}
+.revisar>#andou {margin:0}
+
+/* placar da revisão: brancas e pretas com o mesmo peso */
+.placar {table-layout:fixed}
+.placar th:nth-child(2) {width:50%}
+.placar tr:first-child th,.placar th {padding:4px 0 8px;text-align:center;color:#c6ccd4;font-weight:600;border:0}
+.placar th .disco {width:13px;height:13px;margin:0 7px} 
+.placar td:first-child,.placar td:last-child {width:auto;text-align:center;font-size:16px;font-weight:700;color:#fff}
+.placar td:nth-child(2) {width:auto;text-align:left;padding-left:14%}
+.placar td.zero {color:#6f7681!important;font-weight:400}
+
+/* editor de posição */
+.montando .jogador {height:68px;padding-left:26px}
+.montando .paleta {width:100%;justify-content:center;gap:4px}
+.montando .paleta button {width:62px;height:58px;padding:6px;border-radius:5px;background:#3a4047;display:grid;place-items:center;color:#d7dde4}
+.montando .paleta button:hover {background:#4a525b}
+.montando .paleta button[aria-pressed=true] {background:#2b7a3d;box-shadow:none;color:#fff}
+.montando .paleta svg.ic {width:32px;height:32px}
+.montando .peca {cursor:pointer}
+.editor {border:0}
+.editor select {width:100%;padding:9px 10px;border:0;background:var(--alto)}
+.editor .escolha button {padding:10px 4px;font-weight:600}
+.campo-fen {display:flex;align-items:center;gap:10px}
+.campo-fen input {flex:1;min-width:0;border:0;border-radius:4px;background:var(--fundo);color:var(--forte);padding:9px 10px;font-size:14px;user-select:text}
+.campo-fen button {padding:8px}
+
+/* campos das páginas e dos formulários */
+.pagina input:not([type=checkbox]),.pagina select,#form input:not([type=radio]),#form select,#form textarea,.notas input,.notas textarea {border:0;border-radius:4px;background:var(--alto);color:var(--forte);padding:8px 10px;width:100%;min-width:0;user-select:text}
+.notas input,.notas textarea {background:var(--fundo)}
+::placeholder {color:#8c939d}
+#form {width:min(520px,94vw);max-height:92vh;overflow:auto}
+#form label:not(.icones label) {display:grid;gap:5px;color:#c6ccd4}
+#form [role=alert]:empty {display:none}
+#form .botoes {justify-content:flex-end;margin-top:4px}
+.icones {display:flex;flex-wrap:wrap;gap:4px;border:0;padding:0;margin:0}
+.icones legend {padding:0;margin-bottom:5px;color:#c6ccd4}
+.icones label {position:relative;width:44px;height:44px;display:grid;place-items:center;border-radius:5px;cursor:pointer;color:#9aa3ae}
+.icones label:hover {background:var(--alto)}
+.icones label:has(:checked) {background:#1b4b7a;color:#fff}
+.icones label:has(:focus-visible) {outline:2px solid var(--azul-c)}
+.icones input {position:absolute;opacity:0}
+.ic-estudo {width:30px;height:30px;flex:none}
+
+/* lista de estudos */
+.pg-topo .botoes {margin-left:auto}
+.pg-filtro input {flex:1}
+.pg-filtro select {width:auto}
+.etiquetas {display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.etiquetas button {padding:4px 12px;border-radius:14px}
+.estudos {display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px;margin-top:22px}
+.estudos article {position:relative;display:flex}
+.estudos article>button:first-child {flex:1;min-width:0;display:grid;grid-template-columns:46px minmax(0,1fr);gap:16px;text-align:left;align-items:start;align-content:start;background:var(--cartao);border-radius:8px;padding:18px 44px 16px 18px}
+.estudos article>button:first-child:hover {background:#282a2f}
+.estudos .ic-estudo {width:46px;height:46px;color:#8fb6da}
+.estudos strong {font-size:18px;line-height:1.3;color:var(--forte);font-weight:600;overflow-wrap:anywhere}
+.estudos p {color:var(--texto);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.estudos ul {list-style:none;margin:10px 0;padding:0;color:var(--texto)}
+.estudos li {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.estudos span {font-size:13px;color:var(--fraco)}
+.estudos .mais {position:absolute;right:8px;top:12px}
+.vazio {display:grid;justify-items:center;text-align:center;gap:12px;padding:9vh 20px}
+.vazio .ic-estudo {width:92px;height:92px;color:#8fb6da}
+.vazio h2 {margin:8px 0 0;font-size:26px;font-weight:600}
+.vazio p {max-width:58ch;font-size:16px;color:#bcc3cc}
+.vazio .botoes {margin-top:10px}
+
+/* estudo aberto */
+body.estudando {--esp-p:clamp(12px,1vw,18px);grid-template-columns:52px clamp(200px,calc((100vw - var(--lado) - 104px)*.36),310px) calc(var(--lado) + 52px) minmax(0,1fr)}
+.estudando .cartao {border:0;border-radius:7px}
+.estudando .direita {padding-right:14px}
+.estudando #origem {display:flex;flex-direction:column;overflow:hidden}
+.estudando .cab-estudo {flex:none}
+.montando .navega {display:none}
+.cab-estudo .titulo-tema h2 {flex:1;min-width:0}
+#origem button.mais {padding:2px 6px;color:var(--fraco)}
+.cab-estudo .descricao {white-space:pre-wrap}
+#origem .capitulos {padding:8px;min-height:0;display:flex;flex-direction:column}
+.capitulos ol {list-style:none;margin:0;padding:0;overflow:auto;min-height:0}
+.capitulos li {display:flex;align-items:center;border-radius:5px}
+.capitulos li:hover {background:#2a2d32}
+.capitulos li.aqui {background:#1d4d86}
+#origem .capitulos li>button:first-child {flex:1;min-width:0;display:flex;gap:10px;padding:8px 4px 8px 8px;color:#e1e5ea;font-size:15px;overflow-wrap:anywhere}
+.capitulos li span {color:#97a3b0;min-width:1.3em;text-align:right;font-variant-numeric:tabular-nums}
+.capitulos li.aqui span {color:#bcd6f0}
+#origem .capitulos .novo {margin-top:6px;padding:8px 10px;flex:none}
+.modo-cap {flex:none}
+.modo-cap button {font-weight:600;padding:9px}
+.aviso-cap {flex:none;background:#2a3340;color:#dbe6f2;border-radius:7px;padding:11px 14px;white-space:pre-wrap}
+.estudando .motor-pe,.motor.pausado #linhas,.motor.pausado .prog {display:none}
+.estudando .pv {height:34px;padding:4px 12px}
+.estudando #linhas {min-height:0!important}
+.estudando .partida {min-height:150px}
+.estudando .lances {font-size:15px}
+.coment {grid-column:1/-1;white-space:pre-wrap;line-height:1.45;padding:5px 10px 8px;color:#c3ccd6;user-select:text;overflow-wrap:anywhere}
+.lances em {font-style:normal;font-weight:700;margin-left:3px}
+.notas {padding:0}
+.notas .corpo {padding:12px 14px 14px;margin:0;max-height:min(34vh,300px);overflow:auto}
+.notas .corpo>*+* {margin-top:10px}
+.notas .corpo h3 {font-size:14px;margin-top:14px}
+.notas .corpo h3:first-child {margin-top:0}
+.notas .guias button {padding:9px 2px;font-size:14px}
+.notas label {display:grid;gap:5px;color:#c6ccd4}
+.marcas {display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px}
+.marcas button {display:flex;align-items:center;gap:8px;text-align:left;padding:6px 8px;background:none;font-size:14px}
+.marcas button>b {min-width:26px;font-size:16px;text-align:center;color:#fff}
+.marcas .selinho {width:26px;height:26px;margin:0}
+.marcas button[aria-pressed=true] {background:#1b4b7a}
+.marcas.rapidas {display:flex;flex-wrap:wrap;gap:2px}
+.marcas.rapidas button {padding:5px;border-radius:50%}
+#menu .marcas.rapidas {width:196px;padding:3px}
+#menu .marcas.rapidas button {width:auto}
+.dados-cap {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.leitura {padding:18px 20px}
+.leitura .fala {align-items:flex-start;gap:14px}
+.leitura .fala .selinho,.leitura .fala .disco {width:36px;height:36px;margin:0}
+.leitura .fala strong {font-size:19px;line-height:1.35}
+.leitura .fala p {font-size:16px;line-height:1.55;margin-top:3px;white-space:pre-wrap;user-select:text;color:#d3d9e0}
+.leitura strong.errado {color:#ff8a8a}
+.leitura .botoes {margin-top:18px}
+.leitura .botoes button {padding:10px 16px;font-weight:600}
+
+/* símbolos no tabuleiro */
+.ult.m3 {fill:#20B08A;opacity:.6} .ult.m201,.ult.m1,.ult.m203 {fill:#9BC700;opacity:.45} .ult.m5 {fill:#9a7de0;opacity:.5}
+.ult.m6 {fill:#E0B020;opacity:.5} .ult.m2 {fill:#E8832A;opacity:.55} .ult.m4 {fill:var(--verm);opacity:.55} .ult.m202 {fill:#AF65CF;opacity:.5} .ult.m22 {fill:#7d8794;opacity:.55}
+
+/* busca */
+.pagina:has(.busca) {padding:0;overflow:hidden}
+.pagina>.busca {max-width:none;height:100%;display:grid;grid-template-columns:clamp(330px,29vw,420px) minmax(0,1fr)}
+.filtros {overflow:auto;padding:24px 22px 24px 28px;background:var(--cartao)}
+.filtros h1 {margin-bottom:20px}
+.filtros section {display:grid;grid-template-columns:minmax(104px,.72fr) minmax(0,1fr);gap:8px 12px;align-items:center;margin-bottom:26px}
+.filtros label {color:#c6ccd4}
+.filtros .inteira {grid-column:1/-1;margin-top:4px}
+.faixa {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:7px}
+.faixa span {color:var(--fraco)}
+.filtros section>label:has(+.datas),.datas {grid-column:1/-1}
+.faixa input::-webkit-inner-spin-button {display:none}
+.achados {overflow:auto;padding:0 28px 30px}
+.achados header {position:sticky;top:0;z-index:2;background:var(--fundo);padding:24px 0 14px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 26px}
+#bu-conta {flex:1 1 300px}
+.achados header h2 {margin:0 0 8px;font-size:24px;font-weight:600}
+.placar-busca {display:flex;height:22px;border-radius:4px;overflow:hidden;font-size:13px;font-weight:600}
+.placar-busca i {font-style:normal;text-align:center;line-height:22px;min-width:0;overflow:hidden}
+.placar-busca .br {background:#eef1f4;color:#17191c} .placar-busca .em {background:#7d858f;color:#fff} .placar-busca .pr {background:#08090b;color:#fff}
+.ordena {display:flex;align-items:center;gap:6px}
+.pagina .ordena select {width:auto}
+.ordena label {color:var(--fraco)}
+.achados article {display:flex;align-items:center;border-radius:6px}
+.achados article:hover {background:var(--cartao)}
+.achados article>button:first-child {flex:1;min-width:0;background:none;text-align:left;display:grid;grid-template-columns:minmax(150px,1.1fr) 52px minmax(120px,1.3fr) 130px;gap:16px;align-items:center;padding:10px 8px 10px 12px}
+.pares-jogo {display:grid;gap:2px;min-width:0}
+.pares-jogo span {display:flex;align-items:center;min-width:0;color:#b4bac3}
+.pares-jogo b {font-weight:500;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pares-jogo .venceu b {color:#fff;font-weight:700}
+.pares-jogo .disco {width:13px;height:13px}
+.pares-jogo small {margin-left:8px;color:var(--fraco);font-variant-numeric:tabular-nums;font-size:13px}
+.achados output {font-weight:700;font-size:16px;color:#fff;text-align:center;white-space:nowrap}
+.sobre-jogo,.quando {display:grid;min-width:0}
+.sobre-jogo span {color:#dfe3e8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.achados article small {font-size:13px;color:var(--fraco)}
+.quando {text-align:right;font-variant-numeric:tabular-nums}
+.mais-jogos {display:block;margin:18px auto 0;padding:10px 24px}
+.carregando h1 {margin-bottom:10px}
+
+/* informações */
+.pagina>.sobre {max-width:860px}
+.sobre header {display:flex;align-items:center;gap:30px;margin:3vh 0 30px}
+.sobre header img {width:clamp(110px,17vh,170px)}
+.sobre h1 {font-size:clamp(38px,6vh,58px);font-weight:700;letter-spacing:-.04em;line-height:1.1}
+.sobre header p {margin-top:8px;font-size:16px;color:#bcc3cc}
+.sobre a {color:#89c8ff;text-decoration:none} .sobre a:hover {text-decoration:underline}
+.sobre .guias button {font-size:15px;padding:11px 8px}
+.sobre dl {margin:10px 0 0}
+.sobre dl>div {display:grid;grid-template-columns:210px 1fr;gap:24px;padding:13px 4px;font-size:16px;line-height:1.5}
+.sobre dt {color:#fff;font-weight:600} .sobre dd {margin:0;color:#c9ced5;user-select:text;max-width:66ch}
+
+@media(max-width:1480px) {
+  body.estudando {grid-template-columns:52px calc(var(--lado) + 52px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .estudando .trilho,.estudando .palco {grid-row:1/3}
+  .estudando .palco {grid-column:2}
+  .estudando #origem {grid-column:3;grid-row:1;display:block;padding:10px 14px 0 0;max-height:none}
+  .estudando #origem .cartao {padding:8px 10px}
+  .estudando #origem .cartao+.cartao {margin-top:0;border-top:1px solid var(--linha);border-radius:0 0 7px 7px}
+  .estudando .cab-estudo {border-radius:7px 7px 0 0}
+  .estudando #origem .cab-estudo>*+* {margin-top:3px}
+  .estudando #origem .capitulos {padding:5px}
+  .capitulos ol {max-height:min(17vh,150px)}
+  #origem .capitulos li>button:first-child {padding:5px 4px 5px 6px;font-size:14px}
+  #origem .capitulos .novo {margin-top:2px;padding:5px 10px}
+  .estudando .direita {grid-column:3;grid-row:2}
+  .notas .corpo {max-height:min(27vh,260px)}
+}
+@media(max-width:1100px) {
+  .achados article>button:first-child {grid-template-columns:minmax(0,1fr) 44px 96px;gap:10px}
+  .achados .sobre-jogo {display:none}
+  .pagina>.busca {grid-template-columns:316px minmax(0,1fr)}
+  .filtros {padding:18px 14px} .achados {padding:0 14px 20px}
+  .notas .guias button {font-size:13px}
+  .ritmos b {font-size:13px}
+  .ordena label {display:none}
+}
+@media(max-height:740px) {
+  .estudando .pv:nth-child(n+2) {display:none}
+  .estudando .partida {min-height:100px}
+}

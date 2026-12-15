@@ -20,7 +20,7 @@ enum PieceType : int { MAN = 0, KING = 1, PIECE_TYPE_NB = 2 };
 
 constexpr int SQUARE_NB = 32;
 constexpr int MAX_PLY = 128;
-constexpr int MAX_MOVES = 256;
+constexpr int MAX_MOVES = 192;
 
 constexpr Value VALUE_ZERO = 0;
 constexpr Value VALUE_DRAW = 0;

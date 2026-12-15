@@ -24,10 +24,52 @@
 [release-link]: https://github.com/JefteHub/soberana/releases/latest
 [license-badge]: https://img.shields.io/github/license/JefteHub/soberana?style=for-the-badge&label=licen%C3%A7a
 [license-link]: https://github.com/JefteHub/soberana/blob/main/Copying.txt
-[lidraughts-badge]: https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Flidraughts.org%2Fapi%2Fuser%2FSoberana&query=%24.perfs.brazilian.rating&label=lidraughts&style=for-the-badge&color=brightgreen&cacheSeconds=3600
+[lidraughts-badge]: https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Flidraughts.org%2Fapi%2Fuser%2FSoberana&query=%24.perfs.brazilian.rating&label=lidraughts&style=for-the-badge&color=brightgreen
 [lidraughts-link]: https://lidraughts.org/@/Soberana
 
 ---
+
+## Programa para Windows
+
+Jogue, analise, revise as suas partidas e resolva puzzles, tudo em português e sem internet. É de graça e não tem anúncios.
+
+<div align="center">
+
+### [⬇ Baixar para Windows](https://github.com/JefteHub/soberana/releases/latest) &nbsp;&nbsp; [📖 Guia com fotos](docs/GUIA.md)
+
+</div>
+
+![Revisão de uma partida](assets/programa-revisao.png)
+
+As brancas estão quase na dama, mas são as pretas que ganham. Um golpe de uma partida real, guardado num estudo:
+
+![Um golpe brilhante num estudo](assets/programa-estudo.png)
+
+| | |
+|---|---|
+| **Revisar a partida inteira**<br>Cada lance recebe uma nota, do brilhante ao erro grave, e uma explicação. | **Jogar**<br>Do nível 1 até a força total, com ou sem relógio. |
+| **Analisar**<br>Vários lances comparados, com setas no tabuleiro. | **Puzzles**<br>Golpes de partidas reais, por tema, dificuldade e abertura. |
+| **Estudos**<br>Capítulos, comentários, símbolos, setas e lições. | **Busca avançada**<br>Dezenas de milhares de partidas, e um editor de posição. |
+
+<details>
+<summary><strong>Ver mais telas</strong></summary>
+<br>
+
+| Análise | Puzzles |
+|---|---|
+| ![Análise](assets/programa-analise.png) | ![Puzzle](assets/programa-puzzle.png) |
+| **Temas dos puzzles** | **Busca avançada** |
+| ![Temas](assets/programa-temas.png) | ![Busca](assets/programa-busca.png) |
+
+</details>
+
+### Como instalar
+
+1. Baixe `Soberana_0.4.0_x64-setup.exe` em [Releases](../../releases/latest).
+2. Abra o arquivo. Se aparecer "O Windows protegeu o computador", clique em **Mais informações** e em **Executar assim mesmo**. O aviso existe porque o programa ainda não tem assinatura digital paga.
+3. Clique em **Próximo** até o fim. O programa abre e se ajusta ao seu computador.
+
+Funciona no Windows 10 e 11 de 64 bits, e não precisa de senha de administrador. Em computadores mais antigos, o programa usa sozinho uma versão compatível da engine. Ficou com dúvida? O [guia](docs/GUIA.md) mostra tudo passo a passo. Achou um problema? [Conte aqui](../../issues).
 
 ## Visão geral
 
@@ -52,6 +94,7 @@ Entre engines fortes as damas brasileiras são extremamente empatadas: a maioria
 
 ## Arquivos
 
+- `desktop/` – o programa para Windows (Tauri; a interface é HTML, CSS e JavaScript puros).
 - `src/` – código-fonte da engine (C++17) e o `Makefile`.
 - `src/embedded_net.h` – a rede padrão embutida (gerada a partir de `nets/`).
 - `nets/` – a rede NNUE padrão (`soberana-v6a.snn3`).
@@ -59,11 +102,11 @@ Entre engines fortes as damas brasileiras são extremamente empatadas: a maioria
 - `tools/train/` – o treinador da rede (PyTorch) e a auditoria dos dados de treino.
 - `Copying.txt` – a licença (GPL-3.0).
 
-## Como usar
+## Como usar só a engine
 
 Baixe o executável na página de [Releases](../../releases) e a tablebase (`soberana-tablebase-5pecas.zip`, opcional mas recomendada). Descompacte-a **na mesma pasta do executável**: ela cria a pasta `tb`, que a Soberana encontra sozinha.
 
-A Soberana não tem interface gráfica. Ela fala um subconjunto do protocolo **UCI**, então pode ser ligada a interfaces e scripts:
+Para jogar e analisar com tabuleiro, use o [programa para Windows](#programa-para-windows). A engine sozinha fala um subconjunto do protocolo **UCI**, e pode ser ligada a interfaces e scripts:
 
 ```
 uci
@@ -118,5 +161,7 @@ Soberana é software livre, distribuído sob a **GNU General Public License v3.0
 ## English summary
 
 Soberana is a Brazilian draughts engine (international draughts rules on an 8x8 board). It uses its own NNUE network (embedded in the binary, trained purely from self-play), a Stockfish-style alpha-beta search (PVS, LMR, singular extensions, IIR, Lazy SMP) and 5-piece endgame tablebases with distance-to-win that honour the official FMJD draw-counting rules. It has no opening book. Every change is validated by SPRT self-play testing.
+
+There is also a free Windows app (interface in Portuguese): play against the engine, analyse, get a move-by-move game review, solve puzzles from real games, build studies and search a game database. Download `Soberana_0.4.0_x64-setup.exe` from [Releases](../../releases). Windows may warn about an unsigned app: choose "More info", then "Run anyway".
 
 On Lidraughts it is rated about 2260 in Brazilian draughts and has beaten the strongest bots on the site. It speaks a subset of UCI (see *Como usar*). Build with `make` in `src/` (Linux/macOS) or `scripts/build_windows.ps1` (Windows). Licensed under GPL-3.0.

@@ -27,7 +27,9 @@ inline int feature(int color, int type, int sq) { return (color * 2 + type) * 32
 int g_version = 0;
 int V3_H = 0, V3_BUCKETS = 1;
 float V3_SCALE = 400;
-alignas(64) int16_t V3_W[V3_INPUTS][V3_MAX_HIDDEN];
+// Linhas coladas (passo = V3_H): com passo fixo de 512 uma rede de 256 so usaria
+// metade dos conjuntos da cache L1.
+alignas(64) int16_t V3_W[V3_INPUTS * V3_MAX_HIDDEN];
 alignas(64) int16_t V3_B[V3_MAX_HIDDEN];
 alignas(64) int16_t V3_OUT[16][2 * V3_MAX_HIDDEN];
 float V3_OUT_B[16];
@@ -56,7 +58,7 @@ bool load_v3(std::istream& f) {
     if (!f || version != 3 || hidden == 0 || hidden > V3_MAX_HIDDEN || hidden % 16 || buckets == 0 || buckets > 16
         || !(scale > 0))
         return false;
-    for (int i = 0; i < V3_INPUTS; ++i) f.read(reinterpret_cast<char*>(V3_W[i]), 2 * hidden);
+    for (int i = 0; i < V3_INPUTS; ++i) f.read(reinterpret_cast<char*>(V3_W + size_t(i) * hidden), 2 * hidden);
     f.read(reinterpret_cast<char*>(V3_B), 2 * hidden);
     for (uint32_t b = 0; b < buckets; ++b) f.read(reinterpret_cast<char*>(V3_OUT[b]), 4 * hidden);
     f.read(reinterpret_cast<char*>(V3_OUT_B), 4 * buckets);
@@ -80,7 +82,7 @@ bool load_v4(std::istream& f) {
     if (!f || version != 4 || hidden == 0 || hidden > V3_MAX_HIDDEN || hidden % 16 || buckets == 0 || buckets > 16
         || !(scale > 0) || l1 == 0 || l1 > 64 || l2 == 0 || l2 > 64)
         return false;
-    for (int i = 0; i < V3_INPUTS; ++i) f.read(reinterpret_cast<char*>(V3_W[i]), 2 * hidden);
+    for (int i = 0; i < V3_INPUTS; ++i) f.read(reinterpret_cast<char*>(V3_W + size_t(i) * hidden), 2 * hidden);
     f.read(reinterpret_cast<char*>(V3_B), 2 * hidden);
     for (uint32_t b = 0; b < buckets; ++b) f.read(reinterpret_cast<char*>(V3_OUT[b]), 4 * hidden);
     f.read(reinterpret_cast<char*>(V3_OUT_B), 4 * buckets);
@@ -117,68 +119,97 @@ bool load_v4(std::istream& f) {
 
 void v3_refresh(const Position& pos, Accumulator& acc) {
     for (int p = 0; p < COLOR_NB; ++p) {
-        int16_t* a = acc.a[p];
+        int16_t* a = acc.a + p * V3_H;
         for (int j = 0; j < V3_H; ++j) a[j] = V3_B[j];
         for (int c = 0; c < COLOR_NB; ++c)
             for (int t = 0; t < PIECE_TYPE_NB; ++t)
                 for (Bitboard b = pos.pieces[c][t]; b;) {
-                    const int16_t* w = V3_W[v3_feature(p, c, t, pop_lsb(b))];
+                    const int16_t* w = V3_W + v3_feature(p, c, t, pop_lsb(b)) * V3_H;
                     for (int j = 0; j < V3_H; ++j) a[j] += w[j];
                 }
     }
 }
 
+struct Diff { int removed[2][32], added[2][32], nr = 0, na = 0; };  // pode cobrir varios lances
+
+// H fixo na compilacao (ou 0 = V3_H em tempo de execucao).
+template <int FIXED>
+inline void v3_apply(const Diff& d, const Accumulator& from, Accumulator& to) {
+    const int H = FIXED ? FIXED : V3_H;
+    for (int p = 0; p < COLOR_NB; ++p) {
+        int16_t* a = to.a + p * H;
+        const int16_t* src = from.a + p * H;
+        int j = 0;
+#ifdef SOB_AVX2
+        // Blocos de 128 neuronios em 8 registradores: uma leitura e uma escrita
+        // por bloco, quantas pecas forem.
+        for (; j + 128 <= H; j += 128) {
+            __m256i r[8];
+            for (int k = 0; k < 8; ++k) r[k] = _mm256_load_si256(reinterpret_cast<const __m256i*>(src + j + 16 * k));
+            for (int i = 0; i < d.nr; ++i) {
+                const int16_t* w = V3_W + d.removed[p][i] * H + j;
+                for (int k = 0; k < 8; ++k) r[k] = _mm256_sub_epi16(r[k], _mm256_load_si256(reinterpret_cast<const __m256i*>(w + 16 * k)));
+            }
+            for (int i = 0; i < d.na; ++i) {
+                const int16_t* w = V3_W + d.added[p][i] * H + j;
+                for (int k = 0; k < 8; ++k) r[k] = _mm256_add_epi16(r[k], _mm256_load_si256(reinterpret_cast<const __m256i*>(w + 16 * k)));
+            }
+            for (int k = 0; k < 8; ++k) _mm256_store_si256(reinterpret_cast<__m256i*>(a + j + 16 * k), r[k]);
+        }
+#endif
+        for (; j < H; ++j) {
+            int16_t v = src[j];
+            for (int i = 0; i < d.nr; ++i) v = int16_t(v - V3_W[d.removed[p][i] * H + j]);
+            for (int i = 0; i < d.na; ++i) v = int16_t(v + V3_W[d.added[p][i] * H + j]);
+            a[j] = v;
+        }
+    }
+}
+
 void v3_update(const Position& parent, const Position& child, const Accumulator& from, Accumulator& to) {
-    int removed[2][16], added[2][16], nr = 0, na = 0;
+    Diff d;
     for (int c = 0; c < COLOR_NB; ++c)
         for (int t = 0; t < PIECE_TYPE_NB; ++t) {
             const Bitboard before = parent.pieces[c][t], after = child.pieces[c][t];
-            for (Bitboard b = before & ~after; b && nr < 16;) {
-                int s = pop_lsb(b);
-                removed[WHITE][nr] = v3_feature(WHITE, c, t, s);
-                removed[BLACK][nr++] = v3_feature(BLACK, c, t, s);
+            for (Bitboard b = before & ~after; b && d.nr < 32;) {
+                const int s = pop_lsb(b);
+                d.removed[WHITE][d.nr] = v3_feature(WHITE, c, t, s);
+                d.removed[BLACK][d.nr++] = v3_feature(BLACK, c, t, s);
             }
-            for (Bitboard b = after & ~before; b && na < 16;) {
-                int s = pop_lsb(b);
-                added[WHITE][na] = v3_feature(WHITE, c, t, s);
-                added[BLACK][na++] = v3_feature(BLACK, c, t, s);
+            for (Bitboard b = after & ~before; b && d.na < 32;) {
+                const int s = pop_lsb(b);
+                d.added[WHITE][d.na] = v3_feature(WHITE, c, t, s);
+                d.added[BLACK][d.na++] = v3_feature(BLACK, c, t, s);
             }
         }
-    for (int p = 0; p < COLOR_NB; ++p) {
-        int16_t* a = to.a[p];
-        const int16_t* src = from.a[p];
-        for (int j = 0; j < V3_H; ++j) a[j] = src[j];
-        for (int i = 0; i < nr; ++i) { const int16_t* w = V3_W[removed[p][i]]; for (int j = 0; j < V3_H; ++j) a[j] -= w[j]; }
-        for (int i = 0; i < na; ++i) { const int16_t* w = V3_W[added[p][i]]; for (int j = 0; j < V3_H; ++j) a[j] += w[j]; }
-    }
+    if (V3_H == 256) v3_apply<256>(d, from, to);
+    else v3_apply<0>(d, from, to);
 }
 
 Value v3_evaluate(const Position& pos, const Accumulator& acc) {
     const int bucket = std::min(V3_BUCKETS - 1, (pos.count() - 1) * V3_BUCKETS / 24);
     const int16_t* w = V3_OUT[bucket];
-    const int16_t* us = acc.a[pos.side];
-    const int16_t* them = acc.a[~pos.side];
+    const int16_t* us = acc.a + int(pos.side) * V3_H;
+    const int16_t* them = acc.a + int(~pos.side) * V3_H;
     int32_t sum = 0;
     alignas(64) float x[2 * V3_MAX_HIDDEN];
     alignas(64) int16_t q16[2 * V3_MAX_HIDDEN];
     constexpr float INV = float(256.0 / (V3_QA * V3_QA));
 #ifdef SOB_AVX2
-    // SCReLU inteira e saida direta, 8 neuronios por instrucao (mesma conta exata).
+    // SCReLU inteira e saida direta, 16 neuronios por instrucao (mesma conta
+    // exata: a <= 255, a*a + 128 cabe em uint16; q <= 254, madd soma em int32).
     {
         __m256i vs = _mm256_setzero_si256();
-        const __m256i zero = _mm256_setzero_si256(), qa = _mm256_set1_epi32(V3_QA), r128 = _mm256_set1_epi32(128);
+        const __m256i zero = _mm256_setzero_si256(), qa = _mm256_set1_epi16(V3_QA), r128 = _mm256_set1_epi16(128);
         for (int h = 0; h < 2; ++h) {
             const int16_t* src = h ? them : us;
             const int16_t* wo = w + h * V3_H;
-            int16_t* qo = q16 + h * V3_H;
-            for (int j = 0; j < V3_H; j += 8) {
-                __m256i a = _mm256_cvtepi16_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + j)));
-                a = _mm256_min_epi32(_mm256_max_epi32(a, zero), qa);
-                const __m256i q = _mm256_srai_epi32(_mm256_add_epi32(_mm256_mullo_epi32(a, a), r128), 8);
-                const __m256i wv = _mm256_cvtepi16_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(wo + j)));
-                vs = _mm256_add_epi32(vs, _mm256_mullo_epi32(q, wv));
-                _mm_storeu_si128(reinterpret_cast<__m128i*>(qo + j),
-                                 _mm_packs_epi32(_mm256_castsi256_si128(q), _mm256_extracti128_si256(q, 1)));
+            for (int j = 0; j < V3_H; j += 16) {
+                __m256i a = _mm256_load_si256(reinterpret_cast<const __m256i*>(src + j));
+                a = _mm256_min_epi16(_mm256_max_epi16(a, zero), qa);
+                const __m256i q = _mm256_srli_epi16(_mm256_add_epi16(_mm256_mullo_epi16(a, a), r128), 8);
+                vs = _mm256_add_epi32(vs, _mm256_madd_epi16(q, _mm256_loadu_si256(reinterpret_cast<const __m256i*>(wo + j))));
+                if (V4_L1) _mm256_storeu_si256(reinterpret_cast<__m256i*>(q16 + h * V3_H + j), q);
             }
         }
         __m128i s4 = _mm_add_epi32(_mm256_castsi256_si128(vs), _mm256_extracti128_si256(vs, 1));
@@ -275,7 +306,7 @@ Value v3_evaluate(const Position& pos, const Accumulator& acc) {
         for (int i = 0; i < V4_L2; ++i) t += V4_W3[size_t(bucket) * V4_L2 + i] * h2[i];
         out += t;
     }
-    return Value(std::clamp(out * V3_SCALE, -20000.0f, 20000.0f));
+    return Value(std::clamp(out * V3_SCALE, -19000.0f, 19000.0f));
 }
 }
 

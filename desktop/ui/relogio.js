@@ -1,0 +1,50 @@
+﻿'use strict';
+function opcoesTempo() {
+  return `<label class="linha">Jogar com relógio<input id="cronometro" type="checkbox" ${cfg.cronometro ? 'checked' : ''}></label>
+    <div class="tempos" ${cfg.cronometro ? '' : 'hidden'}>
+      <label>Minutos <input id="minutos" type="number" min="1" max="180" value="${cfg.minutos}"></label>
+      <label>Incremento (s) <input id="incremento" type="number" min="0" max="120" value="${cfg.incremento}"></label>
+    </div>`;
+}
+function criaRelogio() {
+  const ms = cfg.minutos * 60000;
+  return cfg.cronometro ? { 1: ms, '-1': ms, iniciou: {}, inc: cfg.incremento * 1000, desde: 0 } : null;
+}
+function restante(j, cor, agora = Date.now()) {
+  const r = j.relogio;
+  return Math.max(0, r[cor] - (r.desde && j.ponta.pos.vez === cor ? agora - r.desde : 0));
+}
+function textoTempo(ms) {
+  const t = Math.ceil(ms / 1000);
+  return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+}
+function atualizaTempo() {
+  const j = S.j, r = j?.relogio;
+  if (!r || j.fim) return;
+  const cor = j.ponta.pos.vez, ms = restante(j, cor);
+  if (ms <= 0) {
+    if (j.pensando || S.aba === 'jogar') motor.para();
+    fecha(j, { vence: -cor, motivo: 'tempo esgotado' });
+    if (S.aba === 'jogar') pinta(); else avisa('Tempo esgotado na partida.');
+    pensa();
+  } else if (S.aba === 'jogar') {
+    const el = document.querySelector('[data-relogio="' + cor + '"]');
+    if (el && el.textContent !== textoTempo(ms)) el.textContent = textoTempo(ms);
+  }
+}
+function registraTempo(j) {
+  const r = j.relogio, cor = j.ponta.pos.vez, t = Date.now();
+  if (!r) return true;
+  if (!restante(j, cor, t)) { atualizaTempo(); return false; }
+  r[cor] = restante(j, cor, t) + r.inc;
+  r.iniciou[cor] = true;
+  r.desde = r.iniciou[-cor] ? t : 0;
+  return true;
+}
+function comandoTempo(j) {
+  const r = j.relogio;
+  if (!r) return 'movetime ' + cfg.tempoJogo * 1000;
+  return `wtime ${restante(j,1)} btime ${restante(j,-1)} winc ${r.inc} binc ${r.inc}`;
+}
+setInterval(atualizaTempo, 100);
+

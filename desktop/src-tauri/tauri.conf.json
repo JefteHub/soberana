@@ -1,0 +1,22 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Soberana",
+  "version": "0.4.0",
+  "identifier": "com.soberana.damas",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{ "title": "Soberana", "width": 1280, "height": 820, "minWidth": 940, "minHeight": 640, "theme": "Dark", "backgroundColor": "#1A1B1E" }],
+    "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost" }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "resources": { "../engine/": "engine/" },
+    "windows": { "webviewInstallMode": { "type": "embedBootstrapper" }, "nsis": { "installMode": "currentUser", "languages": ["PortugueseBR"],
+      "installerIcon": "icons/icon.ico",
+      "headerImage": "icons/cabecalho.bmp",
+      "sidebarImage": "icons/lateral.bmp" } }
+  }
+}

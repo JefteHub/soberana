@@ -6,8 +6,9 @@
 namespace Soberana {
 
 struct MoveList {
-    Move moves[MAX_MOVES];
-    int size = 0;
+    union { Move moves[MAX_MOVES]; };  // sem zerar 2 KB a cada no; so moves[0..size) vale
+    int size;
+    MoveList() : size(0) {}
     Move* begin() { return moves; }
     Move* end() { return moves + size; }
     const Move* begin() const { return moves; }
@@ -61,7 +62,8 @@ struct Position {
     Position after(const Move& m) const;
 
     int max_drawing_moves() const;
-    bool draw_by_clock() const { return draw_clock >= max_drawing_moves(); }
+    // O menor limite de qualquer regra e 10 plies: abaixo disso nem calcula.
+    bool draw_by_clock() const { return draw_clock >= 10 && draw_clock >= max_drawing_moves(); }
 
     // Chave da TT: posicao + estado das regras de empate somente quando
     // essas regras podem estar ativas (os dois lados tem dama).

@@ -1,0 +1,158 @@
+'use strict';
+// Busca avançada nas partidas que vêm com o programa (partidas/banco.txt), nas importadas e nas jogadas aqui.
+// Cada partida é um objeto: c = campos da linha (a ordem está em ferramentas/gera_partidas.js), q = lances, d = data em segundos.
+const VAZIA = { j1: '', cor: '', j2: '', fonte: '', abertura: '', res: '', fim: '', vale: '', pts1: '', pts2: '', lan1: '', lan2: '', dur1: '', dur2: '', ini1: '', ini2: '', inc1: '', inc2: '', dia1: '', dia2: '', puzzle: '', ordem: 'data', sentido: 'desc' };
+const FONTE = { L: 'Lidraughts', P: 'PlayOK', I: 'Importada', M: 'Jogada aqui' };
+const FIM_BUSCA = { d: 'fim por desistência', t: 'fim por tempo', e: 'empate por regra ou acordo', m: 'jogada até o fim' };
+const SENTIDO = { data: ['Mais novas', 'Mais antigas'], pontos: ['Mais fortes', 'Mais fracas'], lances: ['Mais longas', 'Mais curtas'], duracao: ['Mais demoradas', 'Mais rápidas'] };
+const lePartida = (l) => { const c = l.split('\t'); return { c, q: c[12].length, d: parseInt(c[9], 36) || 0, b: c[1].toLowerCase(), p: c[2].toLowerCase() }; };
+const num = (n) => n.toLocaleString('pt-BR');
+
+async function carregaBusca() {
+  const b = S.b = { f: { ...VAZIA }, todas: null, achadas: [], mostra: 50 };
+  const texto = await fetch('partidas/banco.txt').then((r) => { if (!r.ok) throw Error('Não achei o arquivo de partidas.'); return r.text(); });
+  const guardadas = await bancoLocal.todos('partidas').catch(() => []);
+  b.banco = texto.split('\n').filter(Boolean).map(lePartida); b.minhas = guardadas.map((x) => lePartida(x.l));
+  const vezes = new Map(); for (const x of b.banco) for (const n of [x.c[1], x.c[2]]) vezes.set(n, (vezes.get(n) || 0) + 1);
+  b.nomes = new Set([...vezes.keys()].map((n) => n.toLowerCase()));
+  b.frequentes = [...vezes].sort((a, c) => c[1] - a[1]).slice(0, 300).map(([n]) => n);
+  b.puzzles = new Set(S.banco.map((z) => z.g)); juntaPartidas();
+}
+// As partidas jogadas no programa entram na busca a cada visita, sem cópia.
+function juntaPartidas() {
+  const b = S.b, daqui = [];
+  for (const [i, g] of (dado('partidas') || []).entries()) try {
+    const l = linhaDe(g.t, 'M' + i); if (l) daqui.push(Object.assign(lePartida(l), { pdn: g.t, eu: g.eu }));
+  } catch { /* partida de versão antiga */ }
+  b.todas = [...daqui, ...b.minhas, ...b.banco];
+}
+// Texto PDN -> linha do banco. null quando não há lances ou algum não é possível.
+function linhaDe(t, id) {
+  const c = Object.fromEntries([...t.matchAll(/\[(\w+)\s+"([^"]*)"\]/g)].map((x) => [x[1], x[2]])), fen = c.FEN || c.Fen || '';
+  let corpo = t.replace(/\{[^}]*\}|;[^\n]*/g, ' ').replace(/^\s*\[\w+\s+"[^"]*"\]/gm, ' ').replace(/1\/2-1\/2/g, ' ');
+  for (let a = ''; a !== corpo;) { a = corpo; corpo = corpo.replace(/\([^()]*\)/g, ' '); }
+  const ls = (corpo.match(/[a-h][1-8](?:[-x:][a-h][1-8])+|\b\d{1,2}(?:[-x:]\d{1,2})+/gi) || []).map((x) => x.toLowerCase().replace(/:/g, 'x')).filter((x) => !/^(2-0|1-1|0-2|1-0|0-1|0-0)$/.test(x));
+  const p = fen ? Regras.deFen(fen) : Regras.inicial(); if (!p || !ls.length) return null;
+  const s = codifica(p, ls); if (!s) return null;
+  const limpa = (x) => String(x || '?').replace(/[\t\n]/g, ' '), q = (c.Date || c.UTCDate || '').match(/^(\d{4})\D(\d\d)\D(\d\d)/), data = q ? Math.max(0, Date.UTC(+q[1], q[2] - 1, +q[3]) / 1000) : 0;
+  const res = /^(2-0|1-0)$/.test(c.Result) ? 1 : /^(0-2|0-1)$/.test(c.Result) ? 2 : /^(1-1|1\/2-1\/2)$/.test(c.Result) ? 0 : '';
+  return [id, limpa(c.White), limpa(c.Black), parseInt(c.WhiteElo) || '', parseInt(c.BlackElo) || '', res, '', /^\d+\+\d+$/.test(c.TimeControl || '') ? c.TimeControl : '', '', data.toString(36), '', Regras.fen(p) === Regras.fen(Regras.inicial()) ? '' : Regras.fen(p), s].join('\t');
+}
+const dia = (d) => (d ? new Date(d * 1000).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '');
+const relogioCurto = (t) => { const [a, i] = t.split('+').map(Number); return t ? (a % 60 ? (a / 60).toFixed(1).replace('.', ',') : a / 60) + '+' + i : ''; };
+const pdnPartida = (x) => x.pdn || pdn(arvoreDe(x));
+function arvoreDe(x) {
+  if (x.pdn) return lePdn(x.pdn);
+  const c = x.c, a = c[11] ? arvore(Regras.deFen(c[11]), c[11]) : arvore(); let n = a.raiz;
+  for (const m of decodifica(c[11], c[12]).lances) n = joga(n, m);
+  a.cab = { White: c[1], Black: c[2], ...(c[3] && { WhiteElo: c[3] }), ...(c[4] && { BlackElo: c[4] }), ...(x.d && { Date: new Date(x.d * 1000).toISOString().slice(0, 10).replace(/-/g, '.') }), ...(c[7] && { TimeControl: c[7] }), ...(c[0][0] === 'L' && { Site: 'lidraughts.org/' + c[0].slice(1) }), ...(c[5] !== '' && { Result: ['1-1', '2-0', '0-2'][c[5]] }) };
+  return a;
+}
+const aberturaDe = (x) => (x.c[11] ? '' : x.ab ??= nomeAbertura(decodifica('', x.c[12].slice(0, 14)).lances.map(Regras.nota).join(' ')));
+
+// ---------- filtro ----------
+function procura() {
+  const b = S.b, f = b.f, n = (k) => (f[k] === '' ? null : +f[k]), entre = (v, a, z) => (n(a) === null && n(z) === null) || (v !== null && (n(a) === null || v >= n(a)) && (n(z) === null || v <= n(z)));
+  // Nome completo acha só aquela pessoa. Um pedaço acha todos que o contêm.
+  const quem = (t) => { t = t.trim().toLowerCase(); return !t ? null : b.nomes.has(t) ? (x) => x === t : (x) => x.includes(t); };
+  const j1 = quem(f.j1), j2 = quem(f.j2), lados = (x) => [['b', x.b, x.p], ['p', x.p, x.b]].filter(([k, eu, ele]) => (!f.cor || f.cor === k) && (!j1 || j1(eu)) && (!j2 || j2(ele)));
+  const inicio = f.abertura && ABERTURAS.filter((a) => a[0] === f.abertura).map((a) => codifica(Regras.inicial(), a[1].split(' ')));
+  const de = f.dia1 ? Date.parse(f.dia1 + 'T00:00:00Z') / 1000 : 0, ate = f.dia2 ? Date.parse(f.dia2 + 'T23:59:59Z') / 1000 : Infinity, pessoa = j1 || j2 || f.cor;
+  b.achadas = b.todas.filter((x) => {
+    const c = x.c; let l = null;
+    if (f.fonte && c[0][0] !== f.fonte) return false;
+    if (pessoa && !(l = lados(x)).length) return false;
+    if (f.res) {
+      const r = String(c[5]), v = { b: '1', p: '2', e: '0' }[f.res];
+      if (v ? r !== v : !(l || lados(x)).some(([k]) => r && r !== '0' && (f.res === 'ganhou') === ((r === '1') === (k === 'b')))) return false;
+    }
+    if (f.fim && c[6] !== f.fim) return false;
+    if (f.vale && c[8] !== f.vale) return false;
+    if (inicio && (c[11] || !inicio.some((s) => c[12].startsWith(s)))) return false;
+    if (!entre(c[3] && c[4] ? (+c[3] + +c[4]) / 2 : null, 'pts1', 'pts2')) return false;
+    if (!entre(Math.ceil(x.q / 2), 'lan1', 'lan2') || !entre(c[10] ? c[10] / 60 : null, 'dur1', 'dur2')) return false;
+    const t = c[7] ? c[7].split('+') : null;
+    if (!entre(t && t[0] / 60, 'ini1', 'ini2') || !entre(t && +t[1], 'inc1', 'inc2')) return false;
+    if (de && x.d < de || ate < Infinity && (!x.d || x.d > ate)) return false;
+    return !f.puzzle || (c[0][0] === 'L' && b.puzzles.has(c[0].slice(1)));
+  });
+  const v = { data: (x) => x.d, pontos: (x) => (+x.c[3] + +x.c[4]) / 2, lances: (x) => x.q, duracao: (x) => +x.c[10] || 0 }[f.ordem], s = f.sentido === 'asc' ? 1 : -1;
+  b.achadas = b.achadas.map((x) => [v(x), x]).sort((a, c) => s * (a[0] - c[0])).map((x) => x[1]); b.mostra = 50;
+}
+
+// ---------- tela ----------
+async function paginaBusca(P) {
+  if (S.b?.todas) { juntaPartidas(); return desenhaBusca(P); }
+  if (S.b) return; // já está carregando
+  P.innerHTML = '<div class="carregando"><h1>Busca avançada</h1><p>Abrindo as partidas</p></div>';
+  try { await carregaBusca(); } catch (e) { S.b = null; P.innerHTML = `<div class="carregando"><h1>Busca avançada</h1><p>${esc(e.message || e)}</p><div class="botoes"><button data-acao="bu-abre">Tentar de novo</button></div></div>`; return; }
+  if (S.aba === 'busca') desenhaBusca(P);
+}
+function desenhaBusca(P) {
+  const b = S.b, f = b.f, topo = b.topo || 0;
+  const esc1 = (k, op) => `<select name="${k}" id="bu-${k}">${op.map(([v, t]) => `<option value="${esc(v)}" ${f[k] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  const faixa = (k, tipo, uni = '') => `<div class="faixa"><input type="${tipo}" name="${k}1" id="bu-${k}1" value="${f[k + '1']}" min="0" placeholder="de" aria-label="${uni} de"><span>a</span><input type="${tipo}" name="${k}2" value="${f[k + '2']}" min="0" placeholder="até" aria-label="${uni} até"></div>`;
+  const campo = (id, t, h) => `<label for="bu-${id}">${t}</label>${h}`;
+  const nome = (k, dica) => `<input name="${k}" id="bu-${k}" value="${esc(f[k])}" list="bu-nomes" autocomplete="off" spellcheck="false" placeholder="${dica}">`;
+  P.innerHTML = `<div class="busca"><form class="filtros" id="bu-form"><h1>Busca avançada</h1>
+    <section>${campo('j1', 'Jogador', nome('j1', 'Apelido'))}${campo('cor', 'Jogou de', esc1('cor', [['', 'Qualquer cor'], ['b', 'Brancas'], ['p', 'Pretas']]))}${campo('j2', 'Adversário', nome('j2', 'Apelido'))}${campo('res', 'Resultado', esc1('res', [['', 'Qualquer'], ['ganhou', 'O jogador venceu'], ['perdeu', 'O jogador perdeu'], ['b', 'Brancas venceram'], ['p', 'Pretas venceram'], ['e', 'Empate']]))}${campo('fim', 'Terminou por', esc1('fim', [['', 'Qualquer motivo'], ['m', 'Jogada até o fim'], ['d', 'Desistência'], ['t', 'Tempo'], ['e', 'Empate por regra ou acordo']]))}</section>
+    <section>${campo('abertura', 'Abertura', esc1('abertura', [['', 'Qualquer'], ...aberturasEmOrdem().map(([n]) => [n, n])]))}${campo('pts1', 'Pontos, em média', faixa('pts', 'number', 'Pontos'))}${campo('lan1', 'Lances', faixa('lan', 'number', 'Lances'))}</section>
+    <section>${campo('dia1', 'Data', faixa('dia', 'date', 'Data').replace('faixa', 'faixa datas'))}${campo('ini1', 'Relógio, em minutos', faixa('ini', 'number', 'Minutos'))}${campo('inc1', 'Acréscimo, em segundos', faixa('inc', 'number', 'Segundos'))}${campo('dur1', 'Duração, em minutos', faixa('dur', 'number', 'Duração'))}</section>
+    <section>${campo('fonte', 'De onde veio', esc1('fonte', [['', 'Todas'], ...Object.entries(FONTE)]))}${campo('vale', 'Tipo', esc1('vale', [['', 'Qualquer'], ['1', 'Valendo pontos'], ['0', 'Amistosa']]))}<label class="linha inteira">Só partidas que viraram puzzle<input type="checkbox" name="puzzle" ${f.puzzle ? 'checked' : ''}></label></section>
+    <div class="botoes"><button type="button" data-acao="bu-limpa">Limpar filtros</button></div><datalist id="bu-nomes">${b.frequentes.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></form>
+    <div class="achados"><header><div id="bu-conta" role="status"></div><div class="ordena"><label for="bu-ordem">Ordem</label>${esc1('ordem', [['data', 'Data'], ['pontos', 'Pontos'], ['lances', 'Número de lances'], ['duracao', 'Duração']])}${esc1('sentido', [['desc', SENTIDO[f.ordem][0]], ['asc', SENTIDO[f.ordem][1]]])}<button data-acao="bu-importa">Importar PDN</button></div></header><div id="bu-lista"></div></div></div>`;
+  if (!b.achadas.length) procura();
+  listaBusca(); $('.achados').scrollTop = topo; $('.achados').onscroll = (e) => { b.topo = e.target.scrollTop; };
+}
+function listaBusca() {
+  const b = S.b, l = b.achadas, t = [0, 0, 0]; for (const x of l) if (x.c[5] !== '') t[x.c[5]]++;
+  const soma = t[0] + t[1] + t[2] || 1, pc = (v) => (100 * v / soma).toFixed(1).replace('.', ',') + '%';
+  $('#bu-conta').innerHTML = `<h2>${l.length === 1 ? '1 partida' : num(l.length) + ' partidas'}</h2>${l.length ? `<div class="placar-busca" role="img" aria-label="Brancas venceram ${pc(t[1])}, empates ${pc(t[0])}, pretas venceram ${pc(t[2])}">${[[1, 'br', 'Brancas'], [0, 'em', 'Empates'], [2, 'pr', 'Pretas']].map(([k, c, n]) => `<i class="${c}" style="flex:${t[k]}" title="${n}: ${num(t[k])}">${t[k] / soma > .12 ? pc(t[k]) : ''}</i>`).join('')}</div>` : ''}`;
+  $('#bu-lista').innerHTML = (l.length ? l.slice(0, b.mostra).map((x, i) => {
+    const c = x.c, lado = (n, r, k) => `<span class="${String(c[5]) === String(k) ? 'venceu' : ''}"><i class="disco ${k === 2 ? 'p' : ''}"></i><b>${esc(n)}</b>${r ? `<small>${r}</small>` : ''}</span>`;
+    return `<article><button data-jogada="${i}"><div class="pares-jogo">${lado(c[1], c[3], 1)}${lado(c[2], c[4], 2)}</div><output>${c[5] === '' ? '–' : ['1–1', '2–0', '0–2'][c[5]]}</output><div class="sobre-jogo"><span>${esc(aberturaDe(x)) || (c[11] ? (c[11].split(',').length === 23 ? 'Abertura sorteada' : 'Posição montada') : 'Abertura sem nome')}</span><small>${[Math.ceil(x.q / 2) + ' lances', FIM_BUSCA[c[6]]].filter(Boolean).join(', ')}</small></div><div class="quando"><span>${dia(x.d)}</span><small>${[FONTE[c[0][0]], relogioCurto(c[7])].filter(Boolean).join(' ')}</small></div></button><button class="mais" data-menu-jogada="${i}" aria-label="Opções da partida" title="Opções">•••</button></article>`;
+  }).join('') + (l.length > b.mostra ? `<button class="mais-jogos" data-acao="bu-mais">Mostrar mais ${Math.min(50, l.length - b.mostra)}</button>` : '')
+    : '<div class="vazio"><h2>Nenhuma partida com esses filtros</h2><p>Tire um dos filtros ou aumente as faixas. Para buscar nas suas partidas do PlayOK ou de outro site, importe o arquivo PDN.</p></div>');
+}
+let timerProcura;
+document.addEventListener('input', (e) => {
+  const k = e.target.name; if (S.aba !== 'busca' || !S.b?.todas || !(k in VAZIA)) return;
+  S.b.f[k] = e.target.type === 'checkbox' ? (e.target.checked ? '1' : '') : e.target.value;
+  if (k === 'ordem') [...$('#bu-sentido').options].forEach((o, i) => { o.textContent = SENTIDO[e.target.value][i]; });
+  clearTimeout(timerProcura); timerProcura = setTimeout(() => { if (S.aba !== 'busca') return; procura(); listaBusca(); $('.achados').scrollTop = 0; }, 180);
+});
+document.addEventListener('submit', (e) => { if (e.target.id === 'bu-form') e.preventDefault(); });
+const abreAchada = (x) => { if (x.eu) cfg.virado = x.eu === -1; else cfg.virado = false; abreAnalise(arvoreDe(x)); };
+async function importaPartidas(t) {
+  const b = S.b, novas = [], ja = new Set(b.minhas.map((x) => x.c[12] + x.c[1] + x.c[2] + x.c[9])); let ruins = 0, rep = 0;
+  for (const x of dividePdn(t)) {
+    const l = linhaDe(x, 'I' + novoId()); if (!l) { ruins++; continue; }
+    const p = lePartida(l), k = p.c[12] + p.c[1] + p.c[2] + p.c[9]; if (ja.has(k)) { rep++; continue; } ja.add(k); novas.push(p);
+  }
+  if (novas.length) { await bancoLocal.guarda('partidas', ...novas.map((x) => ({ id: x.c[0], l: x.c.join('\t') }))); b.minhas.unshift(...novas); juntaPartidas(); b.f = { ...VAZIA, fonte: 'I' }; procura(); if (S.aba === 'busca') desenhaBusca($('#pagina')); }
+  avisa([novas.length === 1 ? '1 partida importada' : num(novas.length) + ' partidas importadas', rep && `${num(rep)} repetidas`, ruins && `${num(ruins)} que não consegui ler`].filter(Boolean).join(', ') + '.');
+}
+function menuJogada(x, px, py) {
+  const id = x.c[0];
+  abreMenu(px, py, [['Abrir na análise', () => abreAchada(x)], ['Adicionar a um estudo', () => guardaEmEstudo(arvoreDe(x))], ['Copiar PDN', async () => { await navigator.clipboard.writeText(pdnPartida(x)); avisa('PDN copiado.'); }],
+    id[0] === 'L' && ['Ver no Lidraughts', () => motor.invoke('abre_jogo', { id: id.slice(1) })],
+    id[0] === 'I' && ['Excluir partida', async () => { await bancoLocal.apaga('partidas', id); S.b.minhas = S.b.minhas.filter((y) => y !== x); juntaPartidas(); procura(); listaBusca(); }, 'Excluir mesmo?']]);
+}
+const ACAO_BUSCA = {
+  'bu-abre'() { paginaBusca($('#pagina')); }, 'bu-mais'() { S.b.mostra += 50; listaBusca(); },
+  'bu-limpa'() { S.b.f = { ...VAZIA }; S.b.topo = 0; procura(); desenhaBusca($('#pagina')); },
+  async 'bu-importa'() { const t = await motor.invoke('arquivo_abre'); if (t) await importaPartidas(t); },
+};
+function cliqueBusca(d, t) {
+  if (d.jogada) abreAchada(S.b.achadas[+d.jogada]);
+  else if (d.menuJogada) { const r = t.getBoundingClientRect(); menuJogada(S.b.achadas[+d.menuJogada], r.left, r.bottom); }
+  else return false;
+  return true;
+}
+document.addEventListener('contextmenu', (e) => { const j = e.target.closest('[data-jogada]'); if (j) { e.preventDefault(); menuJogada(S.b.achadas[+j.dataset.jogada], e.clientX, e.clientY); } });
+// Passar o mouse numa partida mostra como ela terminou.
+document.addEventListener('pointermove', (e) => {
+  const j = S.aba === 'busca' && e.target.closest('[data-jogada]'); if (!j) return;
+  if (previa.alvo !== j || previa.hidden) { const x = S.b.achadas[+j.dataset.jogada], r = decodifica(x.c[11], x.c[12]); mini.virado = x.eu === -1; mini.mostra(r.pos, r.lances.at(-1)); previa.alvo = j; }
+  posiciona(previa, e.clientX + 18, e.clientY + 22);
+});

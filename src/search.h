@@ -55,7 +55,8 @@ struct Stack {
     int contKey = -1;    // lance feito a partir deste no: 32*dama + destino (historico de continuacao)
     Move killers[2];
     Position pos;
-    Eval::Accumulator acc;
+    Eval::Accumulator* acc = nullptr;
+    bool accReady = false;  // acumulador da NNUE ja calculado para `pos`?
 };
 
 struct IterationInfo {
@@ -73,6 +74,7 @@ class Worker {
 public:
     explicit Worker(int index) : idx(index) {}
     void clear();
+    void new_game();
     void iterative_deepening();
 
     int idx;
@@ -86,7 +88,7 @@ private:
     enum NodeType { NonPV, PV, Root };
     template <NodeType nt> Value search(Stack* ss, Value alpha, Value beta, Depth depth, bool cutNode);
     template <NodeType nt> Value qsearch(Stack* ss, Value alpha, Value beta, int qply = 0);
-    Value evaluate(const Stack* ss) const;
+    Value evaluate(Stack* ss);
     bool is_repetition(const Stack* ss) const;
     bool can_repeat(const Stack* ss) const;
     Value correction(const Position& pos) const;
@@ -106,6 +108,8 @@ private:
     // Historico de continuacao: [lance anterior (32*dama + destino)][origem][destino].
     int contHist[64][SQUARE_NB][SQUARE_NB]{};
     Stack stack[MAX_PLY + 10];
+    // Fora da pilha: a busca anda por ela (repeticao) sem pular 2 KB por ply.
+    Eval::Accumulator accs[MAX_PLY + 10];
 };
 
 class Engine {

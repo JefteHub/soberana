@@ -21,7 +21,7 @@ constexpr int V3_QB = 1024;  // |w| <= 1.98*1024; soma <= 512*254*2028 < 2^31
 
 struct alignas(64) Accumulator {
     float v[NNUE_HIDDEN];
-    alignas(64) int16_t a[COLOR_NB][V3_MAX_HIDDEN];
+    alignas(64) int16_t a[COLOR_NB * V3_MAX_HIDDEN];  // [brancas: V3_H][pretas: V3_H]
 };
 
 int nnue_version();  // 0 = desligada, 1 = SNNUE1, 3 = SNN3

@@ -125,9 +125,26 @@ void Worker::clear() {
     for (auto& s : stack) s.killers[0] = s.killers[1] = Move::none();
 }
 
-Value Worker::evaluate(const Stack* ss) const {
+// Partida nova: tambem esquece o que se aprendeu em partidas anteriores.
+void Worker::new_game() {
+    clear();
+    for (auto& c : corrHist) for (auto& e : c) e = 0;
+    for (auto& a : contHist) for (auto& f : a) for (auto& t : f) t = 0;
+}
+
+// Acumulador preguicoso: so e calculado quando a posicao e mesmo avaliada, a
+// partir do ancestral calculado mais proximo (nos cortados pela TT, por
+// captura obrigatoria ou pela tablebase nunca pagam essa conta).
+Value Worker::evaluate(Stack* ss) {
     const Position& pos = ss->pos;
-    Value v = Eval::evaluate(pos, Eval::nnue_enabled() ? &ss->acc : nullptr);
+    const bool nnue = Eval::nnue_enabled();
+    if (nnue && !ss->accReady) {
+        const Stack* from = ss - 1;
+        while (!from->accReady) --from;  // a raiz sempre esta calculada
+        Eval::nnue_update(from->pos, pos, *from->acc, *ss->acc);
+        ss->accReady = true;
+    }
+    Value v = Eval::evaluate(pos, nnue ? ss->acc : nullptr);
     // Contagem oficial de empate: uma vantagem que nao progride perde valor a
     // medida que o relogio se aproxima do limite (como a regra dos 50 lances
     // na Stockfish). Empurra a busca para capturas e coroacoes a tempo.
@@ -249,10 +266,13 @@ void Worker::iterative_deepening() {
         stack[i].staticEval = VALUE_NONE;
         stack[i].excludedMove = Move::none();
         stack[i].killers[0] = stack[i].killers[1] = Move::none();
+        stack[i].acc = &accs[i];
+        stack[i].accReady = false;
     }
     ss->pos = rootPos;
     ss->pv = pv;
-    if (Eval::nnue_enabled()) Eval::nnue_refresh(ss->pos, ss->acc);
+    if (Eval::nnue_enabled()) Eval::nnue_refresh(ss->pos, *ss->acc);
+    ss->accReady = true;
     for (int i = 1; i <= 4; ++i) (ss - i)->pos = rootPos;  // sentinelas
 
     const Limits& L = engine->limits;
@@ -338,7 +358,7 @@ Value Worker::search(Stack* ss, Value alpha, Value beta, Depth depth, bool cutNo
 
     if (depth <= 0) return qsearch<PvNode ? PV : NonPV>(ss, alpha, beta);
 
-    Move pv[MAX_PLY + 1];
+    Move pv[PvNode ? MAX_PLY + 1 : 1];
     const Position& pos = ss->pos;
 
     if (PvNode) {
@@ -368,23 +388,30 @@ Value Worker::search(Stack* ss, Value alpha, Value beta, Depth depth, bool cutNo
     const Key key = pos.tt_key();
     bool ttHit;
     TTEntry* tte = TT.probe(key, ttHit);
-    const Value ttValue = ttHit ? value_from_tt(tte->value(), ss->ply) : VALUE_NONE;
-    const Move ttMove = rootNode ? rootMoves[pvIdx].pv[0] : ttHit ? tte->move() : Move::none();
-    const bool ttPv = PvNode || (ttHit && tte->is_pv());
+    // Copia: a busca recursiva (extensao singular) ou outro thread pode reutilizar
+    // esta entrada para outra posicao antes de a lermos de novo.
+    const TTEntry tt = ttHit ? *tte : TTEntry{};
+    const Value ttValue = ttHit ? value_from_tt(tt.value(), ss->ply) : VALUE_NONE;
+    const Move ttMove = rootNode ? rootMoves[pvIdx].pv[0] : ttHit ? tt.move() : Move::none();
+    const bool ttPv = PvNode || (ttHit && tt.is_pv());
     const Move excluded = ss->excludedMove;
 
-    if (!PvNode && !excluded.is_ok() && ttHit && tte->depth() >= depth && ttValue != VALUE_NONE
-        && (tte->bound() & (ttValue >= beta ? BOUND_LOWER : BOUND_UPPER)))
+    if (!PvNode && !excluded.is_ok() && ttHit && tt.depth() >= depth && ttValue != VALUE_NONE
+        && (tt.bound() & (ttValue >= beta ? BOUND_LOWER : BOUND_UPPER))) {
+#ifdef TT_DIAG
+        ttDiag.falseCuts += ttDiag.lastFalse;
+#endif
         return ttValue;
+    }
 
     // Avaliacao estatica, so em posicoes sem captura obrigatoria (com captura
     // pendente o valor estatico nao significa nada). Fica guardada na TT.
     const bool captureForced = pos.has_capture();
     Value staticEval = VALUE_NONE, eval = VALUE_NONE;
     if (!captureForced) {
-        staticEval = (ttHit && tte->eval() != VALUE_NONE) ? tte->eval() : evaluate(ss);
+        staticEval = (ttHit && tt.eval() != VALUE_NONE) ? tt.eval() : evaluate(ss);
         eval = staticEval + correction(pos);
-        if (ttValue != VALUE_NONE && (tte->bound() & (ttValue > eval ? BOUND_LOWER : BOUND_UPPER)))
+        if (ttValue != VALUE_NONE && (tt.bound() & (ttValue > eval ? BOUND_LOWER : BOUND_UPPER)))
             eval = ttValue;
     }
 
@@ -395,9 +422,8 @@ Value Worker::search(Stack* ss, Value alpha, Value beta, Depth depth, bool cutNo
     // e com folga grande sobre beta: o lado a jogar dificilmente cai abaixo.
     if (!PvNode && !excluded.is_ok() && !captureForced && depth <= Tune::rfpDepth && eval != VALUE_NONE
         && eval - Tune::rfpMargin * depth >= beta && eval < VALUE_MATE_IN_MAX_PLY && beta > VALUE_MATED_IN_MAX_PLY) {
-        Position swapped = pos;
-        swapped.side = ~pos.side;
-        if (!swapped.has_capture()) return beta + (eval - beta) / 3;
+        // (sem lance nenhum a posicao e derrota, nao corte)
+        if (!pos.opponent_can_capture() && pos.has_any_move()) return beta + (eval - beta) / 3;
     }
 
     // Razoring: muito abaixo de alpha em profundidade rasa; confirma pela quiescencia.
@@ -409,7 +435,7 @@ Value Worker::search(Stack* ss, Value alpha, Value beta, Depth depth, bool cutNo
 
     // ProbCut pela TT: a tabela ja sabe que esta posicao passa bem acima de beta.
     if (!PvNode && !excluded.is_ok() && Tune::probcutMargin && ttHit && ttValue != VALUE_NONE
-        && (tte->bound() & BOUND_LOWER) && tte->depth() >= depth - 3 && ttValue >= beta + Tune::probcutMargin
+        && (tt.bound() & BOUND_LOWER) && tt.depth() >= depth - 3 && ttValue >= beta + Tune::probcutMargin
         && std::abs(beta) < VALUE_TB_WIN - MAX_PLY)
         return beta + Tune::probcutMargin;
 
@@ -475,7 +501,7 @@ Value Worker::search(Stack* ss, Value alpha, Value beta, Depth depth, bool cutNo
         // beta, o no e cortado (multi-cut).
         if (!rootNode && m == ttMove && !excluded.is_ok() && extension == 0 && depth >= Tune::seDepth
             && list.size > 1 && ttValue != VALUE_NONE && std::abs(ttValue) < VALUE_TB_WIN - MAX_PLY
-            && (tte->bound() & BOUND_LOWER) && tte->depth() >= depth - 3 && ss->ply < 2 * rootDepth) {
+            && (tt.bound() & BOUND_LOWER) && tt.depth() >= depth - 3 && ss->ply < 2 * rootDepth) {
             const Value sBeta = ttValue - Tune::seMargin * depth / 100;
             ss->excludedMove = m;
             const Value v = search<NonPV>(ss, sBeta - 1, sBeta, (depth - 1) / 2, cutNode);
@@ -510,7 +536,7 @@ Value Worker::search(Stack* ss, Value alpha, Value beta, Depth depth, bool cutNo
                 continue;
         }
         TT.prefetch(next->pos.tt_key());
-        if (Eval::nnue_enabled()) Eval::nnue_update(pos, next->pos, ss->acc, next->acc);
+        next->accReady = false;
         ss->currentMove = m;
         ss->contKey = ((pos.pieces[us][KING] >> m.from) & 1 ? 32 : 0) + m.to;
 
@@ -592,7 +618,7 @@ Value Worker::search(Stack* ss, Value alpha, Value beta, Depth depth, bool cutNo
 template <Worker::NodeType nt>
 Value Worker::qsearch(Stack* ss, Value alpha, Value beta, int qply) {
     constexpr bool PvNode = nt == PV;
-    Move pv[MAX_PLY + 1];
+    Move pv[PvNode ? MAX_PLY + 1 : 1];
     if (PvNode) {
         (ss + 1)->pv = pv;
         ss->pv[0] = Move::none();
@@ -634,7 +660,7 @@ Value Worker::qsearch(Stack* ss, Value alpha, Value beta, int qply) {
             if (!next->pos.has_capture()) continue;
             next->forcedExt = ss->forcedExt;
             next->doubleExt = ss->doubleExt;
-            if (Eval::nnue_enabled()) Eval::nnue_update(pos, next->pos, ss->acc, next->acc);
+            next->accReady = false;
             ss->currentMove = m;
             const Value value = -qsearch<nt>(next, -beta, -alpha, qply + 1);
             if (engine->stop.load(std::memory_order_relaxed)) return VALUE_ZERO;
@@ -669,7 +695,7 @@ Value Worker::qsearch(Stack* ss, Value alpha, Value beta, int qply) {
         next->pos = pos.after(m);
         next->forcedExt = ss->forcedExt;
         next->doubleExt = ss->doubleExt;
-        if (Eval::nnue_enabled()) Eval::nnue_update(pos, next->pos, ss->acc, next->acc);
+        next->accReady = false;
         ss->currentMove = m;
         const Value value = -qsearch<nt>(next, -beta, -alpha, qply + 1);
         if (engine->stop.load(std::memory_order_relaxed)) return VALUE_ZERO;
@@ -700,7 +726,7 @@ void Engine::set_threads(int n) {
 
 void Engine::new_game() {
     TT.clear();
-    for (auto& w : workers) w->clear();
+    for (auto& w : workers) w->new_game();
 }
 
 uint64_t Engine::nodes_searched() const {

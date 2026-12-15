@@ -306,6 +306,11 @@ inline DrawInfo drawing_moves(const Position& p, bool is_promotion, int mover_co
 
 inline void advance_draw_clock(Position& child, int mover_color, bool is_capture,
                                bool was_king, bool is_promotion, int captured_count) {
+    if (!child.kings()) {  // nenhuma regra sem damas (caso mais comum)
+        child.king_moves[WHITE] = child.king_moves[BLACK] = 0;
+        child.draw_clock = 0;
+        return;
+    }
     const int wp = popcount(child.by_color(WHITE)), wk = popcount(child.pieces[WHITE][KING]);
     const int bp = popcount(child.by_color(BLACK)), bk = popcount(child.pieces[BLACK][KING]);
     for (int color = 0; color < 2; ++color) {

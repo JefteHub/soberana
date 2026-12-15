@@ -11,6 +11,7 @@
 #include "search.h"
 #include "tablebase.h"
 #include "tt.h"
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #if __has_include("embedded_net.h")
@@ -160,6 +161,10 @@ void bench(int depth) {
               << "Nodes searched : " << nodes << "\n"
               << "Nodes/second   : " << (ms ? nodes * 1000 / uint64_t(ms) : nodes) << std::endl;
     std::cout << "Nodes searched: " << nodes << std::endl;
+#ifdef TT_DIAG
+    std::cerr << "TT probes " << ttDiag.probes << " hits " << ttDiag.hits << " falsos " << ttDiag.falseHits
+              << " cortes falsos " << ttDiag.falseCuts << std::endl;
+#endif
 }
 
 }  // namespace
@@ -260,8 +265,9 @@ void datagen(const std::string& path, int games, uint64_t nodes, uint64_t seed, 
             }
 
             // Adjudicacao: vantagem decisiva sustentada.
-            streak = std::abs(v) >= 1500 ? streak + 1 : 0;
-            if (streak >= 8) { result = white > 0 ? 2 : 0; break; }
+            // (sempre do mesmo lado: sinais alternados nao sao vantagem de ninguem)
+            streak = white >= 1500 ? std::max(streak, 0) + 1 : white <= -1500 ? std::min(streak, 0) - 1 : 0;
+            if (std::abs(streak) >= 8) { result = white > 0 ? 2 : 0; break; }
 
             pos = pos.after(m);
             add(pos);
@@ -353,6 +359,7 @@ int main(int argc, char** argv) {
 
     std::string token;
     long long pendingMaxMs = 0;
+    int pendingKm[2] = {0, 0};
     while (std::cin >> token) {
         if (token == "search") {
             stop_uci();
@@ -367,6 +374,7 @@ int main(int argc, char** argv) {
                 return 2;
             root.halfmoves = int16_t(halfmoves);
             root.draw_clock = int16_t(draw_clock);
+            for (int c : {WHITE, BLACK}) { root.king_moves[c] = uint8_t(std::clamp(pendingKm[c], 0, 255)); pendingKm[c] = 0; }
             std::vector<std::pair<Position, int>> counts;
             for (int i = 0; i < count; ++i) {
                 Position p;
@@ -413,6 +421,9 @@ int main(int argc, char** argv) {
             // tm <teto_ms>: a proxima busca usa gestao de tempo (o <ms> do search
             // vira o tempo ideal e este valor o teto).
             std::cin >> pendingMaxMs;
+        } else if (token == "kmoves") {
+            // kmoves <brancas> <pretas>: contadores da regra da grande diagonal para a proxima busca.
+            std::cin >> pendingKm[0] >> pendingKm[1];
         } else if (token == "ping") {
             std::cout << "{\"pong\":1}" << std::endl;
         } else if (token == "newgame") {

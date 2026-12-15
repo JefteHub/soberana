@@ -11,7 +11,13 @@ Inclua no pull request o resultado (Elo estimado, intervalo de confiança, núme
 Mudanças que **não** deveriam alterar o jogo (refatorações, otimizações de velocidade) devem manter o mesmo
 número de nós no comando `bench`.
 
-## Estilo
+## Programa para Windows
+
+O programa fica em `desktop/`. A interface é HTML, CSS e JavaScript puros, dentro do Tauri. Leia `desktop/AGENTS.md`: ele
+explica cada arquivo e como compilar e testar. Boas primeiras contribuições: traduzir a interface, corrigir nomes de
+aberturas e relatar problemas. Antes de enviar uma mudança, rode `python ferramentas/teste_ui.py`.
+
+## Estilo da engine
 
 - C++17, sem dependências externas.
 - Comentários podem ser em português ou inglês.

@@ -1,0 +1,896 @@
+'use strict';
+const $ = (q, e = document) => e.querySelector(q), $$ = (q, e = document) => [...e.querySelectorAll(q)];
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const dado = (k, v) => {
+  if (v === undefined) { try { return JSON.parse(localStorage.getItem('sob.' + k)); } catch { return null; } }
+  try { localStorage.setItem('sob.' + k, JSON.stringify(v)); } catch { /* armazenamento cheio */ }
+};
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const ROSTO = '<img class="rosto" src="soberana.png" alt="">';
+const COR = { 1: 'Brancas', '-1': 'Pretas' };
+let tAviso; // aviso rapido no rodape
+const avisa = (t) => { const a = $('#aviso'); a.textContent = t; a.classList.add('on'); clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove('on'), 3200); };
+
+// ---------- notas: centesimos de pedra -> pontos esperados (calibrado em 143,9 M posicoes) ----------
+const CX = [0, 25, 75, 150, 250, 400, 800, 1500];
+const CY = [[.5, .5, .501, .503, .505, .505, .9, 1], [.5, .501, .502, .506, .573, .765, .95, 1],
+  [.5, .502, .508, .528, .627, .852, .97, 1], [.5, .508, .534, .604, .734, .913, .98, 1],
+  [.5, .515, .554, .656, .78, .919, .98, 1], [.5, .524, .577, .68, .826, .934, .98, 1],
+  [.5, .528, .614, .743, .892, .956, .99, 1], [.5, .539, .613, .726, .877, .957, .99, 1]];
+function pontos(cp, n) {
+  const x = Math.min(1500, Math.abs(cp)), y = CY[Math.min(7, Math.floor((n - 1) * 8 / 24))];
+  let i = 1; while (x > CX[i]) i++;
+  const p = y[i - 1] + (y[i] - y[i - 1]) * (x - CX[i - 1]) / (CX[i] - CX[i - 1]);
+  return cp >= 0 ? p : 1 - p;
+}
+const pecas = (pos) => pos.p.filter(Boolean).length;
+const faltam = (cp) => Math.max(1, Math.ceil((21000 - Math.abs(cp)) / 2));
+const decisivo = (cp) => Math.abs(cp) >= 20000;
+const fmt = (cp) => (cp > 0 ? '+' : cp < 0 ? '−' : '') + (decisivo(cp) ? 'V' + faltam(cp) : (Math.abs(cp) / 100).toFixed(2).replace('.', ','));
+const fmtLongo = (cp) => (decisivo(cp) ? `${COR[Math.sign(cp)]} vencem em ${faltam(cp)} lances` : `${fmt(cp)} para as brancas`);
+
+// ---------- arvore de lances ----------
+let ids = 0;
+const nos = new Map(); // Apenas os lances visíveis precisam de acesso por id.
+function no(pai, m, pos) { const n = { id: ++ids, pai, m, pos, filhos: [], txt: m ? Regras.nota(m) : '' }; return n; }
+function arvore(pos = Regras.inicial(), base = null) { const raiz = no(null, null, pos); return { raiz, atual: raiz, base, cab: {} }; }
+function joga(n, m) {
+  const t = Regras.nota(m), f = n.filhos.find((x) => x.txt === t);
+  if (f) return f;
+  const novo = no(n, m, Regras.aplica(n.pos, m)); n.filhos.push(novo); return novo;
+}
+const caminho = (n) => { const l = []; for (; n; n = n.pai) l.unshift(n); return l; };
+const ultimo = (n) => { while (n.filhos[0]) n = n.filhos[0]; return n; };
+const posUci = (a, n) => ({ base: a.base, lances: caminho(n).slice(1).map((x) => x.txt), vez: n.pos.vez });
+const acabou = (n) => Regras.fim(caminho(n).map((x) => x.pos));
+
+// ---------- PDN ----------
+const SIMB = { u: '!', m: '?!', b: '!!', i: '?!', e: '?', g: '??' };
+// Além dos lances, o PDN guarda comentários {…}, símbolos $n (a tabela está em estudos.js), desenhos
+// [%cal] e [%csl] como nos sites de xadrez, e os textos das lições: [%dica …] e [%errado …].
+const TINTA = { G: '#2B8A3E', R: '#D6336C', B: '#1C5FC4', Y: '#E8730C' };
+const semChave = (t) => t.replace(/[{}]/g, (c) => (c === '{' ? '(' : ')')), semColchete = (t) => semChave(t).replace(/[[\]]/g, (c) => (c === '[' ? '(' : ')'));
+function escreveNotas(n) {
+  const d = n.des || [], letra = (x) => Object.keys(TINTA).find((k) => TINTA[k] === x.cor) || 'Y', nome = (s) => Regras.NOME[s];
+  const c = d.filter((x) => x.cam.length < 2).map((x) => letra(x) + nome(x.cam[0])), s = d.filter((x) => x.cam.length > 1).map((x) => letra(x) + x.cam.map(nome).join(''));
+  const t = [n.com && semChave(n.com), c.length && `[%csl ${c}]`, s.length && `[%cal ${s}]`, n.dica && `[%dica ${semColchete(n.dica)}]`, n.errado && `[%errado ${semColchete(n.errado)}]`].filter(Boolean).join(' ');
+  return (n.gl || []).map((g) => ' $' + g).join('') + (t ? ` {${t}}` : '');
+}
+function leNotas(n, t) {
+  const resto = t.replace(/\[%(\w+)\s*([^\]]*)\]/g, (_, k, v) => {
+    if (k === 'cal' || k === 'csl') {
+      n.des = n.des || [];
+      for (const x of v.split(',')) {
+        const m = x.trim().match(/^([A-Z])([a-h][1-8])([a-h][1-8])?$/), cam = m && m.slice(2).filter(Boolean).map(Regras.casa);
+        if (m && cam.every((s) => s >= 0)) n.des.push({ cam, cor: TINTA[m[1]] || TINTA.Y, larg: 16, op: .9 });
+      }
+    } else if (k === 'dica' || k === 'errado') n[k] = v.trim();
+    return '';
+  }).trim();
+  if (resto) n.com = n.com ? n.com + '\n' + resto : resto;
+}
+function pdn(a) {
+  const c = { GameType: '26', ...a.cab }; if (a.base) c.FEN = a.base;
+  const ini = a.raiz.pos.vez === 1 ? 0 : 1;
+  const linha = (n, forca) => {
+    let s = '', k = caminho(n).length - 2 + ini;
+    for (; n; n = n.filhos[0], k++) {
+      const x = escreveNotas(n);
+      s += (k % 2 ? (forca ? `${(k >> 1) + 1}... ` : '') : `${(k >> 1) + 1}. `) + n.txt + (n.gl?.length ? '' : SIMB[n.cl] || '') + x + ' '; forca = x.includes('{');
+      const irmaos = n.pai.filhos;
+      if (irmaos[0] === n) for (const v of irmaos.slice(1)) { s += `(${linha(v, true).trim()}) `; forca = true; }
+    }
+    return s;
+  };
+  return Object.entries(c).map(([k, v]) => `[${k} "${String(v).replace(/"/g, "'")}"]`).join('\n') + '\n\n' + (escreveNotas(a.raiz) + ' ').trimStart() + (a.raiz.filhos[0] ? linha(a.raiz.filhos[0], true) : '') + (a.cab.Result || '*') + '\n';
+}
+// Separa um arquivo com várias partidas.
+const dividePdn = (t) => t.replace(/^﻿/, '').replace(/\r/g, '').split(/\n\s*\n(?=\s*\[\w+\s+")/).map((x) => x.trim()).filter(Boolean);
+// marcas: também lê !, ? e parecidos colados no lance. vazio: aceita texto sem nenhum lance.
+function lePdn(txt, { marcas = false, vazio = false } = {}) {
+  const direto = Regras.deFen(txt); if (direto) return arvore(direto, Regras.fen(direto));
+  const cab = {}; let corpo = txt.replace(/^﻿/, '');
+  const ini = corpo.search(/^\s*\[\w+\s+"/m);
+  if (ini >= 0) {
+    corpo = corpo.slice(ini);
+    const b = corpo.match(/^(\s*\[\w+\s+"[^"]*"\]\s*)+/);
+    if (b) { for (const h of b[0].matchAll(/\[(\w+)\s+"([^"]*)"\]/g)) cab[h[1]] = h[2]; corpo = corpo.slice(b[0].length); }
+  }
+  const prox = corpo.search(/\n\s*\[\w+\s+"/); if (prox >= 0) corpo = corpo.slice(0, prox); // so a primeira partida
+  const k = Object.keys(cab).find((x) => x.toUpperCase() === 'FEN'), p0 = k && Regras.deFen(cab[k]);
+  if (k && !p0) throw new Error('A posição (FEN) desta partida não é válida.');
+  const inicial = p0 && Regras.fen(p0) === Regras.fen(Regras.inicial());
+  const a = p0 && !inicial ? arvore(p0, Regras.fen(p0)) : arvore(); if (k) delete cab[k];
+  delete cab.GameType; a.cab = cab;
+  const pilha = []; let n = a.raiz, lidos = 0, guarda = '';
+  for (const t of corpo.match(/\{[^}]*\}|;[^\n]*|[()]|[^\s(){};]+/g) || []) {
+    if (t[0] === '{' || t[0] === ';') { const c = t.replace(/^[{;]|\}$/g, '').trim(); if (guarda !== null && pilha.length && pilha.nova) guarda += ' ' + c; else leNotas(n, c); continue; }
+    if (t === '(') { pilha.push(n); pilha.nova = true; guarda = ''; n = n.pai || n; continue; }
+    if (t === ')') { n = pilha.pop() || n; pilha.nova = false; continue; }
+    if (/^(\*|2-0|1-1|0-2|1-0|0-1|0-0|1\/2-1\/2)$/.test(t)) continue;
+    const nag = t.match(/^\$(\d+)$/);
+    if (nag) { if (n.pai) marcaNo(n, +nag[1], true); continue; }
+    const m0 = t.replace(/^\d+\.+/, '').match(/^(.*?)([!?*+#]*)$/), l = m0[1];
+    if (!l || /^(\d+|\.+)$/.test(l)) continue;
+    const m = Regras.acha(n.pos, l);
+    if (!m) throw new Error(lidos ? `Parei depois de ${lidos} lances: "${l}" não é possível nessa posição.` : `"${l}" não é um lance possível nessa posição.`);
+    n = joga(n, m); lidos++;
+    if (marcas && SUFIXO[m0[2]]) marcaNo(n, SUFIXO[m0[2]], true);
+    if (pilha.nova) { pilha.nova = false; if (guarda.trim()) leNotas(n, guarda.trim()); guarda = ''; }
+  }
+  if (!lidos && !p0 && !vazio) throw new Error('Não achei lances nem posição nesse texto.');
+  return a;
+}
+
+// ---------- estado ----------
+const NIVEIS = [1,2,3,4,6,8,11,21].map((prof, i) => ({
+  n: String(i+1), go: 'depth ' + prof, ms: [50,100,150,200,300,400,500,1000][i],
+  m: [60,45,30,20,10,0,0,0][i], d: ['Primeiros passos.', 'Vê capturas simples.', 'Calcula trocas curtas.', 'Arma golpes pequenos.', 'Aproveita descuidos.', 'Vê combinações longas.', 'Calcula em profundidade.', 'Desafio avançado.'][i]
+})).concat({ n: 'Força total', m: 0, d: 'A Soberana usa o tempo disponível.' });
+const cfg = { ranqueada: true, automatico: false, minutos: 5, incremento: 0, cronometro: false, tema: 'lidraughts', threads: 0, hash: 256, tempo: 8, tempoJogo: 2, zoom: 100, tp: 'todos', revisao: 300, som: true, obriga: true, unico: false, nivel: 3, cor: 'b', ajuda: false, setas: true, ameaca: false, linhas: 3, motorOn: true, dif: 0, virado: false, ...dado('cfg') };
+// j: partida contra a engine; a: analise; p: puzzle. Cada um tem a sua arvore.
+const S = { aba: dado('aba') || 'jogar', j: null, a: { arv: arvore() }, p: null, vivo: null, ameaca: null, ameacaDe: null, dica: null, edit: null, tenta: null, rev: null, banco: [], e: { lista: [], est: null, arv: null }, b: null };
+if (cfg.revisao < 300) cfg.revisao = 300;
+if (cfg.versao !== 3) {
+  cfg.nivel = [0,1,2,3,4,6,7,8][cfg.nivel] ?? 3;
+  cfg.versao = 3; dado('cfg', cfg);
+}
+const salvaCfg = () => dado('cfg', cfg);
+const motor = new Motor();
+const ctx = () => (S.aba === 'jogar' ? S.j : S.aba === 'analisar' ? S.a : S.aba === 'estudos' ? S.e : S.aba === 'puzzles' ? S.p : null);
+// Telas em que os lances podem ser mexidos à vontade.
+const emAnalise = () => S.aba === 'analisar' || (S.aba === 'estudos' && !!S.e.arv);
+const agora = () => { const c = ctx(); return c && c.arv ? c.arv.atual : null; };
+{ const t = dado('analise'); if (t) try { S.a.arv = lePdn(t); } catch { /* texto de versao antiga */ } }
+const guardaAnalise = () => dado('analise', S.a.arv.raiz.filhos.length || S.a.arv.base ? pdn(S.a.arv) : null);
+// A partida contra a engine tem prioridade sobre qualquer outra busca.
+const daVezDaPartida = async () => { while (S.j && S.j.pensando) await espera(60); };
+
+const tab = new Tabuleiro($('#tab'), { lances: () => (podeJogar() ? Regras.lances(agora().pos) : []), aoJogar: lanceHumano, aoBloquear: avisa, aoPintar: pintaCasa, aoDesenhar: guardaDesenho });
+
+function podeJogar() {
+  const n = agora(); if (!n || S.edit || S.rev || tab.animando) return false;
+  if (S.tenta) return n === S.tenta.de && !S.tenta.confere && !S.tenta.feito;
+  if (S.aba === 'jogar') return !S.j.fim && n === S.j.ponta && n.pos.vez === S.j.eu;
+  if (S.aba === 'puzzles') return S.p.estado === 'vez' && n === S.p.ponta;
+  if (lendo()) return podeNaLeitura(n);
+  return !acabou(n);
+}
+
+let audio;
+function som(cap) { // batida de madeira sintetizada
+  if (!cfg.som) return;
+  try {
+    audio = audio || new AudioContext();
+    const t = audio.currentTime, b = audio.createBuffer(1, audio.sampleRate * .06, audio.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audio.sampleRate * .008));
+    for (let k = 0; k < (cap ? 2 : 1); k++) {
+      const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+      s.buffer = b; f.type = 'bandpass'; f.frequency.value = k ? 850 : 1250; f.Q.value = 2.2; g.gain.value = .9;
+      s.connect(f).connect(g).connect(audio.destination); s.start(t + k * .05);
+    }
+  } catch { /* sem audio */ }
+}
+
+// Vai para um no; anima quando ele vem logo depois do que esta na tela.
+async function vai(n, { livre = false, jogado = false } = {}) {
+  const c = ctx(), antes = c.arv.atual; c.arv.atual = n; S.vivo = null;
+  if (S.aba === 'analisar' && !S.tenta) {
+    if (S.a.resumo && ultimo(c.arv.raiz) !== S.a.resumo.L.at(-1)) {
+      for (const x of S.a.resumo.L) x.cl = x.rv = null;
+      S.a.resumo = null; delete c.arv.cab.Result;
+    }
+    guardaAnalise();
+  }
+  if (S.aba === 'estudos') guardaCap();
+  if (n !== antes && n.m) som(n.m.cap.length);
+  if (n.pai === antes && !livre) { tab.setas = []; pinta(false); if (!await tab.anima(antes.pos, n.m, n.pos) || agora() !== n) return; }
+  pinta();
+  if (!jogaUnico(jogado)) pensa();
+}
+
+// Na análise só avançamos após uma jogada manual, nunca ao percorrer o histórico.
+function jogaUnico(analise) {
+  if (!cfg.unico || boas.open || $('#ajustes').open || S.tenta || !podeJogar()) return false;
+  if (lendo() || (emAnalise() && (!analise || emRevisao()))) return false;
+  if (S.aba === 'puzzles' && S.temas) return false;
+  const legais = Regras.lances(agora().pos);
+  if (legais.length !== 1) return false;
+  lanceHumano(legais[0], true);
+  return true;
+}
+
+// ---------- analise ao vivo ----------
+function quer() {
+  const n = agora(); if (!n || S.edit || S.rev || S.tenta || emRevisao() || !motor.ligado || (S.aba === 'puzzles' && S.temas) || acabou(n)) return false;
+  if (emAnalise()) return cfg.motorOn && !lendo();
+  if (S.aba === 'puzzles') return S.p.estado === 'fim' && cfg.motorOn;
+  return S.j.fim ? cfg.motorOn : S.j.ajuda && n.pos.vez === S.j.eu;
+}
+// Telas em que a analise aparece (na partida em andamento e no puzzle aberto, nao).
+const temAnalise = () => !S.edit && (emAnalise() ? !lendo() : (S.aba === 'jogar' ? !!S.j.fim : !!S.p && S.p.estado === 'fim'));
+let quadro = 0;
+// A chave inclui o caminho para preservar o histórico de repetições.
+let timerBusca;
+function salvaAnalises() {
+  clearTimeout(timerBusca);
+  timerBusca = null;
+  dado('analises.2.0', [...salvas]);
+}
+addEventListener('pagehide', () => { if (timerBusca) salvaAnalises(); });
+const salvas = new Map(dado('analises.2.0') || []);
+function guardaBusca(chave, av) {
+  if (salvas.get(chave)?.linhas[0].d >= av.linhas[0].d) return;
+  salvas.delete(chave);
+  salvas.set(chave, { linhas: av.linhas, multi: av.multi, ms: av.ms });
+  while (salvas.size > 60) salvas.delete(salvas.keys().next().value);
+  if (!timerBusca) timerBusca = setTimeout(salvaAnalises, 250);
+}
+async function pensa(profunda = false) {
+  if (boas.open || S.rev || S.tenta || (S.j && S.j.pensando)) return;
+  if (!quer()) { if (!(S.aba === 'puzzles' && S.p?.estado === 'confere')) motor.para(); pintaMotor(); return; }
+  const n = agora(), c = ctx();
+  const ameaca = cfg.ameaca && temAnalise();
+  const pos = ameaca ? { ...n.pos, vez: -n.pos.vez } : n.pos;
+  if (!profunda) S.vivo = null;
+  const T = profunda ? 0 : cfg.tempo * 1000, multi = cfg.linhas;
+  const raiz = posUci(c.arv, n), chave = JSON.stringify([raiz.base, raiz.lances, multi]);
+  const quantidade = Math.min(multi, Regras.lances(pos).length);
+  if (!ameaca && temAnalise()) {
+    const pronta = !raiz.base && multi <= 3 && S.prontas[raiz.lances.join(' ')];
+    for (const a of [pronta, salvas.get(chave)]) {
+      if (a && (!n.av || n.av.multi < quantidade || a.linhas[0].d > n.av.linhas[0].d)) {
+        n.av = { ...a, salva: true, t0: 0 };
+        n.cp = a.linhas[0].cp;
+      }
+    }
+  }
+  const atual = () => agora() === n && quer() && !(S.j?.pensando) && ameaca === (cfg.ameaca && temAnalise());
+  if (ameaca) {
+    S.ameacaDe = n; S.ameaca = null;
+    if (!n.av || (n.av.linhas[0].d < 12 && Date.now() - n.av.t0 < 700)) {
+      const base = await motor.busca(posUci(c.arv, n), { ms: 700 });
+      if (!base || !atual()) return;
+      if (base.linhas[0]) {
+        n.av = { linhas: base.linhas, multi: 1, ms: 700, t0: base.t0, nps: base.nps };
+        n.cp = base.linhas[0].cp;
+      }
+    }
+    if (!Regras.lances(pos).length) {
+      S.ameaca = { semLance: true }; S.vivo = null; motor.para(); pintaMotor(); return;
+    }
+  }
+  const av = n.av;
+  if (!ameaca && av && av.multi >= quantidade && (av.linhas[0].d >= 75 || (T && av.ms >= T))) {
+    motor.para(); S.vivo = null; pintaMotor(); return;
+  }
+  let ult = 0;
+  const chega = (b, fim) => {
+    if (!atual()) return;
+    const l = b.linhas.filter(Boolean); if (!l.length) return;
+    if (profunda && (l.length !== quantidade || l.some(x => x.d !== l[0].d))) {
+      if (fim) { S.vivo = null; pintaMotor(); }
+      return;
+    }
+    const a = { linhas: l.slice(), nps: b.nps, t0: b.t0, multi: l.length, ms: fim ? Math.max(T, Date.now() - b.t0) : 0 };
+    // So troca a nota guardada quando a busca nova chega pelo menos tao fundo.
+    if (ameaca) S.ameaca = { ...a, pos };
+    else if (!n.av || l[0].d >= n.av.linhas[0].d || l.length > n.av.linhas.length) { n.av = a; n.cp = l[0].cp; } else if (fim) n.av.ms = a.ms;
+    if (profunda && n.av === a) {
+      a.ms = Math.max(cfg.tempo * 1000, Date.now() - b.t0);
+      a.salva = true;
+      guardaBusca(chave, a);
+    }
+    if (agora() !== n) return;
+    S.vivo = fim ? null : { n, profunda, d: l[0].d, t0: S.vivo ? S.vivo.t0 : b.t0 };
+    if (!quadro && (fim || Date.now() - ult > 120)) { ult = Date.now(); quadro = requestAnimationFrame(() => { quadro = 0; pintaMotor(); }); }
+  };
+  S.vivo = { n, profunda, t0: Date.now() };
+  pintaMotor();
+  const b = await motor.busca(ameaca ? { base: Regras.fen(pos), lances: [], vez: pos.vez } : raiz, { go: profunda ? 'depth 75' : '', ms: T, multi, aoInfo: (x) => { if (profunda || x.linhas[0] && Date.now() - x.t0 > 180 && Date.now() - ult > 120) chega(x); } });
+  if (b && atual()) {
+    chega(b, true);
+    S.vivo = null;
+    if (profunda && timerBusca) salvaAnalises();
+    pintaMotor();
+  }
+}
+// ---------- pintura ----------
+function pinta(tabuleiro = true) {
+  oculta(); nos.clear();
+  const pag = S.aba === 'puzzles' && S.temas, paginas = ['busca', 'sobre'].includes(S.aba) || (S.aba === 'estudos' && !S.e.arv);
+  $('#pagina').hidden = !paginas; if (!paginas) $('#pagina').textContent = '';
+  if (document.body.classList.toggle('montando', !!S.edit) !== !!pinta.montando) { pinta.montando = !!S.edit; mede(); }
+  document.body.classList.toggle('estudando', S.aba === 'estudos' && !paginas && !S.edit); $('#temas').hidden = !pag; $('.palco').hidden = $('.direita').hidden = pag || paginas;
+  $$('.trilho [data-aba]').forEach((b) => b.setAttribute('aria-selected', b.dataset.aba === S.aba));
+  document.body.classList.toggle('resolvendo', S.aba === 'puzzles' && !pag && !!S.p?.z);
+  $('#origem').hidden = !/resolvendo|estudando/.test(document.body.className);
+  if (pag) return paginaTemas();
+  if (paginas) return ({ busca: paginaBusca, sobre: paginaSobre, estudos: paginaEstudos })[S.aba]($('#pagina'));
+  const n = agora(), analisa = temAnalise();
+  if (tabuleiro && n) { tab.virado = cfg.virado; tab.obriga = cfg.obriga; tab.mostra(S.edit ? S.edit.pos : n.pos, S.edit ? null : n.m, false, S.edit ? null : emRevisao() ? (S.tenta ? null : n.cl) : seloDe(n)); tab.fixas = S.aba === 'estudos' && !lendo(); if (!S.edit) { tab.minhas = (n.des || []).slice(); tab.pintaSetas(); } }
+  for (const [k, v] of [['setas', cfg.setas], ['ameaca', cfg.ameaca]]) { const b = $(`.navega [data-acao=${k}]`); b.hidden = !analisa; b.setAttribute('aria-pressed', v); }
+  $('.navega [data-acao=gira]').hidden = S.aba === 'puzzles';
+  pintaLados();
+  const P = $('#painel'), topo = P.scrollTop;
+  (S.edit ? painelEditor : { jogar: painelJogar, analisar: painelAnalisar, puzzles: painelPuzzles, estudos: painelEstudo }[S.aba])(P);
+  P.scrollTop = topo;
+  centralizaLance();
+  pintaMotor();
+}
+function centralizaLance() {
+  const aq = $('.lances .aqui'), q = aq?.closest('.cresce');
+  if (!q) return;
+  const r = aq.getBoundingClientRect();
+  q.scrollTop += r.top - q.getBoundingClientRect().top + (r.height - q.clientHeight) / 2;
+}
+const tamanhoLista = new ResizeObserver(() => centralizaLance());
+tamanhoLista.observe($('#painel'));
+function nomes() {
+  if (S.aba === 'jogar' && S.j.eu) { const e = `Soberana · ${S.j.nivel === 8 ? 'Força total' : 'Nível ' + NIVEIS[S.j.nivel].n}`; return { [S.j.eu]: 'Você', [-S.j.eu]: e }; }
+  if (emAnalise()) return { 1: ctx().arv.cab.White || 'Brancas', '-1': ctx().arv.cab.Black || 'Pretas' };
+  return COR;
+}
+function pintaLados() {
+  if (S.edit) return paletas();
+  const n = agora(), nm = nomes(), f = n && Regras.fatos(n.pos.p), topo = cfg.virado ? 1 : -1, jogo = S.aba === 'jogar' && S.j;
+  for (const [id, cor] of [['#lado-cima', topo], ['#lado-baixo', -topo]]) {
+    const falta = f && !(ctx().arv.base) ? Math.max(0, 12 - (cor === 1 ? f.bp : f.wp)) : 0;
+    const ativo = !S.edit && (jogo ? jogo.eu && !jogo.fim && jogo.ponta.pos.vez === cor : n?.pos.vez === cor && !acabou(n));
+    $(id).classList.toggle('ativo', !!ativo);
+    $(id).innerHTML = `<i class="disco ${cor < 0 ? 'p' : ''}" title="${ativo ? 'Vez de jogar' : COR[cor]}"></i>${jogo && jogo.eu && cor !== jogo.eu ? ROSTO : ''}<span>${esc(nm[cor])}</span>`
+      + `${jogo && jogo.pensando && cor !== jogo.eu ? '<small>pensando</small>' : ''}<span class="tomadas" title="${falta} capturadas">${`<i class="${cor === 1 ? 'p' : ''}"></i>`.repeat(falta)}</span>`
+      + (jogo?.relogio ? `<time data-relogio="${cor}">${textoTempo(restante(jogo, cor))}</time>` : '');
+  }
+}
+function chanceBarra(cp) {
+  const x = decisivo(cp) ? Math.sign(cp) * (21 - Math.min(10, faltam(cp))) * 100 : Math.max(-1000, Math.min(1000, cp));
+  return 1 / (1 + Math.exp(-.00368208 * x));
+}
+let barraP = .5, exibida = .5, quadroBarra = 0, anterior = 0;
+function desliza(t) {
+  const dt = Math.min(64, t - anterior || 16);
+  anterior = t;
+  exibida += (barraP - exibida) * (1 - Math.exp(-dt / 215));
+  if (Math.abs(barraP - exibida) < .001 || matchMedia('(prefers-reduced-motion: reduce)').matches) exibida = barraP;
+  $('#barra-nivel').style.height = exibida * 100 + '%';
+  quadroBarra = exibida === barraP ? 0 : requestAnimationFrame(desliza);
+}
+function pintaMotor() {
+  const n = agora(), f = n && !S.edit && acabou(n);
+  const emJogo = S.aba === 'jogar' && !S.j.fim, ve = !S.tenta && !S.edit && !lendo() && (emJogo ? S.j.ajuda : S.aba === 'puzzles' ? S.p && S.p.estado === 'fim' : true);
+  const alerta = cfg.ameaca && temAnalise() && cfg.motorOn && !f && !S.rev && !emRevisao();
+  const perigo = alerta && S.ameacaDe === n && S.ameaca;
+  let v = ve && n && n.av && !f ? { ...n.av, linhas: n.av.linhas.slice(0, cfg.linhas) } : null;
+  const cp = f ? f.vence * 21000 : n ? n.cp : undefined, tem = !!ve && cp !== undefined, mostra = tem || (!!ve && quer()), barra = $('#barra');
+  barra.classList.toggle('sumida', !!(emJogo || S.edit || lendo())); barra.classList.toggle('desligada', !mostra); barra.classList.toggle('virada', cfg.virado);
+  // Sem nota ainda, a barra fica onde estava em vez de voltar ao meio.
+  const madura = tem && (f || emRevisao() || !n.av || n.av.linhas[0].d >= 12 || Date.now() - n.av.t0 >= 700);
+  if (madura) barraP = f ? (f.vence + 1) / 2 : chanceBarra(cp);
+  if (!quadroBarra && exibida !== barraP) quadroBarra = requestAnimationFrame(desliza);
+  const p = barraP, ganha = p >= .5, nota = $('#barra-nota');
+  if (madura || !mostra) nota.textContent = tem && !f ? (decisivo(cp) ? 'V' + faltam(cp) : (Math.abs(cp) / 100).toFixed(1).replace('.', ',')) : '';
+  nota.style.cssText = `${ganha === !cfg.virado ? 'bottom' : 'top'}:2px;color:${ganha ? '#23262B' : '#F7F4EA'}`;
+
+  const s = [], ligadas = ve && (emJogo || cfg.setas);
+  if (S.dica && S.dica.n === n) s.push({ cam: S.dica.cam, motor: true, larg: 21, op: S.dica.cam.length === 1 ? .95 : .52 });
+  else if ((ligadas || alerta) && v && !f) {
+    const vistas = new Set();
+    v.linhas.forEach((l, i) => {
+      if (i && alerta) return;
+      const m = Regras.acha(n.pos, l.pv[0]); if (!m || vistas.has(Regras.nota(m))) return;
+      vistas.add(Regras.nota(m));
+      s.push({ cam: m.cam, motor: true, cor: i ? '#314966' : '#1C5FC4',
+        larg: Math.max(11, 22 - 3*i), op: i ? Math.max(.31, .44 - .04*i) : .46 });
+    });
+  }
+  if (alerta) {
+    v = perigo?.linhas ? perigo : null;
+    v?.linhas.forEach((l, i) => {
+      const m = Regras.acha(v.pos, l.pv[0]);
+      if (m) s.push({ cam: m.cam, motor: true, cor: '#D6383D', larg: 19 - 3*i, op: .56 });
+    });
+  }
+  tab.setas = S.tenta ? [] : emRevisao() ? setasRevisao(n) : s; if (!tab.animando) tab.pintaSetas();
+
+  const celula = $('.aqui small');
+  if (celula && n?.cp != null && celula.textContent !== fmt(n.cp)) celula.textContent = fmt(n.cp);
+  const e = $('#linhas'); if (!e) return;
+  e.closest('.motor').classList.toggle('alerta', alerta);
+  $('.motor-topo strong').textContent = alerta ? 'Ameaça' : 'Soberana';
+  const info = $('#motor-info'), vivo = S.vivo && S.vivo.n === n && motor.atual, pg = $('.prog i');
+  const mais = $('#aprofundar'), longa = !!S.vivo?.profunda && S.vivo.n === n && !alerta;
+  mais.hidden = !!(f || alerta || !motor.ligado || !cfg.motorOn || S.rev || S.j?.pensando || (!longa && (S.vivo?.n === n || v?.linhas[0].d >= 75)));
+  mais.textContent = longa ? 'Ⅱ' : '+';
+  mais.title = longa ? 'Parar e guardar análise' : 'Aprofundar até 75 neste computador';
+  mais.setAttribute('aria-label', mais.title);
+  const id = vivo && !longa && cfg.tempo ? `${S.vivo.t0}/${cfg.tempo}` : '';
+  if (pg.dataset.id !== id) { pg.dataset.id = id; pg.style.animation = id ? `enche ${cfg.tempo}s linear ${S.vivo.t0 - Date.now()}ms both` : 'none'; }
+  pg.style.opacity = vivo || v ? 1 : 0;
+  if (f) { e.innerHTML = `<p>${esc(textoFim(f))}</p>`; info.textContent = $('#motor-nota').textContent = ''; return; }
+  $('#motor-nota').textContent = v ? fmt(v.linhas[0].cp) : '';
+  const ritmo = v?.nps && (vivo || !v.salva) ? ((v.nps / 1e6).toFixed(1).replace('.', ',') + ' M posições/s') : 'Salva';
+  const progresso = longa && S.vivo.d ? `busca ${S.vivo.d}/75` : 'até 75';
+  info.textContent = v ? `Profundidade ${v.linhas[0].d} · ${longa ? progresso : ritmo}` : '';
+  if (perigo?.semLance) { e.textContent = 'O adversário não teria lance.'; return; }
+  if (!v) { e.innerHTML = `<p class="fraco">${!motor.ligado ? 'Engine desligada.' : S.rev ? 'Analisando lance por lance.' : quer() ? 'Calculando' : 'Engine pausada. Ligue para ver notas e setas.'}</p>`; return; }
+  if (e.querySelector("[data-pv]:hover,[data-pv]:focus-visible") && e.exibida && e.exibida.alerta === alerta && e.exibida.n === n) return;
+  e.exibida = { n, alerta, pos: v.pos || n.pos, linhas: v.linhas };
+  e.innerHTML = v.linhas.map((l, i) => `<div class="pv"><b class="${l.cp < 0 ? 'preta' : ''}" title="${esc(fmtLongo(l.cp))}">${fmt(l.cp)}</b><div>${l.pv.slice(0, 14).map((m, k) => `<a tabindex="0" role="button" data-pv="${i},${k}">${esc(m)}</a>`).join('')}</div></div>`).join('');
+}
+const textoFim = (f) => (f.motivo === 'tempo esgotado' ? COR[f.vence] + ' venceram por tempo esgotado.' : f.vence ? `${COR[f.vence]} venceram: ${COR[-f.vence].toLowerCase()} ${f.motivo === 'sem peças' ? 'ficaram sem peças' : 'ficaram sem lances'}.` : `Empate: ${f.motivo}.`);
+
+// ---------- jogar ----------
+const montagem = (arv = arvore()) => { return { arv, ponta: arv.raiz, eu: 0, montando: true, fim: null, nivel: cfg.nivel }; };
+function painelJogar(P) {
+  const j = S.j;
+  if (j.montando) {
+    const N = NIVEIS[cfg.nivel], g = dado('partidas') || [];
+    P.innerHTML = `<div class="cartao preparar-jogo"><h2>Jogar com a Soberana</h2>
+      ${j.arv.base ? '<div class="linha daqui"><span>A partida começa na posição que você escolheu.</span><button data-acao="nova">Usar a inicial</button></div>' : ''}
+      <div class="linha"><h3>Nível</h3><span class="fraco">${N.d}</span></div>
+      <div class="niveis" role="group" aria-label="Nível">${NIVEIS.map((x, i) => `<button data-nivel="${i}" aria-pressed="${i === cfg.nivel}">${x.n}</button>`).join('')}</div>${N.go || cfg.cronometro ? '' : `<div class="linha"><label for="tempoJogo">Tempo da Soberana por lance</label>${seletor('tempoJogo', [1, 2, 5, 8, 15, 30], cfg.tempoJogo)}</div>`}
+      <h3>Sua cor</h3><div class="escolha" role="group" aria-label="Sua cor">${[['b', 'Brancas'], ['p', 'Pretas'], ['s', 'Sortear']].map(([k, t]) => `<button data-cor="${k}" aria-pressed="${cfg.cor === k}">${t}</button>`).join('')}</div>
+      ${opcoesTempo()}
+      <label class="linha">Mostrar sugestões de lance <input type="checkbox" id="com-setas" ${cfg.ajuda ? 'checked' : ''}></label>
+      <div class="botoes"><button class="forte" data-acao="comeca">Começar partida</button></div></div>
+      <div class="cartao historico"><div class="linha"><h3>Suas partidas</h3><span class="fraco">${g.length || ""}</span></div>${g.length ? `<ul class="lista">${g.map((x, i) => `<li><button data-partida="${i}"><i class="pedrinha ${x.eu===1?'clara':''}"></i><b>${esc(x.r)}</b><span>${x.n==='Força total'?x.n:'Nível '+esc(x.n)}</span><span>${esc(x.d)}</span></button><button data-opcoes="${i}" aria-label="Opções da partida ${i+1}" title="Opções">•••</button></li>`).join('')}</ul>` : '<p class="fraco">As partidas que você terminar ficam aqui, prontas para revisar.</p>'}</div>`;
+    return;
+  }
+  P.innerHTML = `<div class="cartao jogo-atual">${j.fim ? `<h2>${j.fim.vence ? (j.fim.vence === j.eu ? 'Você venceu' : 'A Soberana venceu') : 'Empate'}</h2><p>${esc(j.fim.motivo === 'desistência' ? 'Você desistiu.' : textoFim(j.fim))}</p>
+      <div class="botoes"><button class="forte" data-acao="revisa-partida" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>Revisar partida</button><button data-acao="comeca">Jogar de novo</button><button data-acao="nova">Mudar nível</button></div>`
+    : `<h2>${j.pensando ? 'A Soberana está pensando' : 'Sua vez'}</h2><div class="botoes"><button data-acao="dica" ${j.pensando ? 'disabled' : ''}>Dica</button><button data-acao="desfaz" ${!j.relogio && caminho(j.ponta).some((x) => x.pai && x.pai.pos.vez === j.eu) ? '' : 'disabled'}>Voltar lance</button><button data-acao="desiste">Desistir</button></div>`}</div>
+    ${j.fim ? `${htmlMotor()}` : ''}
+    ${htmlPartida(j.arv, 'Os lances aparecem aqui.')}`;
+}
+function comeca() {
+  const eu = cfg.cor === 'b' ? 1 : cfg.cor === 'p' ? -1 : Math.random() < .5 ? 1 : -1, base = S.j?.arv.base, arv = base ? arvore(Regras.deFen(base), base) : arvore();
+  motor.para();
+  S.j = { arv, relogio: criaRelogio(), ponta: arv.raiz, eu, nivel: cfg.nivel, ajuda: cfg.ajuda, fim: null, pensando: false };
+  cfg.virado = eu === -1; salvaCfg(); S.vivo = S.dica = null; pinta();
+  if (arv.raiz.pos.vez !== eu) vezDaEngine(); else pensa();
+}
+async function vezDaEngine() {
+  const j = S.j, n = j.ponta, N = NIVEIS[j.nivel], ls = Regras.lances(n.pos), t0 = Date.now(), vale = () => S.j === j && j.ponta === n && !j.fim;
+  j.pensando = true; if (S.aba === 'jogar') pinta(false);
+  let m = ls[0];
+  if (ls.length > 1) {
+    const margem = N.m;
+    const b = await motor.busca(posUci(j.arv, n), { go: N.go || comandoTempo(j), ms: N.ms, multi: margem ? 4 : 1, limpa: j.nivel < 6 });
+    if (!vale()) return;
+    if (!b) { if (motor.ligado) vezDaEngine(); return; } // engine caiu: continua quando ela religar
+    m = Regras.acha(n.pos, b.melhor || '') || m;
+    if (margem && b.linhas[0]) {
+      const k = n.pos.vez, bons = b.linhas.filter((l) => l && l.cp * k >= b.linhas[0].cp * k - margem);
+      // Nunca sortear uma alternativa que deixe uma captura imediata.
+      const opcoes = bons.map(l => Regras.acha(n.pos, l.pv[0])).filter(x =>
+        x && !Regras.lances(Regras.aplica(n.pos, x))[0]?.cap.length);
+      if (opcoes.length) m = opcoes[Math.floor(Math.random() * opcoes.length)];
+    }
+  }
+  const pausa = j.relogio ? Math.min(550, restante(j,n.pos.vez) / 20) : 550;
+  const instantaneo = cfg.unico && ls.length === 1;
+  if (!instantaneo) await espera(Math.max(0, pausa - (Date.now() - t0)));
+  if (!vale() || !registraTempo(j)) return;
+  const naPonta = j.arv.atual === n, novo = j.ponta = joga(n, m);
+  j.pensando = false; fecha(j);
+  if (naPonta && S.aba === 'jogar') return vai(novo, {livre: instantaneo});
+  if (naPonta) j.arv.atual = novo; else if (S.aba === 'jogar') pinta(false);
+  pensa();
+}
+function fecha(j, f = acabou(j.ponta)) {
+  if (!f || j.fim) return;
+  if (j.relogio) {
+    const r = j.relogio, cor = j.ponta.pos.vez;
+    r[cor] = restante(j, cor); r.desde = 0;
+    j.arv.cab.TimeControl = (cfg.minutos * 60) + '+' + (r.inc / 1000);
+    if (f.motivo === 'tempo esgotado') j.arv.cab.Termination = 'time forfeit';
+  }
+  j.fim = f; j.pensando = false;
+  const e = `Soberana (${NIVEIS[j.nivel].n})`, hoje = new Date();
+  Object.assign(j.arv.cab, { Event: 'Partida no Soberana', Date: `${hoje.getFullYear()}.${String(hoje.getMonth() + 1).padStart(2, '0')}.${String(hoje.getDate()).padStart(2, '0')}`, White: j.eu === 1 ? 'Você' : e, Black: j.eu === 1 ? e : 'Você', Result: f.vence === 1 ? '2-0' : f.vence ? '0-2' : '1-1' });
+  if (!j.arv.raiz.filhos.length) return;
+  const g = dado('partidas') || [];
+  g.unshift({ r: f.vence ? (f.vence === j.eu ? 'Vitória' : 'Derrota') : 'Empate', n: NIVEIS[j.nivel].n, d: hoje.toLocaleDateString('pt-BR'), eu: j.eu, t: pdn(j.arv) });
+  dado('partidas', g.slice(0, 200));
+}
+async function lanceHumano(m, livre) {
+  S.dica = null;
+  if (S.tenta) return tentativa(m, livre);
+  if (S.aba === 'puzzles') return lancePuzzle(m, livre);
+  if (S.aba === 'jogar' && !registraTempo(S.j)) return;
+  const novo = () => joga(agora(), m);
+  if (emAnalise()) return lendo() ? lanceNaLeitura(m, livre) : vai(novo(), { livre, jogado: true });
+  const j = S.j, n = j.ponta = novo(); fecha(j); j.pensando = !j.fim;
+  await vai(n, { livre });
+  if (!j.fim && S.j === j && j.ponta === n) vezDaEngine();
+}
+async function dica() {
+  const c = ctx(), n = agora(), b = await motor.busca(posUci(c.arv, n), { go: 'movetime 900' }), m = b && b.melhor && Regras.acha(n.pos, b.melhor);
+  if (m && agora() === n) { S.dica = { n, cam: m.cam }; pintaMotor(); }
+}
+function desfaz() {
+  const j = S.j; if (j.relogio) return; motor.para(); j.pensando = false; let n = j.ponta;
+  do n = n.pai || n; while (n.pai && (n.pos.vez !== j.eu || (cfg.unico && Regras.lances(n.pos).length === 1)));
+  n.filhos = []; j.ponta = j.arv.atual = n; S.vivo = S.dica = null; pinta();
+  if (n.pos.vez !== j.eu) vezDaEngine(); else pensa();
+}
+
+// ---------- analisar ----------
+const IC = (d) => `<svg class="ic" viewBox="0 0 24 24">${d}</svg>`;
+const htmlMotor = () => `<div class="cartao motor"><div class="motor-topo"><button class="liga" data-acao="motor" aria-pressed="${cfg.motorOn}" title="${cfg.motorOn ? 'Pausar' : 'Ligar'} a engine (Espaço)" aria-label="${cfg.motorOn ? 'Pausar' : 'Ligar'} a engine">${IC(cfg.motorOn ? '<path d="M9 6v12M15 6v12" stroke-width="3"/>' : '<path d="M8 5l11 7-11 7z" fill="currentColor"/>')}</button>${ROSTO}<div><strong>Soberana</strong><div class="dados-motor"><button data-acao="aprofundar" id="aprofundar" hidden></button><span class="fraco" id="motor-info"></span></div></div><output id="motor-nota"></output></div><div class="prog"><i></i></div><div id="linhas" style="min-height:${cfg.linhas * 40}px"></div>
+  <div class="motor-pe"><label for="tempo">Tempo por lance</label>${seletor('tempo', [2, 5, 8, 15, 30, 60, 0], cfg.tempo)}<span class="vao"></span>Linhas <button class="mini" data-acao="menos" aria-label="Menos linhas" ${cfg.linhas < 2 ? 'disabled' : ''}>−</button><b>${cfg.linhas}</b><button class="mini" data-acao="mais" aria-label="Mais linhas" ${cfg.linhas > 4 ? 'disabled' : ''}>+</button></div></div>`;
+function seletor(id, l, v) { return `<select id="${id}">${l.map((x) => `<option value="${x}" ${x === v ? 'selected' : ''}>${x ? x + ' s' : 'sem limite'}</option>`).join('')}</select>`; }
+const FERR = [['abre', 'Abrir PDN', '<path d="M3 18V6h6l2 2h10v10z"/>'], ['salva', 'Salvar PDN', '<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/>'], ['cola', 'Colar partida ou posição', '<path d="M8 5H5v16h14V5h-3M9 3h6v4H9z"/>'], ['copia', 'Copiar posição (FEN)', '<path d="M9 9h11v12H9zM5 15H4V3h11v2"/>'], ['monta', 'Montar posição', '<path d="M4 20l1-5L16 4l4 4L9 19z"/>'], ['apaga', 'Apagar deste lance em diante', '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>'], ['estuda', 'Guardar em um estudo', '<path d="M5 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM13 6a2 2 0 0 1 2-2h5v14h-5a2 2 0 0 0-2 2"/>'], ['zera', 'Nova análise', '<path d="M12 5v14M5 12h14"/>']];
+const htmlPartida = (a, vazio, ferr = '') => `<div class="cartao partida ${ferr ? '' : 'so'}">${ferr}<div class="cresce">${a.raiz.filhos.length ? htmlLances(a) : `<p class="fraco">${vazio}</p>`}</div></div>`;
+function painelAnalisar(P) {
+  const a = S.a.arv;
+  const r = S.rev, v = S.a.resumo, rel = cfg.guia === 'relatorio' || r, off = { apaga: !a.atual.pai || r, monta: r, estuda: r };
+  const ferr = `<div class="ferr">${FERR.map(([k, t, d]) => `<button data-acao="${k}" title="${t}" aria-label="${t}" ${off[k] ? 'disabled' : ''}>${IC(d)}</button>`).join('')}</div>`;
+  P.innerHTML = `<div class="guias" role="tablist"><button role="tab" data-guia="analise" aria-selected="${!rel}">Análise</button><button role="tab" data-guia="relatorio" aria-selected="${!!rel}">Relatório</button></div>
+    ${!rel ? htmlMotor() : htmlRelatorio(a)}
+    ${htmlPartida(a, 'Mova as peças para começar, ou abra uma partida em PDN.', ferr)}`;
+}
+function abreAnalise(a) { if (S.rev) { S.rev.para = true; S.rev = null; } S.a = { arv: a }; S.tenta = S.edit = S.vivo = S.dica = null; S.aba = 'analisar'; dado('aba', S.aba); guardaAnalise(); pinta(); pensa(); }
+function abreTexto(t) { try { abreAnalise(lePdn(t)); } catch (e) { avisa(e.message); } }
+// ---------- puzzles ----------
+// Banco: f = FEN antes do ultimo lance do adversario, u = esse lance, s = solucao, d = dificuldade, g = partida, r = pontuacoes, b = sacrificio, h = 1 se foi achado na partida.
+const DIF = ['Todas', 'Fácil', 'Médio', 'Difícil', 'Mestre'];
+const prog = { elo: 1500, feitos: {}, certos: 0, seq: 0, recorde: 0, ...dado('puzzles') };
+function idP(z) { return z.f + z.u; }
+const D = (x, y, r = 5.5, cheio = 1) => `<circle cx="${x}" cy="${y}" r="${r}" ${cheio ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2"'}/>`;
+const R_ = (d) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+const LIN = (y, c) => [8, 18.7, 29.3, 40].map((x) => D(x, y, 4, c)).join('');
+const passos = (n) => [...Array(n)].map((_, i) => D(24 + (i - (n - 1) / 2) * 9.5, 33 - (i % 2) * 18, 4.2)).join('') + R_('M' + [...Array(n)].map((_, i) => `${24 + (i - (n - 1) / 2) * 9.5} ${33 - (i % 2) * 18}`).join('L'));
+const GRUPOS = [
+  ['Para começar', [['todos', 'Todos os temas', 'Um pouco de tudo, sem aviso do que vem.', D(14, 14, 8) + D(34, 14, 8, 0) + D(14, 34, 8, 0) + D(34, 34, 8)],
+    ['meus', 'Meus erros', 'Posições em que você errou nas partidas que revisou.', R_('M12 18a15 15 0 1 1-2 12M10 10v9h9') + D(25, 25, 5)],
+    ['batido', 'Passou batido', 'O golpe estava na partida e ninguém viu.', R_('M5 24c9-14 29-14 38 0c-9 14-29 14-38 0z') + D(24, 24, 5) + R_('M9 40L39 8')],
+    ['fortes', 'Jogadores fortes', 'De partidas em que os dois tinham 2000 pontos ou mais.', R_('M14 8h20v10c0 14-20 14-20 0zM24 29v8M15 40h18M14 12H7c0 8 3 11 8 11M34 12h7c0 8-3 11-8 11')]]],
+  ['Fases da partida', [['abertura', 'Abertura', 'Golpes com quase todas as peças no tabuleiro.', LIN(9, 0) + LIN(19, 0) + LIN(32, 1) + LIN(42, 1)],
+    ['meio', 'Meio-jogo', 'Tática durante a segunda fase do jogo.', D(10, 10, 5, 0) + D(30, 14, 5, 0) + D(20, 25, 5) + D(38, 30, 5, 0) + D(11, 38, 5) + D(30, 40, 5)],
+    ['final', 'Finais', 'Menos de dez peças: cada lance pesa.', D(12, 36, 6) + D(36, 12, 6, 0) + R_('M18 30L29 19')],
+    ['fpedras', 'Finais de pedras', 'Só pedras dos dois lados.', D(14, 32, 8) + D(34, 32, 8) + D(24, 13, 8, 0)],
+    ['fdamas', 'Finais com dama', 'Pelo menos uma dama no tabuleiro.', D(24, 24, 17) + '<circle cx="24" cy="24" r="6.5" fill="none" stroke="#1A1B1E" stroke-width="5"/>']]],
+  ['Sacrifícios', [['s1', 'Entregar uma peça', 'Dê uma para ganhar mais adiante.', D(16, 30, 8) + R_('M27 19L40 6M30 6h10v10')],
+    ['s2', 'Entregar duas peças', 'Duas na mesa antes da resposta.', D(11, 34, 7) + D(26, 34, 7) + R_('M27 19L40 6M30 6h10v10')],
+    ['s3', 'Entregar três ou mais', 'Parece loucura, mas a conta fecha.', D(9, 36, 6) + D(22, 36, 6) + D(35, 36, 6) + R_('M27 20L40 7M30 7h10v10')],
+    ['brilhante', 'Brilhantes', 'Sacrifício grande, e difícil de enxergar.', R_('M15 8h18l9 12-18 21L6 20zM6 20h36M18 20l6 21 6-21M15 8l3 12 6-12 6 12 3-12')]]],
+  ['Motivos táticos', [['coroa', 'Coroação', 'Leve uma pedra até virar dama.', R_('M9 34L6 14l10 8 8-13 8 13 10-8-3 20zM9 40h30')],
+    ['tripla', 'Captura de três ou mais', 'Uma captura só, muitas peças.', R_('M6 40L17 29L28 40L42 26') + D(11, 35, 0) + D(12, 22, 4.5, 0) + D(24, 22, 4.5, 0) + D(36, 15, 4.5, 0)],
+    ['tras', 'Captura para trás', 'A pedra anda para a frente, mas captura para trás.', R_('M38 10L26 22M10 38h0M26 22L12 36M12 25v11h11') + D(38, 10, 6) + D(27, 34, 4.5, 0)],
+    ['dama', 'Dama em ação', 'A sua dama captura duas ou mais de uma vez.', R_('M6 42L42 6M31 6h11v11') + D(16, 32, 8) + D(36, 34, 4.5, 0) + D(14, 12, 4.5, 0)],
+    ['caca', 'Caça à dama', 'Capture a dama do adversário.', D(24, 24, 9) + '<circle cx="24" cy="24" r="3.2" fill="none" stroke="#1A1B1E" stroke-width="2.6"/>' + D(24, 24, 17, 0) + R_('M24 3v8M24 37v8M3 24h8M37 24h8')],
+    ['forcada', 'Vitória até o fim', 'A engine já enxerga o fim da partida.', R_('M10 44V6h26l-6 9 6 9H10')]]],
+  ['Tamanho da solução', [['l1', 'Um lance', 'Encontre a jogada que decide.', passos(1)], ['l2', 'Dois lances', 'Rápido, para aquecer.', passos(2)], ['l3', 'Três lances', 'Calcule até o terceiro.', passos(3)], ['l4', 'Quatro lances', 'Já pede paciência.', passos(4)], ['l5', 'Cinco ou mais', 'Para resolver sem pressa.', passos(5)]]]];
+const TEMAS = Object.fromEntries(GRUPOS.flatMap((g) => g[1]).map((t) => [t[0], t]));
+const aberturas = new Map();
+function indexaAberturas() {
+  // Os pares cobrem todas as partidas. Os nomes exigem a continuação exata e vêm de aberturas.js.
+  const nomes = {};
+  for (const [n, t] of ABERTURAS) (nomes[n] ??= ['ab-' + n, n, []])[2].push(t.split(' '));
+  function inclui(k,n,d,z) {
+    if (!aberturas.has(k)) {
+      aberturas.set(k, []);
+      TEMAS[k] = [k,n,d,LIN(12,0)+LIN(36,1)+R_('M16 29l10-10m-8 0h8v8')];
+    }
+    aberturas.get(k).push(z);
+  }
+  const padroes = Object.values(nomes);
+  for (const z of S.banco) {
+    const inicio = [...z.prefix,z.u], par = inicio.slice(0,2).join(' ');
+    inclui('par-'+par.replace(' ','_'),par,'Partidas que começaram com esses dois lances.',z);
+    for (const [k,n,linhas] of padroes) {
+      if (linhas.some(l=>l.every((m,i)=>inicio[i]===m))) inclui(k,n,'Exercícios de partidas com essa abertura.',z);
+    }
+  }
+}
+function porAbertura() {
+  const linhas = [...aberturas.keys()].map(k=>[k,banco(k).length]);
+  const botoes = (pares) => linhas.filter(([k])=>k.startsWith('par-')===pares)
+    .sort((a,b)=>b[1]-a[1]).map(([k,q])=>`<button data-tema="${k}" ${q?'':'disabled'}>${TEMAS[k][1]}<small>${q.toLocaleString('pt-BR')}</small></button>`).join('');
+  return `<section class="aberturas"><div class="linha"><h2>Por abertura</h2>
+    <label>Só golpes na abertura <input type="checkbox" id="so-inicio" ${cfg.soInicio?'checked':''}></label></div>
+    <div class="nomes-abertura">${botoes(false)}</div><div class="pares">${botoes(true)}</div>
+    <button data-acao="expandir" aria-expanded="${!!S.expandir}">${S.expandir?'Mostrar menos':'Ver todas as aberturas'}</button></section>`;
+}
+const banco = (tp = cfg.tp) => (tp === 'meus' ? dado('meus') || [] : aberturas.has(tp) ? aberturas.get(tp).filter(z=>(!cfg.soInicio || z.t.includes('abertura')) && (!cfg.dif || z.d===cfg.dif)) : S.banco.filter((z) => (!cfg.dif || z.d === cfg.dif) && (tp === 'todos' || z.t.includes(tp))));
+const htmlDif = () => `<div class="escolha" role="group" aria-label="Dificuldade">${DIF.map((t, i) => `<button data-dif="${i}" aria-pressed="${cfg.dif === i}">${t}</button>`).join('')}</div>`;
+const htmlNumeros = () => `<div class="numeros"><div><b>${prog.certos}</b>de primeira</div><div><b>${prog.seq}</b>em sequência</div><div><b>${prog.recorde}</b>recorde</div></div>`;
+function paginaTemas() {
+  const e = $('#temas'), topo = e.scrollTop;
+  e.innerHTML = `<div><div class="pg-topo"><h1>Puzzles</h1>${htmlNumeros()}</div><div class="pg-filtro"><span>Dificuldade</span>${htmlDif()}</div>${porAbertura()}${GRUPOS.map(([g, l]) => `<h2>${g}</h2><div class="temas">${l.map(([k, n, d, ic]) => { const q = banco(k).length; return `<button data-tema="${k}" ${q || k === 'meus' ? '' : 'disabled'}><svg viewBox="0 0 48 48" aria-hidden="true">${ic}</svg><div><strong>${n}</strong><em>${q.toLocaleString('pt-BR')}</em><span>${d}</span></div></button>`; }).join('')}</div>`).join('')}</div>`;
+  e.scrollTop = topo;
+}
+function abreTema(k) { cfg.tp = k; salvaCfg(); S.temas = false; novoPuzzle(); }
+function novoPuzzle() {
+  const todos = banco(); let l = todos.filter((z) => !prog.feitos[idP(z)]); if (!l.length) l = todos;
+  if (!(S.j && S.j.pensando)) motor.para();
+  S.vivo = S.dica = null;
+  if (!l.length) { S.p = { arv: arvore(), estado: 'vazio' }; return pinta(); }
+  if (S.p && l.length > 1) l = l.filter((z) => z !== S.p.z);
+  abrePuzzle(l[Math.floor(Math.random() * l.length)]);
+}
+async function abrePuzzle(z) {
+  const arv = z.prefix ? arvore() : arvore(Regras.deFen(z.f), z.f);
+  for (const t of z.prefix || []) arv.atual = joga(arv.atual, Regras.acha(arv.atual.pos, t));
+  const p = S.p = { z, arv, i: 0, estado: 'entra', limpo: true };
+  const n = p.ponta = joga(arv.atual, Regras.acha(arv.atual.pos, z.u));
+  p.eu = n.pos.vez; cfg.virado = p.eu === -1; pinta(); await espera(650);
+  if (S.p !== p) return;
+  p.estado = 'vez'; if (S.aba === 'puzzles') await vai(n); else arv.atual = n;
+}
+async function lancePuzzle(m, livre) {
+  const p = S.p, n = p.ponta, t = Regras.nota(m), certo = Regras.acha(n.pos, p.z.s[p.i]), novo = joga(n, m), mudou = () => S.p !== p;
+  p.msg = null;
+  if (t !== Regras.nota(certo) && Regras.lances(novo.pos).length) {
+    p.estado = 'confere'; await vai(novo, { livre });
+    const ok = await serve(p, novo); if (mudou()) return;
+    if (ok) { p.ponta = novo; return acerta(p, 'Outra solução encontrada.'); }
+    if (ok !== null && p.limpo) erra(p);
+    p.msg = ok === null ? ['', 'Análise interrompida. Tente novamente.'] : ['errado', p.z.meu ? `${t} perde vantagem. Tente outro.` : `Esse não é o lance. Tente de novo.`];
+    n.filhos = n.filhos.filter((x) => x !== novo); p.estado = 'vez'; p.arv.atual = n; if (S.aba === 'puzzles') pinta();
+    return;
+  }
+  p.ponta = novo; p.i++; p.estado = 'entra'; await vai(novo, { livre });
+  if (mudou()) return;
+  if (p.i >= p.z.s.length || !Regras.lances(novo.pos).length) return acerta(p);
+  const instantaneo = cfg.unico && Regras.lances(novo.pos).length === 1;
+  if (!instantaneo) await espera(380);
+  if (mudou()) return;
+  const r = p.ponta = joga(novo, Regras.acha(novo.pos, p.z.s[p.i++])); p.estado = 'vez'; p.msg = ['certo', 'Certo. Continue.'];
+  if (S.aba === 'puzzles') vai(r, {livre: instantaneo}); else p.arv.atual = r;
+}
+// A nota é das brancas. Julgue o resultado para quem resolve, mesmo que
+// outra linha ganhe mais rápido ou tenha avaliação muito superior.
+function mantemVitoria(cp, pos) {
+  return cp > 0 && (decisivo(cp) || pontos(cp, pecas(pos)) >= .95);
+}
+async function serve(p, novo) {
+  const valida = () => S.p === p && S.aba === 'puzzles' && !S.temas && agora() === novo && !S.j?.pensando;
+  await daVezDaPartida();
+  if (!valida()) return null;
+  const fim = acabou(novo);
+  if (fim) return fim.vence === p.eu;
+  const b = await motor.busca(posUci(p.arv, novo), { ms: 2200 });
+  if (!valida() || !b?.linhas[0]) return null;
+  const cp = b.linhas[0].cp * p.eu;
+  if (mantemVitoria(cp, novo.pos)) return true;
+  if (!p.z.meu) return false;
+  // Em “Meus erros”, segurar um empate pode ser o objetivo.
+  const a = await motor.busca(posUci(p.arv, novo.pai), { ms: 900 });
+  if (!valida() || !a?.linhas[0]) return null;
+  const q = pecas(novo.pai.pos), melhor = a.linhas[0].cp * p.eu;
+  return !mantemVitoria(melhor, novo.pai.pos) && pontos(melhor, q) - pontos(cp, q) < .05;
+}
+function marca(p, ok) {
+  if (cfg.ranqueada && p.z.elo && !prog.feitos[idP(p.z)]) {
+    const esperado = 1 / (1 + 10 ** ((p.z.elo - prog.elo) / 400));
+    p.delta = Math.round(32 * (Number(ok) - esperado));
+    prog.elo += p.delta;
+  }
+  prog.feitos[idP(p.z)] = ok ? 1 : 2; dado('puzzles', prog);
+}
+function erra(p) { p.limpo = false; prog.seq = 0; marca(p, false); }
+function acerta(p, msg) {
+  p.estado = 'fim';
+  if (p.limpo) { prog.certos++; prog.seq++; prog.recorde = Math.max(prog.recorde, prog.seq); marca(p, true); }
+  p.msg = ['certo', msg || (p.limpo ? 'Resolvido de primeira.' : 'Resolvido.')];
+  if (S.aba === 'puzzles') {
+    pinta(false); pensa();
+    if (cfg.automatico) setTimeout(() => {
+      if (cfg.automatico && S.aba === 'puzzles' && !S.temas && S.p === p && agora() === p.ponta) novoPuzzle();
+    }, 1500);
+  }
+}
+async function solucao() {
+  const p = S.p; if (p.limpo) erra(p); p.estado = 'entra'; p.msg = null; S.dica = null; p.arv.atual = p.ponta;
+  for (; p.i < p.z.s.length; p.i++) {
+    const m = Regras.acha(p.ponta.pos, p.z.s[p.i]); if (!m) break;
+    p.ponta = joga(p.ponta, m); if (S.aba !== 'puzzles') { p.arv.atual = p.ponta; continue; }
+    await vai(p.ponta); await espera(420); if (S.p !== p) return;
+  }
+  p.estado = 'fim'; p.msg = ['', 'Essa é a solução. Volte os lances para estudar.']; if (S.aba === 'puzzles') { pinta(); pensa(); }
+}
+function painelPuzzles(P) {
+  const p = S.p, b = banco(), feitos = b.filter((z) => prog.feitos[idP(z)]).length;
+  const filtros = `<div class="cartao"><div class="trilha"><button data-acao="p-temas">Temas</button><strong>${TEMAS[cfg.tp][1]}</strong><span class="fraco">${feitos} de ${b.length} feitos</span></div>${cfg.tp === 'meus' ? '' : htmlDif()}</div>`;
+  if (p.estado === 'vazio') { P.innerHTML = filtros + `<div class="cartao"><p>${cfg.tp === 'meus' ? 'Nenhum erro guardado ainda. Jogue uma partida e use “Revisar partida”: seus erros viram puzzles.' : 'Nenhum puzzle desse tema nessa dificuldade.'}</p></div>`; return; }
+  const z = p.z, fim = p.estado === 'fim', vez = p.estado === 'vez' ? '' : 'disabled';
+  const [, tema, descricao, icone] = TEMAS[cfg.tp];
+  const delta = fim && p.delta ? `<small class="${p.delta > 0 ? 'certo' : 'errado'}">${p.delta > 0 ? '+' : ''}${p.delta}</small>` : '';
+  $('#origem').innerHTML = `<div class="cartao tema-atual">
+    <button data-acao="p-temas">‹ Todos os temas</button>
+    <div class="titulo-tema"><svg viewBox="0 0 48 48" aria-hidden="true">${icone}</svg><h2>${tema}</h2></div>
+    <p class="descricao">${descricao}</p>
+    <div class="progresso-tema"><progress value="${feitos}" max="${b.length}" aria-label="Progresso no tema"></progress>
+      <span>${feitos} de ${b.length} feitos</span></div>
+    ${z.g ? `<div class="partida-fonte"><button class="fonte" data-jogo="${esc(z.g)}">Partida no Lidraughts ↗</button>
+      <div class="jogadores-fonte">${z.r.map((r,i) => `<span><i class="disco ${i ? 'p' : ''}"></i>${r || '–'}</span>`).join('')}</div></div>` : ''}
+    </div>
+    <div class="cartao classificacao">
+      <div class="pontuacao"><span>Seus pontos</span><strong>${prog.elo} ${delta}</strong></div>
+      ${fim && z.elo ? `<p id="nota-puzzle">Puzzle · ≈ ${z.elo} pontos</p>` : ''}
+      ${z.elo ? `<label class="linha">Ranqueada<input type="checkbox" role="switch" id="ranqueada" ${cfg.ranqueada ? 'checked' : ''}></label>` : ''}
+      <label class="linha">Avançar ao resolver<input type="checkbox" role="switch" id="automatico" ${cfg.automatico ? 'checked' : ''}></label>
+      ${z.meu ? '' : `<label class="linha dificuldade">Dificuldade<select id="dificuldade">${DIF.map((t,i) => `<option value="${i}" ${cfg.dif === i ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`}
+    </div>`;
+  const historico = agora() !== p.ponta && p.estado === 'vez';
+  const titulo = fim ? 'Fim do puzzle' : historico ? 'Partida de origem' : p.estado === 'vez' ? 'Sua vez' : p.estado === 'confere' ? 'Conferindo o lance' : 'Aguarde';
+  const instrucao = z.meu ? `Na partida você jogou ${esc(z.meu)}. Encontre uma alternativa.` : `Encontre um lance vencedor para as ${COR[p.eu].toLowerCase()}.`;
+  const texto = historico ? 'Volte à posição do puzzle para jogar.' : p.msg ? esc(p.msg[1]) : p.estado === 'confere' ? 'Analisando a resposta do adversário…' : instrucao;
+  P.innerHTML = `<div class="cartao partida so">
+    <div class="cab-lances"><span></span><span>Brancas</span><span>Pretas</span></div>
+    <div class="cresce">${htmlLances(p.arv)}</div>
+    </div>
+    <div class="cartao tarefa-puzzle">
+      <div class="fala"><i class="disco ${p.eu < 0 ? 'p' : ''}"></i><div><h2>${titulo}</h2>
+        <p role="status" class="${historico ? '' : p.msg?.[0] || ''}">${texto}</p></div></div>
+      <div class="botoes">${fim ? '<button class="forte" data-acao="proximo">Próximo puzzle</button><button data-acao="p-analisa">Abrir na análise</button>' : historico ? '<button data-acao="final">Voltar ao puzzle</button>' : `<button data-acao="p-dica" ${vez}>Dica</button><button data-acao="p-solucao" ${vez}>Ver solução</button><button data-acao="proximo">Pular</button>`}</div>
+    </div>${fim ? htmlMotor() : ''}`;
+}
+
+// ---------- acoes ----------
+function navega(f) {
+  const n = agora(), d = n && !(S.aba === 'puzzles' && S.temas) && f(n);
+  if (!d || d === n || S.edit || S.rev || (S.aba === 'puzzles' && S.p.estado !== 'fim' && S.p.estado !== 'vez')) return;
+  S.tenta = null; vai(d);
+}
+const ACAO = {
+  inicio: () => navega((n) => caminho(n)[0]), volta: () => navega((n) => n.pai), avanca: () => navega((n) => n.filhos[0]), final: () => navega(ultimo),
+  gira() { if (S.aba === 'puzzles') return; cfg.virado = !cfg.virado; salvaCfg(); pinta(); },
+  setas() { if (!temAnalise()) return; cfg.setas = !cfg.setas; salvaCfg(); pinta(false); },
+  ameaca() { if (!temAnalise()) return; cfg.ameaca = !cfg.ameaca; S.ameacaDe = S.ameaca = null; salvaCfg(); pinta(false); pensa(); if (cfg.ameaca && !quer()) avisa('A ameaça aparece quando a engine está ligada.'); },
+  expandir() { S.expandir = !S.expandir; paginaTemas(); },
+  aprofundar() {
+    if (S.vivo?.profunda && S.vivo.n === agora()) {
+      motor.para(); S.vivo = null;
+      if (timerBusca) salvaAnalises();
+      pintaMotor();
+    } else if (quer() && !cfg.ameaca) pensa(true);
+  },
+  motor() { cfg.motorOn = !cfg.motorOn; salvaCfg(); if (!cfg.motorOn) S.vivo = null; pinta(false); pensa(); },
+  mais() { cfg.linhas = Math.min(5, cfg.linhas + 1); salvaCfg(); pinta(false); pensa(); },
+  menos() { cfg.linhas = Math.max(1, cfg.linhas - 1); salvaCfg(); S.vivo = null; pinta(false); pensa(); },
+  ...ACAO_EDITOR, ...ACAO_ESTUDOS, ...ACAO_BUSCA, ...ACAO_SOBRE,
+  comeca, nova() { motor.para(); S.j = montagem(); cfg.virado = cfg.cor === 'p'; S.vivo = null; pinta(); }, dica, desfaz,
+  desiste() { motor.para(); fecha(S.j, { vence: -S.j.eu, motivo: 'desistência' }); pinta(); pensa(); },
+  'revisa-partida'() { revisa(lePdn(pdn(S.j.arv)), S.j.eu); },
+  ...ACAO_REVISAO,
+  'p-temas'() { S.temas = true; if (!(S.j && S.j.pensando)) motor.para(); pinta(); },
+  async abre() { const t = await motor.invoke('arquivo_abre'); if (t) abreTexto(t); },
+  cola() { $('#colar-texto').value = ''; $('#colar').showModal(); },
+  async salva() { if (await motor.invoke('arquivo_salva', { nome: 'partida.pdn', texto: pdn(S.a.arv) })) avisa('Partida salva.'); },
+  async copia() { await navigator.clipboard.writeText(Regras.fen(agora().pos)); avisa('Posição copiada em FEN.'); },
+  apaga() { editaLinha(agora(), 'excluir'); },
+  zera() { abreAnalise(arvore()); },
+  proximo: novoPuzzle, 'p-solucao': solucao,
+  'p-dica'() {
+    const p = S.p, m = Regras.acha(p.ponta.pos, p.z.s[p.i]), segunda = S.dica?.n === p.ponta;
+    if (p.limpo) erra(p);
+    S.dica = { n: p.ponta, cam: segunda ? m.cam : [m.cam[0]] };
+    p.msg = ['', segunda ? 'Siga a seta.' : 'Comece pela peça marcada.'];
+    vai(p.ponta);
+  },
+  'p-analisa'() { cfg.guia = 'analise'; abreAnalise(lePdn(pdn(S.p.arv))); },
+};
+function troca(a) {
+  if (S.rev) { S.rev.para = true; S.rev = null; }
+  guardaCapJa();
+  if (S.aba === 'jogar' && S.j && S.j.pensando) avisa('A partida continua na aba Jogar.');
+  S.tenta = S.edit = S.vivo = S.dica = null; S.aba = a; dado('aba', a);
+  if (a === 'jogar' && !S.j) S.j = montagem();
+  if (a === 'estudos' && S.e.cap) cfg.virado = ladoCap(S.e.cap) === -1;
+  if (a === 'puzzles' && !S.p) S.temas = true;
+  if (a === 'puzzles' && S.p && S.p.z) cfg.virado = S.p.eu === -1; else if (a === 'jogar') cfg.virado = S.j.eu ? S.j.eu === -1 : cfg.cor === 'p';
+  pinta(); if (!jogaUnico(false)) pensa();
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button, a, #grafico'); if (!t || t.disabled) return;
+  const d = t.dataset, L = S.a.resumo && S.a.resumo.L;
+  if (d.aba) { if (d.aba !== S.aba) troca(d.aba); }
+  else if (d.acao) Promise.resolve(ACAO[d.acao]()).catch((x) => avisa(String(x.message || x)));
+  else if (d.no) navega(() => nos.get(+d.no));
+  else if (d.pv) {
+    if (cfg.ameaca) return;
+    if (!emAnalise()) return avisa('Abra na análise para seguir esta linha.');
+    const [i, k] = d.pv.split(',').map(Number), l = $('#linhas').exibida?.linhas[i]; if (!l) return;
+    let n = agora(); for (const s of l.pv.slice(0, k + 1)) { const m = Regras.acha(n.pos, s); if (!m) break; n = joga(n, m); }
+    vai(n);
+  } else if (d.guia) { if (!S.rev) { S.tenta = null; cfg.guia = d.guia; salvaCfg(); pinta(); pensa(); } }
+  else if (d.revisao) { cfg.revisao = +d.revisao; salvaCfg(); pinta(false); }
+  else if (cliqueEstudos(d, t) || cliqueBusca(d, t)) return;
+  else if (d.nivel) { cfg.nivel = +d.nivel; salvaCfg(); pinta(false); }
+  else if (d.cor) { cfg.cor = d.cor; cfg.virado = d.cor === 'p'; salvaCfg(); pinta(); }
+  else if (d.dif) { cfg.dif = +d.dif; salvaCfg(); if (S.temas) pinta(); else novoPuzzle(); }
+  else if (d.tema) abreTema(d.tema);
+  else if (d.peca) { S.edit.v = /\d/.test(d.peca) ? +d.peca : d.peca; pintaLados(); }
+  else if (d.vez) { S.edit.pos.vez = +d.vez; pinta(false); }
+  else if (d.opcoes != null) {
+    const r = t.getBoundingClientRect();
+    menuPartida(+d.opcoes, r.left, r.bottom);
+  }
+  else if (d.partida) { const g = dado('partidas')[+d.partida]; cfg.virado = g.eu === -1; abreTexto(g.t); }
+  else if (d.jogo) motor.invoke('abre_jogo', { id: d.jogo }).catch((x) => avisa(String(x)));
+  else if (t.id === 'grafico') navega(() => L[indiceGrafico(t, e.clientX, L)]);
+});
+document.addEventListener('input', (e) => {
+  const id = e.target.id;
+  if (id === 'so-inicio') { cfg.soInicio = e.target.checked; salvaCfg(); paginaTemas(); }
+  if (id === 'ranqueada' || id === 'automatico') { cfg[id] = e.target.checked; salvaCfg(); }
+  if (id === 'dificuldade') { cfg.dif = +e.target.value; salvaCfg(); novoPuzzle(); }
+  if (id === 'cronometro') { cfg.cronometro = e.target.checked; salvaCfg(); pinta(false); }
+  if (id === 'minutos' || id === 'incremento') {
+    cfg[id] = Math.min(+e.target.max, Math.max(+e.target.min, Math.round(+e.target.value))); salvaCfg();
+  }
+  if (e.target.id === 'tempo') { cfg.tempo = +e.target.value; salvaCfg(); pensa(); }
+  if (e.target.id === 'tempoJogo') { cfg.tempoJogo = +e.target.value; salvaCfg(); }
+  if (e.target.id === 'com-setas') { cfg.ajuda = e.target.checked; salvaCfg(); }
+});
+document.addEventListener('keydown', (e) => {
+  if ($('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('input, textarea, select')) return;
+  const k = { ArrowLeft: 'volta', ArrowRight: 'avanca', ArrowUp: 'inicio', ArrowDown: 'final', f: 'gira', s: 'setas', t: 'ameaca' }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (k) { e.preventDefault(); ACAO[k](); } else if (e.key === ' ' && !e.target.matches('button')) { e.preventDefault(); ACAO.motor(); }
+});
+document.addEventListener('paste', (e) => { if (S.aba === 'analisar' && !$('dialog[open]')) abreTexto(e.clipboardData.getData('text')); });
+$('#colar').addEventListener('close', () => { const d = $('#colar'), t = $('#colar-texto').value.trim(); if (d.returnValue === 'ok' && t) abreTexto(t); d.returnValue = ''; });
+
+// ---------- ajustes e partida do programa ----------
+const AJ = { tema: '#aj-tema', threads: '#aj-threads', hash: '#aj-hash', revisao: '#aj-revisao', som: '#aj-som', obriga: '#aj-obriga', unico: '#aj-unico' };
+$('#abre-ajustes').onclick = () => { for (const k in AJ) { const e = $(AJ[k]); if (e.type === 'checkbox') e.checked = cfg[k]; else e.value = cfg[k]; } $('#ajustes').showModal(); };
+$('#ajustes').addEventListener('close', async () => {
+  for (const k in AJ) { const e = $(AJ[k]); cfg[k] = e.type === 'checkbox' ? e.checked : k === 'tema' ? e.value : +e.value || cfg[k]; }
+  cfg.threads = Math.min(Math.max(1, cfg.threads), motor.cpus || 64); cfg.hash = Math.min(4096, Math.max(16, cfg.hash));
+  salvaCfg(); document.body.dataset.tema = cfg.tema; pinta();
+  if ($('#ajustes').returnValue === 'boas') {
+    $('#ajustes').returnValue = '';
+    return configuraInicio();
+  }
+  if (S.rev) return; // vale a partir da proxima busca
+  await daVezDaPartida(); motor.para(); await aplicaCfg(); if (!jogaUnico(false)) pensa();
+});
+async function aplicaCfg() { if (motor.atual) await motor.atual.fim; await motor.opcao('Threads', cfg.threads); await motor.opcao('Hash', cfg.hash); }
+let ligando;
+function ligaMotor() {
+  return ligando ??= iniciaMotor().finally(() => { ligando = null; });
+}
+async function iniciaMotor() {
+  S.falha = null;
+  const estado = $('#estado'); estado.textContent = 'Ligando a engine';
+  const falhou = (t) => { S.falha = t; estado.innerHTML = `${esc(t)} <button>Religar</button>`; $('button', estado).onclick = ligaMotor; if (agora()) pintaMotor(); };
+  try {
+    await motor.liga(() => falhou('A engine parou. Verifique o histórico do antivírus e tente ligar novamente.'));
+    if (!cfg.threads) cfg.threads = Math.max(1, Math.min(8, motor.cpus >> 1));
+    await aplicaCfg(); estado.textContent = 'Engine pronta';
+    if (S.j && S.j.pensando) vezDaEngine(); else if (!boas.open) pensa();
+  } catch (e) { falhou(String(e.message || e)); }
+}
+// Tamanho do tabuleiro: de 0 (menor) a 100 (o maior que cabe), o mesmo em todas as abas.
+const limites = () => { const max = Math.max(320, Math.min(innerHeight - (S.edit ? 152 : 96), innerWidth - 52 - 52 - 400)); return [Math.min(320, max), max]; };
+function mede() { const [a, b] = limites(); document.documentElement.style.setProperty('--lado', Math.round(a + (b - a) * cfg.zoom / 100) + 'px'); }
+addEventListener('resize', mede);
+{
+  const h = $('#puxador'); let ini = null;
+  h.onpointerdown = (e) => { e.preventDefault(); h.setPointerCapture(e.pointerId); ini = [e.clientX, e.clientY, $('#tab').getBoundingClientRect().width]; document.body.classList.add('puxando'); };
+  h.onpointermove = (e) => {
+    if (!ini) return;
+    const [a, b] = limites(), dx = e.clientX - ini[0], dy = e.clientY - ini[1], lado = ini[2] + (Math.abs(dx) > Math.abs(dy) ? dx : dy);
+    cfg.zoom = b > a ? Math.min(100, Math.max(0, 100 * (lado - a) / (b - a))) : 100; mede();
+  };
+  h.onpointerup = h.onpointercancel = () => { ini = null; document.body.classList.remove('puxando'); salvaCfg(); };
+  h.ondblclick = () => { cfg.zoom = 100; mede(); salvaCfg(); };
+  h.onkeydown = (e) => { const d = { ArrowUp: -5, ArrowLeft: -5, ArrowDown: 5, ArrowRight: 5 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); cfg.zoom = Math.min(100, Math.max(0, cfg.zoom + d)); mede(); salvaCfg(); } };
+  mede();
+}
+const carrega = (f, v) => fetch(f).then((r) => (r.ok ? r.json() : v)).catch(() => v);
+(async () => {
+  document.body.dataset.tema = cfg.tema;
+  const inicio = performance.now();
+  [S.banco, S.prontas] = await Promise.all([carrega('puzzles/banco.json', []), carrega('analises.json', {})]);
+  indexaAberturas(); if (!TEMAS[cfg.tp]) cfg.tp = 'todos';
+  await carregaEstudos();
+  troca(S.aba); S.abertura = { banco: performance.now() - inicio, total: performance.now() };
+  if (primeiraVez) configuraInicio(true); else ligaMotor();
+  document.body.classList.remove('iniciando');
+})();

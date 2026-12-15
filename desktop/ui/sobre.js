@@ -1,0 +1,43 @@
+'use strict';
+const LINK = (k, t) => `<a href="#" data-link="${k}">${t}</a>`;
+// Cada guia: nome e itens [título, texto em HTML].
+const SOBRE = [
+  ['Programa', [
+    ['Soberana', 'Programa para jogar, analisar e estudar damas brasileiras (8x8). Foi feito especialmente para a engine Soberana e funciona sem internet.'],
+    ['Autor', `${LINK('perfil', 'JefteHub')}, criador da engine e do programa.`],
+    ['Código da engine', `${LINK('codigo', 'github.com/JefteHub/soberana')}`],
+    ['Achou um problema?', `${LINK('problema', 'Conte no GitHub')}, dizendo o que você fez e o que apareceu na tela.`],
+    ['Seus dados', 'Partidas, estudos e progresso ficam só neste computador. O programa não envia nada.']]],
+  ['Engine', [
+    ['Avaliação', 'Rede neural própria (NNUE), treinada com partidas da Soberana contra ela mesma.'],
+    ['Busca', 'Alfa-beta com vários núcleos, no estilo das engines modernas.'],
+    ['Finais', 'Base com todas as posições de até quatro peças resolvidas, com a contagem oficial de empate.'],
+    ['Aberturas', 'Ela não usa livro: pensa desde o primeiro lance. As análises prontas aparecem só no estudo e na análise, nunca nas partidas.'],
+    ['No Lidraughts', `Ela joga no site como ${LINK('bot', '@Soberana')}.`],
+    ['Licença', `GNU GPL 3.0. Você pode usar, estudar, modificar e distribuir a engine, mantendo o código aberto. ${LINK('gpl', 'Ler a licença')}`]]],
+  ['Puzzles e partidas', [
+    ['Puzzles', () => `${S.banco.length.toLocaleString('pt-BR')} exercícios tirados de partidas reais e conferidos pela Soberana.`],
+    ['Partidas', `Jogadas no ${LINK('lidraughts', 'Lidraughts')}, e algumas no PlayOK. Os nomes são os apelidos que cada pessoa usa nesses sites.`],
+    ['Nomes das aberturas', `A maior parte vem da ${LINK('aberturas', 'lista de aberturas das damas russas')}, que usam o mesmo tabuleiro e a mesma posição inicial. Alguns nomes foram traduzidos por nós e podem ser diferentes no seu clube.`]]],
+  ['Agradecimentos', [
+    ['Lidraughts', 'Por manter um site livre de damas, receber bots e oferecer as partidas.'],
+    ['Stockfish', 'Pelas técnicas de busca e de rede neural, estudadas e reescritas do zero.'],
+    ['Scan, de Fabien Letouzey', 'Pelo conhecimento público sobre engines de damas.'],
+    ['Lichess, En Croissant e Lucas Chess', 'Pelas ideias de interface. Nenhum código foi copiado.'],
+    ['Tauri', 'Base da janela do programa.']]],
+  ['Atalhos', [
+    ['← e →', 'Lance anterior e próximo lance.'], ['↑ e ↓', 'Começo e fim da partida.'], ['Espaço', 'Liga e pausa a engine.'],
+    ['F', 'Gira o tabuleiro.'], ['S', 'Mostra ou esconde as setas da engine.'], ['T', 'Mostra a ameaça do adversário.'],
+    ['Botão direito no tabuleiro', 'Desenha setas e círculos. Shift, Ctrl e Alt mudam a cor.'], ['Botão direito num lance', 'Abre as opções daquele lance.']]]];
+function paginaSobre(P) {
+  const g = SOBRE[S.sobre || 0];
+  P.innerHTML = `<div class="sobre"><header><img src="soberana.png" alt=""><div><h1>Soberana</h1><p>Versão 0.4 · ${LINK('codigo', 'GitHub')} · ${LINK('bot', 'Lidraughts')}</p></div></header>
+    <div class="guias" role="tablist">${SOBRE.map(([n], i) => `<button role="tab" data-sobre="${i}" aria-selected="${g[0] === n}">${n}</button>`).join('')}</div>
+    <dl>${g[1].map(([t, x]) => `<div><dt>${t}</dt><dd>${typeof x === 'function' ? x() : x}</dd></div>`).join('')}</dl></div>`;
+}
+const ACAO_SOBRE = {};
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-link]'), g = e.target.closest('[data-sobre]');
+  if (a) { e.preventDefault(); motor.abreLink(a.dataset.link).catch((x) => avisa(String(x.message || x))); }
+  if (g) { S.sobre = +g.dataset.sobre; paginaSobre($('#pagina')); }
+});

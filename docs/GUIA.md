@@ -1,0 +1,163 @@
+<div align="center">
+  <img src="../assets/soberana-logo.png" width="110" alt="Soberana">
+  <h1>Guia da Soberana</h1>
+  Instale em poucos cliques e faça a sua primeira revisão de partida.
+  <br><br>
+  <a href="https://github.com/JefteHub/soberana/releases/latest"><strong>Baixar a Soberana</strong></a>
+</div>
+
+## Neste guia
+
+1. [Instalar](#1-instalar)
+2. [Primeira abertura](#2-primeira-abertura)
+3. [Jogar](#3-jogar)
+4. [Revisar uma partida](#4-revisar-uma-partida)
+5. [Analisar uma posição](#5-analisar-uma-posição)
+6. [Resolver puzzles](#6-resolver-puzzles)
+7. [Montar estudos](#7-montar-estudos)
+8. [Procurar partidas](#8-procurar-partidas)
+9. [Atalhos do teclado](#atalhos-do-teclado)
+10. [Se algo der errado](#se-algo-der-errado)
+
+Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa extrair arquivos, trocar nada de pasta nem ter senha de administrador.
+
+---
+
+## 1. Instalar
+
+**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.4.0_x64-setup.exe`. É um arquivo só, com tudo dentro.
+
+**Passo 2. Abra o arquivo.** Ele fica na sua pasta Downloads.
+
+> **O Windows mostrou "O Windows protegeu o computador"?**
+> Isso acontece porque o programa é novo e ainda não tem uma assinatura digital paga. Clique em **Mais informações** e depois em **Executar assim mesmo**. O código do programa é aberto: qualquer pessoa pode conferir.
+
+**Passo 3. Clique em Próximo** até a instalação começar. Não precisa mudar nada.
+
+![Tela inicial do instalador](../assets/instalar-1.png)
+
+**Passo 4. Clique em Concluir.** Deixe marcada a opção de criar o atalho na área de trabalho. O programa abre em seguida.
+
+---
+
+## 2. Primeira abertura
+
+Na primeira vez, a Soberana mede a velocidade do seu computador e se ajusta sozinha. Isso leva alguns segundos. Enquanto isso, escolha a cor do tabuleiro e o nível.
+
+![Primeira abertura](../assets/programa-inicio.png)
+
+Depois, clique em **Jogar**, **Analisar** ou **Resolver puzzles**. Dá para mudar tudo mais tarde em **Ajustes**, o último ícone da barra da esquerda.
+
+A barra da esquerda leva a cada parte do programa: Jogar, Analisar, Puzzles, Estudos, Busca avançada, Informações e Ajustes. Pare o mouse em cima de um ícone para ver o nome.
+
+---
+
+## 3. Jogar
+
+1. Abra **Jogar**.
+2. Escolha o nível (de 1 a 8, ou **Força total**) e a sua cor.
+3. Se quiser, ligue o relógio.
+4. Clique em **Começar partida**.
+
+Para mover, arraste a pedra ou clique nela e depois na casa. Durante a partida você pode pedir uma **Dica** ou **Voltar lance**. Voltar lance não funciona com o relógio ligado.
+
+No fim, clique em **Revisar partida** para ver onde o jogo foi decidido.
+
+---
+
+## 4. Revisar uma partida
+
+A revisão olha a partida inteira e dá uma nota para cada lance, com uma explicação curta.
+
+![Revisão de uma partida](../assets/programa-revisao.png)
+
+Para revisar uma partida sua jogada em outro lugar:
+
+1. Copie a partida em formato PDN.
+2. Abra **Analisar** e clique em **Colar partida ou posição**. Se a partida estiver num arquivo, use **Abrir PDN**.
+3. Na guia **Relatório**, escolha a velocidade e comece a revisão.
+4. Use **Próximo momento** para ir direto aos lances que decidiram, e **Tentar de novo** para achar o lance certo.
+
+| Símbolo | Nome | O que quer dizer |
+|:---:|---|---|
+| !! | Brilhante | Entrega várias peças numa combinação difícil que dá certo |
+| ! | Excelente | O único lance bom, ou o que aproveita o erro do adversário |
+| ★ | Melhor lance | O lance que a engine escolheria |
+| ✓ | Bom | Quase tão bom quanto o melhor |
+| → | Forçado | Só havia esse lance |
+| ?! | Imprecisão | Piora um pouco a posição |
+| × | Chance perdida | O adversário errou e a resposta certa passou |
+| ? | Erro | Piora bastante a posição |
+| ?? | Erro grave | Entrega a vantagem ou a partida |
+
+---
+
+## 5. Analisar uma posição
+
+Em **Analisar**, a Soberana mostra os melhores lances com setas no tabuleiro e a avaliação de cada um.
+
+![Análise](../assets/programa-analise.png)
+
+- A nota é sempre do ponto de vista das brancas: **+1,00** quer dizer que as brancas estão melhor por cerca de uma pedra, e **−1,00** que são as pretas.
+- Em **Linhas**, escolha quantos lances ela compara.
+- Para montar uma posição no tabuleiro, clique em **Montar posição**.
+
+---
+
+## 6. Resolver puzzles
+
+São milhares de golpes tirados de partidas reais e conferidos pela engine. Escolha por tema, por tamanho ou pela abertura que você joga.
+
+![Temas de puzzles](../assets/programa-temas.png)
+
+Ache o lance vencedor e siga até o fim da combinação. Travou? Use **Dica** ou **Ver solução**.
+
+![Um puzzle](../assets/programa-puzzle.png)
+
+---
+
+## 7. Montar estudos
+
+Estudos servem para guardar aulas, aberturas e finais. Cada estudo tem capítulos, e cada lance pode ter comentário, símbolo e desenhos.
+
+![Um estudo](../assets/programa-estudo.png)
+
+1. Abra **Estudos** e clique em **Novo estudo**.
+2. Faça os lances no tabuleiro. Se você voltar e jogar outro lance, ele vira uma variação.
+3. Escreva na guia **Comentário** e marque o lance na guia **Símbolos**.
+4. Desenhe setas e círculos com o **botão direito** do mouse. Shift, Ctrl e Alt mudam a cor.
+5. Na guia **Lição**, transforme o capítulo num exercício para o aluno resolver.
+
+Para mandar o estudo a alguém, use a guia **Enviar**. A outra pessoa abre o arquivo em **Importar PDN**.
+
+---
+
+## 8. Procurar partidas
+
+A **Busca avançada** tem dezenas de milhares de partidas. Filtre por jogador, resultado, abertura, pontos, data e relógio, e clique numa partida para abrir.
+
+![Busca avançada](../assets/programa-busca.png)
+
+Também dá para trazer as suas partidas com **Importar PDN**.
+
+---
+
+## Atalhos do teclado
+
+| Tecla | O que faz |
+|:---:|---|
+| ← e → | Lance anterior e próximo lance |
+| ↑ e ↓ | Começo e fim da partida |
+| Espaço | Liga e pausa a engine |
+| F | Gira o tabuleiro |
+| S | Mostra ou esconde as setas |
+| T | Mostra a ameaça do adversário |
+
+## Se algo der errado
+
+- **O antivírus bloqueou ou apagou um arquivo.** Abra o histórico do antivírus, restaure o arquivo e instale de novo.
+- **A instalação pediu internet.** Isso pode acontecer se o Windows não tiver o WebView2, um componente gratuito da Microsoft. O instalador busca esse componente sozinho. Depois disso, o programa funciona sem internet.
+- **A engine está lenta.** Feche outros programas. Em computadores antigos a Soberana usa uma versão compatível da engine, que joga igual, mas pensa mais devagar.
+- **Outro problema?** [Conte aqui](https://github.com/JefteHub/soberana/issues) o que você fez e o que apareceu na tela. Uma foto ajuda muito.
+
+Para remover o programa, abra **Configurações > Aplicativos** no Windows, procure Soberana e clique em **Desinstalar**.
