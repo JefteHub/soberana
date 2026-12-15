@@ -2,12 +2,13 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 from playwright.sync_api import sync_playwright
 
 base = Path(__file__).resolve().parents[1]
-exe = base / 'src-tauri/target/release/soberana-desktop.exe'
+exe = Path(sys.argv[1]) if len(sys.argv) > 1 else base / 'src-tauri/target/release/soberana-desktop.exe'
 with tempfile.TemporaryDirectory(dir=base / 'fotos', ignore_cleanup_errors=True) as perfil:
     env = dict(os.environ, WEBVIEW2_USER_DATA_FOLDER=perfil,
                WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-port=0 --remote-debugging-address=127.0.0.1')

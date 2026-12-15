@@ -63,11 +63,23 @@ As brancas estão quase na dama, mas são as pretas que ganham. Um golpe de uma 
 
 </details>
 
-### Como instalar
+### Como baixar e usar
+
+Há dois jeitos. Os dois têm o programa completo.
+
+**Sem instalar (ZIP)**
+
+1. Baixe `Soberana_0.4.0_sem_instalar.zip` em [Releases](../../releases/latest).
+2. Clique nele com o botão direito e escolha **Extrair tudo**.
+3. Abra a pasta `Soberana` e dê dois cliques em `Soberana.exe`.
+
+**Com instalador**
 
 1. Baixe `Soberana_0.4.0_x64-setup.exe` em [Releases](../../releases/latest).
-2. Abra o arquivo. Se aparecer "O Windows protegeu o computador", clique em **Mais informações** e em **Executar assim mesmo**. O aviso existe porque o programa ainda não tem assinatura digital paga.
-3. Clique em **Próximo** até o fim. O programa abre e se ajusta ao seu computador.
+2. Abra o arquivo.
+3. Clique em **Próximo** até o fim. Ele cria o atalho e abre o programa.
+
+Nos dois casos, se aparecer "O Windows protegeu o computador", clique em **Mais informações** e em **Executar assim mesmo**. O aviso existe porque o programa ainda não tem assinatura digital paga.
 
 Funciona no Windows 10 e 11 de 64 bits, e não precisa de senha de administrador. Em computadores mais antigos, o programa usa sozinho uma versão compatível da engine. Ficou com dúvida? O [guia](docs/GUIA.md) mostra tudo passo a passo. Achou um problema? [Conte aqui](../../issues).
 

@@ -45,7 +45,7 @@ fn verifica_processador() -> Result<(), String> {
 
 #[tauri::command]
 async fn verifica_dados(app: AppHandle, rede: bool) -> Result<(), String> {
-    let dir = pasta_engine(&app).ok_or("Falta soberana.exe. Reinstale a Soberana usando o instalador original.")?;
+    let dir = pasta_engine(&app).ok_or("A pasta engine não está junto do programa. Se você baixou o ZIP, clique nele com o botão direito, escolha Extrair tudo e abra a Soberana na pasta extraída. Se usou o instalador, confira a quarentena do antivírus e instale de novo.")?;
     let arquivos: &[(&str, u64)] = include!(concat!(env!("OUT_DIR"), "/dados.rs"));
     for &(nome, esperado) in arquivos {
         if rede != (nome == "soberana.snn3") { continue; }
@@ -67,7 +67,7 @@ fn engine_liga(app: AppHandle, motor: State<Motor>) -> Result<usize, String> {
         let _ = velho.kill();
         let _ = velho.wait();
     }
-    let dir = pasta_engine(&app).ok_or("Falta soberana.exe. Confira a quarentena do antivírus e reinstale a Soberana com o instalador original.")?;
+    let dir = pasta_engine(&app).ok_or("A pasta engine não está junto do programa. Se você baixou o ZIP, clique nele com o botão direito, escolha Extrair tudo e abra a Soberana na pasta extraída. Se usou o instalador, confira a quarentena do antivírus e instale de novo.")?;
     let nome = if std::env::var_os("SOBERANA_COMPAT").is_some() { "soberana-compat.exe" } else { nome_engine().unwrap_or("soberana-compat.exe") };
     let mut c = Command::new(dir.join(nome));
     c.current_dir(&dir)

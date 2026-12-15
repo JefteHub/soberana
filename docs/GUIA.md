@@ -19,7 +19,7 @@
 9. [Atalhos do teclado](#atalhos-do-teclado)
 10. [Se algo der errado](#se-algo-der-errado)
 
-Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa extrair arquivos, trocar nada de pasta nem ter senha de administrador.
+Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa ter senha de administrador.
 
 ---
 
@@ -37,6 +37,16 @@ Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa
 ![Tela inicial do instalador](../assets/instalar-1.png)
 
 **Passo 4. Clique em Concluir.** Deixe marcada a opção de criar o atalho na área de trabalho. O programa abre em seguida.
+
+---
+
+### Prefere não instalar?
+
+1. Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), baixe `Soberana_0.4.0_sem_instalar.zip`.
+2. Clique no arquivo com o botão direito e escolha **Extrair tudo**. Não precisa de WinRAR.
+3. Abra a pasta `Soberana` e dê dois cliques em `Soberana.exe`.
+
+Não abra o programa de dentro do ZIP e não separe o `Soberana.exe` da pasta `engine`: ele precisa dela para pensar.
 
 ---
 
