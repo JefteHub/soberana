@@ -108,7 +108,7 @@ std::string json_record(const Search::IterationInfo& info) {
         out << "]}";
     }
     out << "],\"stats\":{\"engine\":\"" << ENGINE_NAME << "\",\"nps\":" << nps << ",\"hashfull\":" << info.hashfull
-        << ",\"hash_mb\":" << TT.size_mb() << "}}";
+        << ",\"tbhits\":" << info.tbHits << ",\"hash_mb\":" << TT.size_mb() << "}}";
     return out.str();
 }
 
@@ -124,7 +124,7 @@ std::string uci_info(const Search::IterationInfo& info) {
             out << "mate " << (v > 0 ? (VALUE_MATE - v + 1) / 2 : -(VALUE_MATE + v) / 2);
         else
             out << "cp " << v;
-        out << " nodes " << info.nodes << " nps " << nps << " hashfull " << info.hashfull << " time " << info.time_ms
+        out << " nodes " << info.nodes << " tbhits " << info.tbHits << " nps " << nps << " hashfull " << info.hashfull << " time " << info.time_ms
             << " pv";
         Position p = *info.root;
         for (const Move& m : rm.pv) { out << ' ' << p.move_string(m); p = p.after(m); }
@@ -238,7 +238,12 @@ void datagen(const std::string& path, int games, uint64_t nodes, uint64_t seed, 
             if (pos.draw_by_clock()) { result = 1; byClock = true; break; }
             if (reps >= 3) { result = 1; break; }
             // Final coberto pela tablebase: resultado exato encerra a partida.
-            if (pos.count() <= Tablebase::pieces_loaded()) {
+            if (pos.count() <= Tablebase::pieces_loaded() &&
+                std::none_of(hist.begin(), hist.end(), [&](const auto& h) {
+                    return h.second>=2 && h.first.pieces[WHITE][MAN]==pos.pieces[WHITE][MAN]
+                        && h.first.pieces[BLACK][MAN]==pos.pieces[BLACK][MAN]
+                        && h.first.count()==pos.count();
+                })) {
                 const Tablebase::Probe tb = Tablebase::probe(pos);
                 if (tb.result == Tablebase::Result::DRAW) { result = 1; break; }
                 if (tb.result != Tablebase::Result::NONE) {
@@ -258,7 +263,7 @@ void datagen(const std::string& path, int games, uint64_t nodes, uint64_t seed, 
             // Sem captura pendente e sem mate. Posicoes com a contagem de empate
             // correndo ficam: o relogio so decide o rotulo quando a partida termina
             // pela contagem, e esse trecho e cortado no fim (abaixo).
-            if (!l[0].is_capture() && std::abs(v) < VALUE_TB_WIN) {
+            if (!l[0].is_capture() && std::abs(v) < VALUE_TB_WIN - MAX_PLY) {
                 recs.push_back({pos.pieces[WHITE][MAN], pos.pieces[WHITE][KING], pos.pieces[BLACK][MAN],
                                 pos.pieces[BLACK][KING], uint8_t(pos.side), 0, int16_t(std::clamp(white, -32000, 32000))});
                 clocks.push_back(pos.draw_clock);
@@ -369,7 +374,7 @@ int main(int argc, char** argv) {
             int halfmoves, draw_clock;
             if (!read_position(std::cin, root)
                 || !(std::cin >> halfmoves >> draw_clock >> depth >> time_ms >> threads >> multipv >> count)
-                || count < 0 || count > 10000 || depth < 1 || depth > 64 || time_ms < 1 || time_ms > 3600000
+                || count < 0 || count > 10000 || depth < 1 || depth > MAX_DEPTH || time_ms < 1 || time_ms > 3600000
                 || multipv < 1 || multipv > 32)
                 return 2;
             root.halfmoves = int16_t(halfmoves);
@@ -452,16 +457,18 @@ int main(int argc, char** argv) {
             Position p;
             int clock;
             if (!read_position(std::cin, p) || !(std::cin >> clock)) return 2;
+            if (clock < 0 || clock > 32767) return 2;
             p.draw_clock = int16_t(clock);
+            for (int c : {WHITE, BLACK}) { p.king_moves[c] = uint8_t(std::clamp(pendingKm[c],0,255)); pendingKm[c] = 0; }
             const Tablebase::Probe r = Tablebase::probe(p);
             const char* names[] = {"none", "win", "loss", "draw"};
-            std::cout << "{\"result\":\"" << names[int(r.result)] << "\",\"margin\":" << r.margin << "}" << std::endl;
+            std::cout << "{\"result\":\"" << names[int(r.result)] << "\",\"margin\":" << r.margin << ",\"dtw\":" << r.dtw << "}" << std::endl;
         } else if (token == "personality") {
             int a, pr, b, po;
             if (std::cin >> a >> pr >> b >> po) Eval::set_personality(a, pr, b, po);
             std::cout << "{\"personality\":true}" << std::endl;
         } else if (token == "tbinfo") {
-            std::cout << "{\"format\":3,\"pieces\":" << Tablebase::pieces_loaded() << ",\"enabled\":"
+            std::cout << "{\"format\":" << Tablebase::format() << ",\"pieces\":" << Tablebase::pieces_loaded() << ",\"enabled\":"
                       << (Tablebase::pieces_loaded() ? "true" : "false") << "}" << std::endl;
         } else if (token == "bench") {
             std::string line;
@@ -476,6 +483,8 @@ int main(int argc, char** argv) {
                       << "option name Threads type spin default 1 min 1 max 256\n"
                       << "option name MultiPV type spin default 1 min 1 max 32\n"
                       << "option name EvalFile type string default <embutida>\n"
+                      << "option name TablebaseProbeDepth type spin default 0 min 0 max 64\n"
+                      << "option name TablebaseProbeLimit type spin default 6 min 0 max 6\n"
                       << "option name TablebasePath type string default tb\n"
                       << "uciok" << std::endl;
         } else if (token == "isready") {
@@ -495,7 +504,14 @@ int main(int argc, char** argv) {
                 std::string path = value, rest;
                 while (ls >> rest) path += " " + rest;  // caminhos com espacos
                 if (!Eval::load_nnue(path)) std::cout << "info string rede nao carregada: " << path << std::endl;
+            } else if (name == "TablebaseProbeDepth") {
+                engine.tbProbeDepth = std::clamp(v,0,64);
+                TT.clear();
+            } else if (name == "TablebaseProbeLimit") {
+                engine.tbProbeLimit = std::clamp(v,0,Tablebase::MAX_PIECES);
+                TT.clear();
             } else if (name == "TablebasePath") {
+                TT.clear();
                 std::string path = value, rest;
                 while (ls >> rest) path += " " + rest;
                 if (!Tablebase::load(path, 6)) std::cout << "info string tablebase nao carregada: " << path << std::endl;

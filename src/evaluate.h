@@ -24,7 +24,7 @@ struct alignas(64) Accumulator {
     alignas(64) int16_t a[COLOR_NB * V3_MAX_HIDDEN];  // [brancas: V3_H][pretas: V3_H]
 };
 
-int nnue_version();  // 0 = desligada, 1 = SNNUE1, 3 = SNN3
+int nnue_version();  // 0 = desligada, 1 = SNNUE1, 3 = SNN3, 4 = SNN4, 5 = SNN5 (v3 + padroes)
 
 bool load_nnue(const std::string& path);
 bool load_nnue_memory(const unsigned char* data, size_t size);  // rede embutida no executavel

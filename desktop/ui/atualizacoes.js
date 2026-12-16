@@ -1,0 +1,96 @@
+'use strict';
+// Aviso de versão nova. Só consulta a lista pública de versões no GitHub; não envia nada.
+// O download só começa com um clique, ou sozinho se a pessoa ligar "Atualizar automaticamente".
+const VERSAO = '0.5.0';
+// A tela de preparar a partida também usa S.j, mas ainda não é uma partida.
+const emPartida = () => S.aba === 'jogar' && !!S.j && !S.j.fim && !S.j.montando;
+const atualiza = {
+  maior(a, b) { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; },
+  async consulta() {
+    const r = await fetch('https://api.github.com/repos/JefteHub/soberana/releases?per_page=20', { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw Error('sem resposta');
+    // O mesmo endereço também guarda as versões só da engine, sem "-windows" no nome.
+    let melhor = null;
+    for (const x of await r.json()) {
+      const v = /^v(\d+(?:\.\d+){1,2})-windows$/.exec(x.tag_name || '')?.[1];
+      if (v && !x.draft && !x.prerelease && this.maior(v, melhor ? melhor.v : VERSAO)) melhor = { v, texto: String(x.body || ''), arquivos: x.assets || [] };
+    }
+    return melhor;
+  },
+  ocupado: () => !!document.querySelector('dialog[open]') || emPartida(),
+  // Tela única do aviso: título, texto em HTML e botões [nome, ação, destaque].
+  tela(titulo, html, botoes) {
+    const d = $('#nova-versao');
+    d.innerHTML = `<form method="dialog"><h2 id="at-titulo">${esc(titulo)}</h2>${html}<div class="botoes">${botoes.map(([t, , forte], i) => `<button type="button" data-at="${i}" class="${forte ? 'forte' : ''}">${t}</button>`).join('')}</div></form>`;
+    for (const b of $$('[data-at]', d)) b.onclick = () => { d.close(); botoes[+b.dataset.at][1]?.(); };
+    if (!d.open) d.showModal();
+  },
+  // Tamanho pela lista do GitHub e espaço no disco do programa. Sem esses dados, o aviso aparece sem a tabela.
+  async espaco(n) {
+    try {
+      const [livre, disco, instalada, usa] = await motor.invoke('atualizacao_espaco'), a = n.arquivos?.find((x) => x.name.endsWith(instalada ? '-setup.exe' : '_sem_instalar.zip'));
+      return a ? { baixa: a.size, ocupa: 0, precisa: a.size + usa, livre, disco } : null;
+    } catch { return null; }
+  },
+  async mostra(n) {
+    const e = await this.espaco(n);
+    const itens = n.texto.split(/\r?\n/).map((l) => /^\s*[-*] (?!\*\*`)(.+)/.exec(l)?.[1].replace(/[*`]|\[([^\]]*)\]\([^)]*\)/g, '$1')).filter(Boolean).slice(0, 6);
+    this.tela(`Soberana ${n.v} disponível`, `${itens.length ? `<ul>${itens.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+      <p>A nova versão entra no lugar da atual. Suas partidas, estudos e ajustes continuam aqui.</p>${e ? htmlEspaco(e) : ''}`,
+    [['Mais tarde', () => { cfg.adiada = { v: n.v, ate: Date.now() + 3 * 864e5 }; salvaCfg(); }], ['Atualizar agora', () => this.agora(n), true]]);
+  },
+  falha(n, x) {
+    this.tela('A atualização não terminou', `<p>${esc(String(x.message || x))}</p>`, [['Fechar'], ['Abrir página de download', () => motor.abreVersao(n.v).catch((e) => avisa(String(e.message || e))), true]]);
+  },
+  // Um download por vez, mesmo que o automático já tenha começado.
+  baixa(n) {
+    if (!this.baixando) this.and = new Andamento();
+    this.baixando ??= motor.baixaVersao(n.v, (feito, total) => { this.and.nota('baixa', feito, total); this.and.pinta($('#nova-versao')); })
+      .then(() => { this.pronta = n.v; }).finally(() => { this.baixando = null; });
+    return this.baixando;
+  },
+  async agora(n) {
+    let segue = true;
+    this.tela(`Baixando a Soberana ${n.v}`, new Andamento().html(), [['Continuar usando a Soberana', () => { segue = false; }]]);
+    try { if (this.pronta !== n.v) await this.baixa(n); } catch (x) { if (segue) this.falha(n, x); else avisa(String(x.message || x)); return; }
+    if (segue) await this.instala(n); else this.avisaPronta(n);
+  },
+  avisaPronta(n) { avisa(`Soberana ${n.v} baixada. Ela será instalada na próxima vez que você abrir o programa.`); },
+  async instala(n) {
+    this.tela('Atualizando a Soberana', '<progress></progress><p>O programa vai fechar e abrir de novo em alguns segundos.</p>', []);
+    motor.ligado = false; // a engine fecha de propósito, sem aviso de erro
+    try { await guardadas.grava(); await motor.instalaVersao(); } catch (x) { this.pronta = null; this.falha(n, x); ligaMotor(); }
+  },
+  // Ao iniciar: em silêncio quando não há internet ou novidade, e nunca por cima de uma partida.
+  async inicio() {
+    if (cfg.buscaAtualizacoes === false) return;
+    const n = await this.consulta().catch(() => null);
+    if (!n) return;
+    if (cfg.atualizarAutomaticamente) {
+      // Baixa em segundo plano. A instalação fica para a próxima abertura, antes de a janela aparecer.
+      try { await this.baixa(n); this.avisaPronta(n); return; } catch { /* segue para o aviso comum */ }
+    }
+    if (cfg.adiada?.v === n.v && cfg.adiada.ate > Date.now()) return;
+    const tenta = () => { if (cfg.buscaAtualizacoes === false) return; if (this.ocupado()) setTimeout(tenta, 5000); else this.mostra(n); };
+    tenta();
+  },
+};
+document.getElementById('abre-atualizacoes').onclick = () => {
+  const d = $('#atualizacoes'), b = $('#at-buscar'), a = $('#at-auto');
+  $('#at-versao').textContent = `Você usa a versão ${VERSAO}.`;
+  b.checked = cfg.buscaAtualizacoes !== false;
+  const mostra = () => { a.disabled = !b.checked; a.checked = b.checked && cfg.atualizarAutomaticamente === true; };
+  mostra();
+  b.onchange = () => { cfg.buscaAtualizacoes = b.checked; if (!b.checked) cfg.atualizarAutomaticamente = false; mostra(); salvaCfg(); };
+  a.onchange = () => { cfg.atualizarAutomaticamente = a.checked; salvaCfg(); };
+  d.showModal();
+};
+document.getElementById('at-agora').onclick = async () => {
+  const b = $('#at-agora'); b.disabled = true; $('#at-versao').textContent = 'Buscando atualizações…';
+  try {
+    const n = await atualiza.consulta();
+    if (n) { $('#atualizacoes').close(); atualiza.mostra(n); } else $('#at-versao').textContent = `A Soberana está atualizada (versão ${VERSAO}).`;
+  } catch { $('#at-versao').textContent = 'Não foi possível buscar atualizações. Confira a conexão.'; }
+  b.disabled = false;
+};
+addEventListener('load', () => setTimeout(() => { atualiza.inicio(); baseFinais.oferece(); }, 4000));

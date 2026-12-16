@@ -19,7 +19,8 @@ constexpr Color operator~(Color c) { return Color(c ^ 1); }
 enum PieceType : int { MAN = 0, KING = 1, PIECE_TYPE_NB = 2 };
 
 constexpr int SQUARE_NB = 32;
-constexpr int MAX_PLY = 128;
+constexpr int MAX_PLY = 256;    // exige pilha maior que a padrao do Windows (ver --stack no build)
+constexpr int MAX_DEPTH = 245;  // teto do aprofundamento na raiz, como no Stockfish
 constexpr int MAX_MOVES = 192;
 
 constexpr Value VALUE_ZERO = 0;

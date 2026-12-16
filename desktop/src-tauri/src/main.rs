@@ -6,6 +6,9 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
+mod atualiza;
+mod baixa_base;
+mod bases;
 
 #[derive(Default)]
 struct Motor(Mutex<Option<Child>>);
@@ -60,8 +63,46 @@ async fn verifica_dados(app: AppHandle, rede: bool) -> Result<(), String> {
 include!("assinatura.rs");
 
 #[tauri::command]
-fn engine_liga(app: AppHandle, motor: State<Motor>) -> Result<usize, String> {
+async fn escolhe_base(app: AppHandle) -> Result<Option<u8>, String> {
+    let Some(f) = rfd::AsyncFileDialog::new().set_title("Pasta da base de finais").pick_folder().await else {
+        return Ok(None);
+    };
+    let pasta = f.path().to_owned();
+    let limite = bases::verifica(&pasta, 6)?;
+    // O caminho fica somente nos dados locais do programa, fora da interface.
+    let erro = "Não foi possível guardar a pasta. Confira as permissões do programa.";
+    let dados = pasta_dados(&app).map_err(|_| erro)?;
+    std::fs::create_dir_all(&dados).map_err(|_| erro)?;
+    std::fs::write(dados.join("base.txt"), pasta.to_str().ok_or(erro)?).map_err(|_| erro)?;
+    Ok(Some(limite))
+}
+
+fn pasta_dados(app: &AppHandle) -> tauri::Result<PathBuf> {
+    atualiza::teste("SOBERANA_DADOS").map(|d| Ok(d.into())).unwrap_or_else(|| app.path().app_local_data_dir())
+}
+
+fn pasta_base(app: &AppHandle, limite: u8) -> Result<PathBuf, &'static str> {
+    let dados = pasta_dados(app).ok()
+        .and_then(|p| std::fs::read_to_string(p.join("base.txt")).ok())
+        .ok_or("A base de 5 ou 6 peças não está neste computador. Baixe em Ajustes.")?;
+    let pasta = PathBuf::from(dados.trim_start_matches(r"\\?\"));
+    if bases::verifica(&pasta, limite)? < limite {
+        return Err("Esta pasta só contém a base de 5 peças. Escolha o limite de 5 ou outra pasta.");
+    }
+    Ok(pasta)
+}
+
+#[tauri::command]
+async fn engine_liga(app: AppHandle, motor: State<'_, Motor>, limite: u8) -> Result<(usize, u32, u8, String), String> {
     verifica_processador()?;
+    let (externa, pecas, aviso) = match limite {
+        0 => (None, 0, ""),
+        5 | 6 => match pasta_base(&app, limite) {
+            Ok(pasta) => (Some(pasta), limite, ""),
+            Err(motivo) => (None, 4, motivo),
+        },
+        _ => (None, 4, ""),
+    };
     let mut m = motor.0.lock().map_err(|e| e.to_string())?;
     if let Some(mut velho) = m.take() {
         let _ = velho.kill();
@@ -72,7 +113,8 @@ fn engine_liga(app: AppHandle, motor: State<Motor>) -> Result<usize, String> {
     let mut c = Command::new(dir.join(nome));
     c.current_dir(&dir)
         .env("SOBERANA_NNUE_FILE", dir.join("soberana.snn3"))
-        .env("SOBERANA_TB_DIR", dir.join("tb"))
+        .env("SOBERANA_TB_DIR", externa.unwrap_or_else(|| dir.join(if pecas == 0 { "sem-base" } else { "tb" })))
+        .env("SOBERANA_TB_PIECES", pecas.to_string())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
@@ -91,7 +133,7 @@ fn engine_liga(app: AppHandle, motor: State<Motor>) -> Result<usize, String> {
         let _ = app.emit("engine-fim", id);
     });
     *m = Some(filho);
-    Ok(std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2))
+    Ok((std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2), id, pecas, aviso.into()))
 }
 
 #[tauri::command]
@@ -128,6 +170,35 @@ fn abre_jogo(id: String) -> Result<(), String> {
     Command::new("explorer.exe").arg(format!("https://lidraughts.org/{id}")).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
+// Consultas públicas que o Lidraughts não libera para páginas. A interface nunca escolhe o endereço.
+fn lidraughts(caminho: &str) -> Result<String, String> {
+    let erro = "Sem conexão com o Lidraughts.";
+    let tls = native_tls::TlsConnector::new().map_err(|_| erro)?;
+    ureq::AgentBuilder::new()
+        .tls_connector(std::sync::Arc::new(tls))
+        .timeout(std::time::Duration::from_secs(12))
+        .build()
+        .get(&format!("https://lidraughts.org/player/{caminho}"))
+        .set("Accept", "application/vnd.lidraughts.v3+json")
+        .call()
+        .map_err(|_| erro)?
+        .into_string()
+        .map_err(|_| erro.into())
+}
+
+#[tauri::command(async)]
+fn lidraughts_nomes(termo: String) -> Result<String, String> {
+    if !(3..=30).contains(&termo.len()) || !termo.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
+        return Err("Apelido inválido.".into());
+    }
+    lidraughts(&format!("autocomplete?term={termo}&object=1"))
+}
+
+#[tauri::command(async)]
+fn lidraughts_melhores() -> Result<String, String> {
+    lidraughts("top/200/brazilian")
+}
+
 // Endereços que a tela Informações pode abrir. A interface manda só o nome, nunca um endereço.
 #[tauri::command]
 fn abre_link(nome: String) -> Result<(), String> {
@@ -144,10 +215,82 @@ fn abre_link(nome: String) -> Result<(), String> {
     Command::new("explorer.exe").arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
+// Página de uma versão no GitHub. Só aceita números, como 0.5.0.
+#[tauri::command]
+fn abre_versao(versao: String) -> Result<(), String> {
+    if versao.len() > 12 || !versao.split('.').all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())) {
+        return Err("Versão inválida.".into());
+    }
+    Command::new("explorer.exe").arg(format!("https://github.com/JefteHub/soberana/releases/tag/v{versao}-windows")).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+// Pasta da base baixada pelo próprio programa, junto dos outros dados locais.
+fn pasta_baixada(app: &AppHandle) -> Result<PathBuf, String> {
+    let dados = pasta_dados(app).map_err(|_| "Pasta de dados inacessível.")?;
+    // Outro disco escolhido pela pessoa; se ele sumiu, volta ao lugar de sempre.
+    let outro = std::fs::read_to_string(dados.join("destino.txt")).ok().map(PathBuf::from).filter(|p| p.parent().is_some_and(|p| p.is_dir()));
+    Ok(outro.unwrap_or_else(|| dados.join("base")))
+}
+
+/// Escolhe onde instalar a base. Cria uma pasta própria lá dentro.
+#[tauri::command]
+async fn base_destino(app: AppHandle) -> Result<bool, String> {
+    let Some(f) = rfd::AsyncFileDialog::new().set_title("Onde instalar a base de finais").pick_folder().await else { return Ok(false) };
+    let erro = "Não foi possível usar essa pasta. Escolha outra.";
+    let dados = pasta_dados(&app).map_err(|_| erro)?;
+    std::fs::create_dir_all(&dados).map_err(|_| erro)?;
+    std::fs::write(dados.join("destino.txt"), f.path().join("Soberana base de finais").to_str().ok_or(erro)?).map_err(|_| erro)?;
+    Ok(true)
+}
+
+#[tauri::command(async)]
+fn atualizacao_espaco() -> Result<(u64, String, bool, u64), String> { atualiza::espaco().ok_or("Sem dados do disco.".into()) }
+
+/// None: a base deste limite já está pronta. Senão, quanto falta baixar e o espaço em disco.
+#[tauri::command(async)]
+fn base_falta(app: AppHandle, limite: u8) -> Result<Option<baixa_base::Espaco>, String> {
+    if limite <= 4 || pasta_base(&app, limite).is_ok() { return Ok(None); }
+    Ok(Some(baixa_base::tamanho(&pasta_baixada(&app)?, limite)))
+}
+
+#[tauri::command(async)]
+fn base_baixa(app: AppHandle, limite: u8) -> Result<(), String> {
+    if !(5..=6).contains(&limite) { return Err("Limite inválido.".into()); }
+    let pasta = pasta_baixada(&app)?;
+    let base = atualiza::teste("SOBERANA_BASE_URL").unwrap_or_else(|| "https://github.com/JefteHub/soberana/releases/download/base-de-finais".into());
+    baixa_base::baixa(&pasta, limite, &base, |fase, feito, total| { let _ = app.emit("base", (fase, feito, total)); })?;
+    let erro = "Não foi possível guardar a pasta. Confira as permissões do programa.";
+    let dados = pasta_dados(&app).map_err(|_| erro)?;
+    std::fs::write(dados.join("base.txt"), pasta.to_str().ok_or(erro)?).map_err(|_| erro.into())
+}
+
+#[tauri::command]
+fn base_para() { baixa_base::para(); }
+
+#[tauri::command(async)]
+fn atualizacao_baixa(app: AppHandle, versao: String) -> Result<(), String> {
+    atualiza::baixa(&versao, |feito, total| { let _ = app.emit("atualizacao", (feito, total)); })
+}
+
+// Fecha a engine antes, para o arquivo dela poder ser trocado.
+#[tauri::command(async)]
+fn atualizacao_instala(app: AppHandle, motor: State<Motor>) -> Result<(), String> {
+    if let Some(mut c) = motor.0.lock().map_err(|e| e.to_string())?.take() {
+        let _ = c.kill();
+        let _ = c.wait();
+    }
+    if !atualiza::instala()? { return Err("A atualização não está mais disponível. Busque de novo.".into()); }
+    app.exit(0);
+    Ok(())
+}
+
 fn main() {
+    // Versão baixada antes: instala agora, antes de abrir a janela. Se falhar, abre a atual.
+    if atualiza::instala().unwrap_or(false) { return; }
+    atualiza::comeca();
     tauri::Builder::default()
         .manage(Motor::default())
-        .invoke_handler(tauri::generate_handler![verifica_processador, verifica_dados, engine_liga, engine_envia, arquivo_abre, arquivo_salva, abre_jogo, abre_link])
+        .invoke_handler(tauri::generate_handler![verifica_processador, verifica_dados, escolhe_base, engine_liga, engine_envia, arquivo_abre, arquivo_salva, abre_jogo, abre_link, abre_versao, base_falta, base_baixa, base_para, base_destino, atualizacao_espaco, atualizacao_baixa, atualizacao_instala, lidraughts_nomes, lidraughts_melhores])
         .build(tauri::generate_context!())
         .expect("a janela nao abriu")
         .run(|app, ev| {
@@ -159,4 +302,16 @@ fn main() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod testes {
+    // Usa a internet: cargo test -- --ignored
+    #[test]
+    #[ignore]
+    fn consultas_do_lidraughts() {
+        assert!(super::lidraughts_nomes("nyav".into()).unwrap().contains("\"result\""));
+        assert!(super::lidraughts_melhores().unwrap().contains("\"brazilian\""));
+        assert!(super::lidraughts_nomes("a&b/../c".into()).is_err());
+    }
 }

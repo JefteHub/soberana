@@ -1,4 +1,5 @@
 #include "evaluate.h"
+#include "padroes.h"
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -42,8 +43,19 @@ std::vector<float> V4_W1, V4_B1, V4_W2, V4_B2, V4_W3, V4_B3;
 constexpr float V4_S1 = 4096.0f;
 std::vector<int16_t> V4_W1Q;  // [b][l1][2H], [b][l1], [b][l2][l1], [b][l2], [b][l2], [b]
 
+// --- v5: v3 + padroes de pedras (vazia nas outras versoes) ---
+Padroes::Rede V5;
+
 inline int v3_feature(int persp, int color, int type, int sq) {
     return ((color == persp ? 0 : 2) + type) * 32 + (persp == WHITE ? sq : 31 - sq);
+}
+
+// Entrada e saida direta, iguais nos formatos SNN3, SNN4 e SNN5.
+void read_v3_body(std::istream& f, uint32_t hidden, uint32_t buckets) {
+    for (int i = 0; i < V3_INPUTS; ++i) f.read(reinterpret_cast<char*>(V3_W + size_t(i) * hidden), 2 * hidden);
+    f.read(reinterpret_cast<char*>(V3_B), 2 * hidden);
+    for (uint32_t b = 0; b < buckets; ++b) f.read(reinterpret_cast<char*>(V3_OUT[b]), 4 * hidden);
+    f.read(reinterpret_cast<char*>(V3_OUT_B), 4 * buckets);
 }
 
 bool load_v3(std::istream& f) {
@@ -58,10 +70,7 @@ bool load_v3(std::istream& f) {
     if (!f || version != 3 || hidden == 0 || hidden > V3_MAX_HIDDEN || hidden % 16 || buckets == 0 || buckets > 16
         || !(scale > 0))
         return false;
-    for (int i = 0; i < V3_INPUTS; ++i) f.read(reinterpret_cast<char*>(V3_W + size_t(i) * hidden), 2 * hidden);
-    f.read(reinterpret_cast<char*>(V3_B), 2 * hidden);
-    for (uint32_t b = 0; b < buckets; ++b) f.read(reinterpret_cast<char*>(V3_OUT[b]), 4 * hidden);
-    f.read(reinterpret_cast<char*>(V3_OUT_B), 4 * buckets);
+    read_v3_body(f, hidden, buckets);
     char extra;
     if (!f || f.read(&extra, 1)) return false;
     V3_H = int(hidden); V3_BUCKETS = int(buckets); V3_SCALE = scale;
@@ -82,10 +91,7 @@ bool load_v4(std::istream& f) {
     if (!f || version != 4 || hidden == 0 || hidden > V3_MAX_HIDDEN || hidden % 16 || buckets == 0 || buckets > 16
         || !(scale > 0) || l1 == 0 || l1 > 64 || l2 == 0 || l2 > 64)
         return false;
-    for (int i = 0; i < V3_INPUTS; ++i) f.read(reinterpret_cast<char*>(V3_W + size_t(i) * hidden), 2 * hidden);
-    f.read(reinterpret_cast<char*>(V3_B), 2 * hidden);
-    for (uint32_t b = 0; b < buckets; ++b) f.read(reinterpret_cast<char*>(V3_OUT[b]), 4 * hidden);
-    f.read(reinterpret_cast<char*>(V3_OUT_B), 4 * buckets);
+    read_v3_body(f, hidden, buckets);
     auto rd = [&](std::vector<float>& v, size_t n) { v.resize(n); f.read(reinterpret_cast<char*>(v.data()), 4 * n); };
     rd(V4_W1, size_t(buckets) * l1 * 2 * hidden); rd(V4_B1, size_t(buckets) * l1);
     rd(V4_W2, size_t(buckets) * l2 * l1);         rd(V4_B2, size_t(buckets) * l2);
@@ -114,6 +120,37 @@ bool load_v4(std::istream& f) {
             for (size_t j = 0; j < l1; ++j) t2[(b * l1 + j) * l2 + i] = V4_W2[(b * l2 + i) * l1 + j];
     V4_W2.swap(t2);
     V3_H = int(hidden); V3_BUCKETS = int(buckets); V3_SCALE = scale; V4_L1 = int(l1); V4_L2 = int(l2);
+    return true;
+}
+
+bool load_v5(std::istream& f) {
+    char magic[4];
+    uint32_t version = 0, hidden = 0, buckets = 0, soma = 0, d = 0;
+    float scale = 0;
+    if (!f.read(magic, 4) || std::string(magic, 4) != "SNN5") return false;
+    f.read(reinterpret_cast<char*>(&version), 4);
+    f.read(reinterpret_cast<char*>(&hidden), 4);
+    f.read(reinterpret_cast<char*>(&buckets), 4);
+    f.read(reinterpret_cast<char*>(&scale), 4);
+    f.read(reinterpret_cast<char*>(&soma), 4);
+    f.read(reinterpret_cast<char*>(&d), 4);
+    if (!f || version != 5 || hidden == 0 || hidden > V3_MAX_HIDDEN || hidden % 16 || buckets == 0 || buckets > 16
+        || !(scale > 0) || soma > 2 || d > 64 || d % 16)
+        return false;
+    read_v3_body(f, hidden, buckets);
+    Padroes::Rede r;
+    r.soma = int(soma); r.d = int(d); r.buckets = int(buckets);
+    auto rd = [&](std::vector<int16_t>& v, size_t n) { v.resize(n); f.read(reinterpret_cast<char*>(v.data()), std::streamsize(2 * n)); };
+    if (soma) rd(r.s, size_t(Padroes::N_SOMA) * Padroes::D_SOMA * 2);
+    if (d) {
+        rd(r.m, size_t(Padroes::N_MIST) * Padroes::D_MIST * d);
+        rd(r.mb, d);
+        rd(r.mo, size_t(buckets) * 2 * d);
+    }
+    char extra;
+    if (!f || f.read(&extra, 1)) return false;
+    V5 = std::move(r);
+    V3_H = int(hidden); V3_BUCKETS = int(buckets); V3_SCALE = scale;
     return true;
 }
 
@@ -235,6 +272,15 @@ Value v3_evaluate(const Position& pos, const Accumulator& acc) {
 #endif
     if (need_x)
         for (int j = 0; j < 2 * V3_H; ++j) x[j] = float(q16[j]) * INV;
+    float direta = 0;  // padroes somados direto a nota, em centipeoes
+    if (V5.soma || V5.d) {
+        // Pedras [nossas, deles] vistas pelas brancas e pelas pretas (tabuleiro girado).
+        const Bitboard wm = pos.pieces[WHITE][MAN], bm = pos.pieces[BLACK][MAN];
+        const Bitboard v[2][2] = {{wm, bm}, {Padroes::inverte(bm), Padroes::inverte(wm)}};
+        const auto& nos = v[pos.side];
+        if (V5.d) sum += Padroes::mistura_dupla(V5, wm, bm, pos.side == BLACK, bucket);
+        if (V5.soma) direta = float(Padroes::soma(V5, nos[0], nos[1], pos.count())) / (24.0f * Padroes::QS);
+    }
     float out = float(sum) / (float(V3_QA * V3_QA / 256.0) * V3_QB) + V3_OUT_B[bucket];
     if (V4_L1) {
         const int n = 2 * V3_H;
@@ -306,7 +352,7 @@ Value v3_evaluate(const Position& pos, const Accumulator& acc) {
         for (int i = 0; i < V4_L2; ++i) t += V4_W3[size_t(bucket) * V4_L2 + i] * h2[i];
         out += t;
     }
-    return Value(std::clamp(out * V3_SCALE, -19000.0f, 19000.0f));
+    return Value(std::clamp(out * V3_SCALE + direta, -19000.0f, 19000.0f));
 }
 }
 
@@ -314,8 +360,9 @@ int nnue_version() { return g_version; }
 
 namespace {
 bool load_binary(const std::string& bytes) {
-    { std::istringstream f(bytes, std::ios::binary); if (load_v3(f)) { V4_L1 = V4_L2 = 0; g_version = 3; g_nnue = true; return true; } }
-    { std::istringstream f(bytes, std::ios::binary); if (load_v4(f)) { g_version = 4; g_nnue = true; return true; } }
+    { std::istringstream f(bytes, std::ios::binary); if (load_v3(f)) { V4_L1 = V4_L2 = 0; V5 = {}; g_version = 3; g_nnue = true; return true; } }
+    { std::istringstream f(bytes, std::ios::binary); if (load_v4(f)) { V5 = {}; g_version = 4; g_nnue = true; return true; } }
+    { std::istringstream f(bytes, std::ios::binary); if (load_v5(f)) { V4_L1 = V4_L2 = 0; g_version = 5; g_nnue = true; return true; } }
     return false;
 }
 }

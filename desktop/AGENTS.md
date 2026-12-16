@@ -1,12 +1,8 @@
-# Soberana para Windows: guia para quem programa
+# Soberana Desktop: regras para quem programa aqui
 
-Programa de Windows para jogar, analisar, revisar partidas e resolver puzzles de **damas brasileiras (8x8)** com a engine **Soberana**.
+Programa de Windows para jogar, analisar, revisar partidas e resolver puzzles de **damas brasileiras (8x8)** com a engine **Soberana**. [TAREFA_V03.md](TAREFA_V03.md) guarda a tarefa da versão 0.3, já concluída.
 
-## Preparar
-
-1. Instale o [Node.js](https://nodejs.org), o [Rust](https://rustup.rs) e o Python 3.11 com `pip install playwright`.
-2. A pasta `engine/` não fica no repositório. Instale a Soberana e copie para cá a pasta `engine` que está dentro da pasta de instalação (`%LOCALAPPDATA%\Soberana`), ou compile a engine de `../src` e gere a base de finais de 4 peças.
-3. Rode os comandos abaixo.
+Trabalhe só dentro de `desktop/`. O resto do repositório é a engine, tem mudanças não commitadas e não faz parte deste trabalho.
 
 ## Mapa
 
@@ -39,7 +35,7 @@ npx --yes @tauri-apps/cli@2 build                    gera o programa e o instala
 ```
 
 - O programa sai em `src-tauri/target/release/soberana-desktop.exe` e o instalador em `src-tauri/target/release/bundle/nsis/`.
-- O build falha se o programa estiver aberto. Feche antes.
+- O build falha se o programa estiver aberto. Peça ao usuário para fechar; não encerre processos que você não abriu.
 - Para ver uma tela, use `ponte.py` e tire fotos. Olhe as fotos: teste verde não garante tela bonita.
 
 `app.js` é o último script a carregar. Os outros só podem usar o que é dele (`S`, `cfg`, `$`) dentro de funções.
@@ -51,13 +47,15 @@ npx --yes @tauri-apps/cli@2 build                    gera o programa e o instala
 3. **Não copie código nem arquivos** do Lichess e do Lidraughts (AGPL-3), do En Croissant e do Lucas Chess (GPL), nem do chess.com (proprietário). Estude o comportamento e escreva do zero. As peças já foram redesenhadas como geometria simples.
 4. **Português do Brasil** em todo texto de tela, curto e direto, sem jargão. O código também usa nomes em português.
 5. **Sem livro de aberturas** por enquanto.
-6. Não escreva dados pessoais, tokens ou caminhos com nome de usuário em arquivos do projeto.
-7. Configurações e progresso ficam em `localStorage`, com o prefixo `sob.`. Uma versão nova não pode apagar partidas, puzzles feitos ou ajustes do usuário.
+6. **Não faça commit, push nem publique nada.** Só o usuário decide isso.
+7. **Não use mais de 8 threads** em testes ou tarefas longas. O PC é de uso diário.
+8. Não escreva dados pessoais, tokens ou caminhos com nome de usuário em arquivos do projeto.
+9. Configurações e progresso ficam em `localStorage`, com o prefixo `sob.`. Uma versão nova não pode apagar partidas, puzzles feitos ou ajustes do usuário.
 
 ## Visual já aprovado (mantenha)
 
 - Tema escuro no espírito do En Croissant, peças chapadas e minimalistas, tabuleiro cinza-azulado com as coordenadas dentro das casas escuras.
-- Botões sem contorno.
+- Botões sem contorno. O usuário rejeitou botões contornados e o visual antigo verde e marfim.
 - Setas da engine em azul.
 - O azul-esverdeado no último lance é reservado ao lance **brilhante**.
 - O mesmo tamanho de tabuleiro em todas as abas, com o puxador no canto.

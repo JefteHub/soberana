@@ -1,6 +1,6 @@
 [package]
 name = "soberana-desktop"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 
 [build-dependencies]
@@ -9,6 +9,13 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 rfd = "0.15"
+ureq = { version = "2", default-features = false, features = ["native-tls"] }
+native-tls = "0.2"
+minisign-verify = "0.2"
+base64 = "0.22"
+sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [features]
 default = ["custom-protocol"]
@@ -19,3 +26,15 @@ strip = true
 lto = true
 codegen-units = 1
 opt-level = "s"
+
+# Conferir e extrair a base de finais sem otimização levaria minutos nos testes.
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.zip]
+opt-level = 3
+[profile.dev.package.flate2]
+opt-level = 3
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+[profile.dev.package.crc32fast]
+opt-level = 3

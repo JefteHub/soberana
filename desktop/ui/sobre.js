@@ -3,15 +3,15 @@ const LINK = (k, t) => `<a href="#" data-link="${k}">${t}</a>`;
 // Cada guia: nome e itens [título, texto em HTML].
 const SOBRE = [
   ['Programa', [
-    ['Soberana', 'Programa para jogar, analisar e estudar damas brasileiras (8x8). Foi feito especialmente para a engine Soberana e funciona sem internet.'],
+    ['Soberana', 'Programa para jogar, analisar e estudar damas brasileiras (8x8). Foi feito especialmente para a engine Soberana e funciona sem internet. Só a busca de partidas no Lidraughts e o aviso de versão nova usam a conexão.'],
     ['Autor', `${LINK('perfil', 'JefteHub')}, criador da engine e do programa.`],
     ['Código da engine', `${LINK('codigo', 'github.com/JefteHub/soberana')}`],
     ['Achou um problema?', `${LINK('problema', 'Conte no GitHub')}, dizendo o que você fez e o que apareceu na tela.`],
-    ['Seus dados', 'Partidas, estudos e progresso ficam só neste computador. O programa não envia nada.']]],
+    ['Seus dados', 'Partidas, estudos e progresso ficam só neste computador. O programa não envia suas partidas nem seus dados. Ao buscar um perfil, ele consulta o apelido no Lidraughts. Ao iniciar, vê no GitHub se há versão nova (dá para desligar em Ajustes).']]],
   ['Engine', [
-    ['Avaliação', 'Rede neural própria (NNUE), treinada com partidas da Soberana contra ela mesma.'],
+    ['Avaliação', 'Rede neural própria (NNUE), treinada com partidas da Soberana contra ela mesma. Além das peças, ela avalia padrões do tabuleiro.'],
     ['Busca', 'Alfa-beta com vários núcleos, no estilo das engines modernas.'],
-    ['Finais', 'Base com todas as posições de até quatro peças resolvidas, com a contagem oficial de empate.'],
+    ['Finais', 'Base com todas as posições de até quatro peças resolvidas, com a contagem oficial de empate. Em Ajustes dá para baixar a de seis.'],
     ['Aberturas', 'Ela não usa livro: pensa desde o primeiro lance. As análises prontas aparecem só no estudo e na análise, nunca nas partidas.'],
     ['No Lidraughts', `Ela joga no site como ${LINK('bot', '@Soberana')}.`],
     ['Licença', `GNU GPL 3.0. Você pode usar, estudar, modificar e distribuir a engine, mantendo o código aberto. ${LINK('gpl', 'Ler a licença')}`]]],
@@ -31,7 +31,7 @@ const SOBRE = [
     ['Botão direito no tabuleiro', 'Desenha setas e círculos. Shift, Ctrl e Alt mudam a cor.'], ['Botão direito num lance', 'Abre as opções daquele lance.']]]];
 function paginaSobre(P) {
   const g = SOBRE[S.sobre || 0];
-  P.innerHTML = `<div class="sobre"><header><img src="soberana.png" alt=""><div><h1>Soberana</h1><p>Versão 0.4 · ${LINK('codigo', 'GitHub')} · ${LINK('bot', 'Lidraughts')}</p></div></header>
+  P.innerHTML = `<div class="sobre"><header><img src="soberana.png" alt=""><div><h1>Soberana</h1><p>Versão ${VERSAO.replace(/\.0$/, '')} · ${LINK('codigo', 'GitHub')} · ${LINK('bot', 'Lidraughts')}</p></div></header>
     <div class="guias" role="tablist">${SOBRE.map(([n], i) => `<button role="tab" data-sobre="${i}" aria-selected="${g[0] === n}">${n}</button>`).join('')}</div>
     <dl>${g[1].map(([t, x]) => `<div><dt>${t}</dt><dd>${typeof x === 'function' ? x() : x}</dd></div>`).join('')}</dl></div>`;
 }

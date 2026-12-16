@@ -11,30 +11,44 @@ setInterval(async () => { if (!ouv.engine) return; for (const l of await window.
 
 
 @contextlib.contextmanager
-def abre(w=1280, h=820, inicio=""):
+def abre(w=1280, h=820, inicio="", candidata=None, base=None):
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
     s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, directory=str(D / 'ui')))
     threading.Thread(target=s.serve_forever, daemon=True).start()
     E = D / 'engine'
-    p = subprocess.Popen([E / 'soberana.exe'], cwd=E, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1,
-                         env={**os.environ, 'SOBERANA_NNUE_FILE': str(E / 'soberana.snn3'), 'SOBERANA_TB_DIR': str(E / 'tb')})
+    p = None
     linhas, trava, erros, enviado = [], threading.Lock(), [], []
 
-    def le():
-        for l in p.stdout:
+    def le(filho):
+        for l in filho.stdout:
             with trava: linhas.append(l.rstrip('\n'))
-    threading.Thread(target=le, daemon=True).start()
 
     def pega():
         with trava: r = linhas[:]; linhas.clear()
         return r
 
     def invoca(c, a):
+        nonlocal p
         if c == 'verifica_dados':
             arquivos = [E / 'soberana.snn3'] if a['rede'] else list((E / 'tb').glob('*.bin'))
             assert len(arquivos) == (1 if a['rede'] else 82) and all(x.stat().st_size for x in arquivos)
-        if c == 'engine_liga': return 24
+        if c == 'escolhe_base' and base:
+            return base(6)[1]
+        if c == 'engine_liga':
+            if p:
+                p.kill()
+                p.wait()
+            n = a['limite']
+            pasta, aviso = E / ('tb' if n else 'sem-base'), ''
+            if n > 4 and base:
+                pasta, n, aviso = base(n)
+            p = subprocess.Popen([candidata or E / 'soberana.exe'], cwd=E, stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE, text=True, bufsize=1,
+                                 env={**os.environ, 'SOBERANA_NNUE_FILE': str(E / 'soberana.snn3'),
+                                      'SOBERANA_TB_DIR': str(pasta), 'SOBERANA_TB_PIECES': str(n)})
+            threading.Thread(target=le, args=(p,), daemon=True).start()
+            return [24, p.pid, n, aviso]
         if c == 'engine_envia': enviado.append(a['texto']); p.stdin.write(a['texto'] + '\n'); p.stdin.flush()
         return None
     try:
@@ -48,4 +62,7 @@ def abre(w=1280, h=820, inicio=""):
             yield g, erros
             b.close()
     finally:
-        p.kill(); s.shutdown()
+        if p:
+            p.kill()
+            p.wait()
+        s.shutdown()

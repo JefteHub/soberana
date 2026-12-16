@@ -23,6 +23,7 @@ uint8_t TTEntry::relative_age(uint8_t generation8) const {
 
 void TTEntry::save(Key k, Value v, bool pv, Bound b, Depth d, Move m, Value ev, uint8_t generation8) {
     const uint32_t k32 = signature(k);
+    d = std::min(d, 255 + DEPTH_ENTRY_OFFSET);  // extensoes podem passar do que cabe em 8 bits
     // Preserva o lance antigo se nao ha lance novo para a mesma posicao.
     if (m.is_ok() || k32 != key32) {
         captured = m.captured; from = m.from; to = m.to;

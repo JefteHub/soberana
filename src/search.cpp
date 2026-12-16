@@ -94,12 +94,14 @@ void init_from_env() {
 // Escore de tablebase: vitoria acima de qualquer avaliacao; prefere mais folga
 // na contagem (progresso) e caminhos mais curtos.
 Value tb_value(const Position& pos, int ply) {
-    const Tablebase::Probe r = Tablebase::probe(pos);
+    // Só um acesso à tabela grande no interior da árvore. A distância
+    // continua disponível para comparar conversões na escolha da raiz.
+    const Tablebase::Probe r = Tablebase::probe(pos, ply <= 1 || pos.count() < 6);
     // Com a tabela de distancia: vitoria mais curta = nota maior (conta os plies
     // ja jogados na arvore + os que faltam); quem perde prefere a mais longa.
     // A folga da contagem continua decidindo SE ainda e vitoria (na consulta).
     if (r.dtw >= 0) {
-        const int total = ply + r.dtw;  // <= MAX_PLY + 254 < 1000
+        const int total = ply + r.dtw;  // <= MAX_PLY + 254 < 1000 - MAX_PLY
         if (r.result == Tablebase::Result::WIN) return VALUE_TB_WIN + 1000 - total;
         if (r.result == Tablebase::Result::LOSS) return -VALUE_TB_WIN - 1000 + total;
     }
@@ -255,6 +257,26 @@ void Worker::update_quiet_stats(Stack* ss, const Position& pos, Move best, const
         }
 }
 
+Value Worker::probe_table(const Stack* ss, Depth depth) {
+    const int n = ss->pos.count();
+    if (n > engine->tbProbeLimit || ss->excludedMove.is_ok()) return VALUE_NONE;
+    // O limiar só restringe o nível de seis peças alcançado a partir de
+    // uma raiz maior. Uma partida já no final mantém cobertura integral.
+    if (n == 6 && depth < engine->tbProbeDepth && rootPos.count() > 6 && ss->ply > 1)
+        return VALUE_NONE;
+    const Value value = tb_value(ss->pos, ss->ply);
+    if (value == VALUE_NONE) return value;
+    tbHits.store(tbHits.load(std::memory_order_relaxed)+1,std::memory_order_relaxed);
+    if (is_main() && n == 6) callsCnt = 1023;  // conferir o tempo após possível leitura de disco
+    if (value < VALUE_DRAW && can_repeat(ss)) return VALUE_DRAW;
+    // Se uma posição do histórico já ocorreu duas vezes, a próxima
+    // ocorrência empata. Até um lance irreversível a tabela sem histórico
+    // só pode garantir o empate, não uma vitória ou derrota.
+    if (value != VALUE_DRAW && engine->repeatedHistory && ss->pos.reversible >= ss->ply)
+        return VALUE_NONE;
+    return value;
+}
+
 void Worker::iterative_deepening() {
     Move pv[MAX_PLY + 1];
     Stack* ss = stack + 4;
@@ -282,7 +304,7 @@ void Worker::iterative_deepening() {
     Value lastScore = VALUE_NONE;
     double bestMoveChanges = 0;
 
-    for (rootDepth = 1; rootDepth <= L.depth && !engine->stop; ++rootDepth) {
+    for (rootDepth = 1; rootDepth <= std::min(L.depth, MAX_DEPTH) && !engine->stop; ++rootDepth) {
         for (auto& rm : rootMoves) rm.previousScore = rm.score;
 
         for (pvIdx = 0; pvIdx < multiPV && !engine->stop; ++pvIdx) {
@@ -320,6 +342,7 @@ void Worker::iterative_deepening() {
             info.depth = rootDepth;
             info.selDepth = selDepth;
             info.nodes = engine->nodes_searched();
+            info.tbHits = engine->table_hits();
             info.time_ms = engine->elapsed_ms();
             info.threads = engine->threads();
             info.hashfull = TT.hashfull();
@@ -375,9 +398,8 @@ Value Worker::search(Stack* ss, Value alpha, Value beta, Depth depth, bool cutNo
             return pos.has_any_move() ? VALUE_DRAW : mated_in(ss->ply);
         if (ss->ply >= MAX_PLY - 2) return evaluate(ss);
         if (pos.count() <= Tablebase::pieces_loaded()) {
-            const Value tb = tb_value(pos, ss->ply);
-            // Perdido pela tablebase, mas pode repetir a posicao: empate.
-            if (tb != VALUE_NONE) return (tb < VALUE_DRAW && can_repeat(ss)) ? VALUE_DRAW : tb;
+            const Value tb = probe_table(ss,depth);
+            if (tb != VALUE_NONE) return tb;
         }
         alpha = std::max(mated_in(ss->ply), alpha);
         beta = std::min(mate_in(ss->ply + 1), beta);
@@ -633,8 +655,8 @@ Value Worker::qsearch(Stack* ss, Value alpha, Value beta, int qply) {
         return pos.has_any_move() ? VALUE_DRAW : mated_in(ss->ply);
     if (ss->ply >= MAX_PLY - 2) return evaluate(ss);
     if (pos.count() <= Tablebase::pieces_loaded()) {
-        const Value tb = tb_value(pos, ss->ply);
-        if (tb != VALUE_NONE) return (tb < VALUE_DRAW && can_repeat(ss)) ? VALUE_DRAW : tb;
+        const Value tb = probe_table(ss,0);
+        if (tb != VALUE_NONE) return tb;
     }
 
     if (!pos.has_capture()) {
@@ -729,6 +751,12 @@ void Engine::new_game() {
     for (auto& w : workers) w->new_game();
 }
 
+uint64_t Engine::table_hits() const {
+    uint64_t hits = 0;
+    for (auto& w : workers) hits += w->tbHits.load(std::memory_order_relaxed);
+    return hits;
+}
+
 uint64_t Engine::nodes_searched() const {
     uint64_t n = 0;
     for (auto& w : workers) n += w->nodes.load(std::memory_order_relaxed);
@@ -757,14 +785,65 @@ Move Engine::go(const Position& root, const std::vector<std::pair<Position, int>
             prior.push_back({p.key, c});
     }
 
+    repeatedHistory = std::any_of(prior.begin(),prior.end(),[](const PriorPosition& p){return p.count >= 2;});
     MoveList list;
     root.generate(list);
     if (list.size == 0 || !root.by_color(~root.side) || root.draw_by_clock() || rootCount >= 3)
         return Move::none();
 
+    // Uma raiz STB4 fechada não precisa repetir a mesma consulta a
+    // cada profundidade. Compare TODOS os lances, inclusive no MultiPV.
+    if (root.count()==6 && tbProbeLimit>=6 && Tablebase::pieces_loaded()==6 && !repeatedHistory) {
+        const auto expected = Tablebase::probe(root);
+        RootMoves exact;
+        int hits = 1;
+        for (const auto& m : list) {
+            const auto child = root.after(m);
+            Value score;
+            if (!child.has_any_move()) score = mate_in(1);
+            else if (child.draw_by_clock()) score = VALUE_DRAW;
+            else {
+                const auto v = tb_value(child,1);
+                if (v == VALUE_NONE) break;
+                ++hits;
+                score = -v;
+            }
+            exact.emplace_back(m);
+            exact.back().score = score;
+            exact.back().selDepth = 1;
+        }
+        if (exact.size()==size_t(list.size)) {
+            std::stable_sort(exact.begin(),exact.end());
+            const auto best = exact.front().score;
+            const auto result = best>0 ? Tablebase::Result::WIN :
+                                best<0 ? Tablebase::Result::LOSS : Tablebase::Result::DRAW;
+            if (expected.result == result) {
+                bestScore = best;
+                for (auto& w : workers) { w->nodes = 0; w->tbHits = 0; }
+                workers.front()->nodes = 1+list.size;
+                workers.front()->tbHits = hits;
+                if (reporter) {
+                    IterationInfo info;
+                    info.depth = info.selDepth = 1;
+                    info.nodes = 1+list.size;
+                    info.tbHits = hits;
+                    info.time_ms = elapsed_ms();
+                    info.threads = 1;
+                    info.rootMoves = &exact;
+                    info.root = &root;
+                    info.multipv = std::min(limits.multipv,list.size);
+                    reporter(info);
+                    info.final = true;
+                    reporter(info);
+                }
+                return exact.front().pv.front();
+            }
+        }
+    }
     TT.new_search();
     for (auto& w : workers) {
         w->nodes = 0;
+        w->tbHits = 0;
         w->rootPos = root;
         w->prior = &prior;
         w->rootMoves.clear();
@@ -784,6 +863,7 @@ Move Engine::go(const Position& root, const std::vector<std::pair<Position, int>
         IterationInfo info;
         info.depth = main.completedDepth;
         info.nodes = nodes_searched();
+        info.tbHits = table_hits();
         info.time_ms = elapsed_ms();
         info.threads = threads();
         info.hashfull = TT.hashfull();

@@ -46,5 +46,5 @@ function comandoTempo(j) {
   if (!r) return 'movetime ' + cfg.tempoJogo * 1000;
   return `wtime ${restante(j,1)} btime ${restante(j,-1)} winc ${r.inc} binc ${r.inc}`;
 }
-setInterval(atualizaTempo, 100);
+addEventListener('load', () => setInterval(atualizaTempo, 100)); // app.js ainda não existe quando este arquivo carrega
 

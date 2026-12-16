@@ -14,7 +14,7 @@
 namespace Soberana::Search {
 
 struct Limits {
-    int depth = 64;
+    int depth = MAX_DEPTH;
     int64_t movetime_ms = 0;  // 0 = sem limite de tempo
     // Gestao de tempo: > 0 = tempo ideal; movetime_ms passa a ser o teto. A
     // busca para antes quando o lance e estavel e vai alem quando e instavel.
@@ -61,7 +61,7 @@ struct Stack {
 
 struct IterationInfo {
     int depth = 0, selDepth = 0, threads = 1, hashfull = 0;
-    uint64_t nodes = 0;
+    uint64_t nodes = 0, tbHits = 0;
     int64_t time_ms = 0;
     bool final = false;
     const RootMoves* rootMoves = nullptr;
@@ -78,7 +78,7 @@ public:
     void iterative_deepening();
 
     int idx;
-    std::atomic<uint64_t> nodes{0};
+    std::atomic<uint64_t> nodes{0}, tbHits{0};
     Position rootPos;
     RootMoves rootMoves;
     const std::vector<PriorPosition>* prior = nullptr;
@@ -91,6 +91,7 @@ private:
     Value evaluate(Stack* ss);
     bool is_repetition(const Stack* ss) const;
     bool can_repeat(const Stack* ss) const;
+    Value probe_table(const Stack* ss, Depth depth);
     Value correction(const Position& pos) const;
     void update_correction(const Position& pos, Value bestValue, Value staticEval, Depth depth);
     int cont_score(const Stack* ss, Move m) const;
@@ -128,6 +129,10 @@ public:
     // Usado pelos workers
     std::atomic<bool> stop{false};
     Limits limits;
+    bool repeatedHistory = false;
+    int tbProbeDepth = 0;
+    int tbProbeLimit = 6;
+    uint64_t table_hits() const;
     std::chrono::steady_clock::time_point start;
     uint64_t nodes_searched() const;
     int64_t elapsed_ms() const;

@@ -8,6 +8,15 @@
 //   damas pretas  : subconjunto das casas livres restantes
 // Indices em que pedras brancas e pretas se sobrepoem sao invalidos (ficam 0).
 #include "tablebase.h"
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#elif defined(__unix__) && !defined(__EMSCRIPTEN__)
+#include <sys/mman.h>
+#include <fcntl.h>
+#include <unistd.h>
+#endif
+#include <filesystem>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -63,12 +72,84 @@ inline Bitboard unrank(uint64_t r, int k, Bitboard universe) {
     return set;
 }
 
+// STB3 de seis peças é somente leitura na busca. A projeção do arquivo
+// permite ao sistema carregar e descartar páginas sob demanda.
+struct Mapping {
+    const uint8_t* view = nullptr;
+    size_t size = 0;
+    ~Mapping() { clear(); }
+    void clear() {
+#ifdef _WIN32
+        if (view) UnmapViewOfFile(view);
+#elif defined(__unix__) && !defined(__EMSCRIPTEN__)
+        if (view) munmap(const_cast<uint8_t*>(view), size);
+#endif
+        view = nullptr;
+    }
+    bool open(const std::string& path, size_t length) {
+        size = length;
+#ifdef _WIN32
+        HANDLE f = CreateFileW(std::filesystem::u8path(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (f == INVALID_HANDLE_VALUE) return false;
+        HANDLE section = CreateFileMappingW(f,nullptr,PAGE_READONLY,0,0,nullptr);
+        CloseHandle(f);
+        if (!section) return false;
+        view = static_cast<const uint8_t*>(MapViewOfFile(section,FILE_MAP_READ,0,0,0));
+        CloseHandle(section);
+        return view != nullptr;
+#elif defined(__unix__) && !defined(__EMSCRIPTEN__)
+        int fd = ::open(path.c_str(), O_RDONLY);
+        if (fd < 0) return false;
+        auto p = mmap(nullptr,size,PROT_READ,MAP_PRIVATE,fd,0);
+        close(fd);
+        if (p == MAP_FAILED) return false;
+        view = static_cast<const uint8_t*>(p);
+        return true;
+#else
+        (void)path;
+        return false;
+#endif
+    }
+};
+
+Bitboard reverse32(Bitboard b) {
+    b = ((b >> 1) & 0x55555555u) | ((b & 0x55555555u) << 1);
+    b = ((b >> 2) & 0x33333333u) | ((b & 0x33333333u) << 2);
+    b = ((b >> 4) & 0x0f0f0f0fu) | ((b & 0x0f0f0f0fu) << 4);
+    return (b >> 24) | ((b >> 8) & 0xff00u) | ((b & 0xff00u) << 8) | (b << 24);
+}
+
+bool legacy = false;
 struct Class {
     int wm = 0, wk = 0, bm = 0, bk = 0;
     uint64_t cWM = 1, cBM = 1, cWK = 1, cBK = 1, size = 0;
     std::vector<int8_t> data;
     std::vector<uint8_t> dist;  // distancia ate o fim (plies); DTW_UNKNOWN se indefinida
     bool ready = false;
+    Mapping wdl, dtw;
+    uint64_t layer = 0; // distância entre índices com contadores de diagonal distintos
+    int lone = -1;
+    uint64_t offset(const Position& p) const {
+        return layer ? std::min<int>(p.king_moves[lone],10)*layer : 0;
+    }
+    Class* mirror = nullptr;
+    bool six() const { return wm+wk+bm+bk==6; }
+    bool large() const { return !legacy && wm+wk+bm+bk >= 5; }
+    bool reflected() const { return six() && 10*wm+wk > 10*bm+bk; }
+    int8_t code(uint64_t i) const {
+        return wdl.view ? int8_t(wdl.view[24+i]) : data[i];
+    }
+    uint8_t distance(uint64_t i) const {
+        return dtw.view ? dtw.view[24+i] : dist.empty() ? DTW_UNKNOWN : dist[i];
+    }
+    uint64_t reflected_index(const Position& p) const {
+        Position q;
+        q.side = ~p.side;
+        for (Color c : {WHITE,BLACK})
+            for (int t=0; t<2; ++t) q.pieces[c][t] = reverse32(p.pieces[~c][t]);
+        return index(q);
+    }
 
     void setup(int a, int b, int c, int d) {
         wm = a; wk = b; bm = c; bk = d;
@@ -78,6 +159,11 @@ struct Class {
         cWK = BINOM[32 - nm][wk];
         cBK = BINOM[32 - nm - wk][bk];
         size = 2 * cWM * cBM * cWK * cBK;
+        if (!legacy && wm+wk+bm+bk == 4 && wk && bk && (wm+wk == 1 || bm+bk == 1)) {
+            lone = wm+wk == 1 ? WHITE : BLACK;
+            layer = size;
+            size *= 11;
+        }
     }
 
     uint64_t index(const Position& p) const {
@@ -87,7 +173,7 @@ struct Class {
         const uint64_t bmR = rank(p.pieces[BLACK][MAN], BM_UNIVERSE);
         const uint64_t wkR = rank(p.pieces[WHITE][KING], free);
         const uint64_t bkR = rank(p.pieces[BLACK][KING], free & ~p.pieces[WHITE][KING]);
-        return (((uint64_t(p.side) * cWM + wmR) * cBM + bmR) * cWK + wkR) * cBK + bkR;
+        return offset(p) + (((uint64_t(p.side) * cWM + wmR) * cBM + bmR) * cWK + wkR) * cBK + bkR;
     }
 
     bool decode(uint64_t idx, Position& p) const {
@@ -121,211 +207,64 @@ Class* class_of(const Position& p) {
 
 inline int slack_of(int8_t code) { return (code == TB_INF || code == -TB_INF) ? BIG : std::abs(code) - 1; }
 
-// Valor do filho do ponto de vista de quem joga nele (o adversario).
-inline int8_t child_code(const Position& c) {
-    if (!c.by_color(c.side)) return -TB_INF;  // ficou sem pecas: perdeu
-    Class* k = class_of(c);
-    if (!k || k->data.empty()) return 0;
-    return k->data[k->index(c)];
-}
-
 std::string file_name(const std::string& dir, int wm, int wk, int bm, int bk) {
     char buf[64];
-    std::snprintf(buf, sizeof buf, "/stb3_%d%d%d%d.bin", wm, wk, bm, bk);
+    std::snprintf(buf, sizeof buf, legacy ? "/stb3_%d%d%d%d.bin" : "/stb4_%d%d%d%d.bin", wm, wk, bm, bk);
     return dir + buf;
 }
 
 std::string dist_file_name(const std::string& dir, int wm, int wk, int bm, int bk) {
     char buf[64];
-    std::snprintf(buf, sizeof buf, "/stb3d_%d%d%d%d.bin", wm, wk, bm, bk);
+    std::snprintf(buf, sizeof buf, legacy ? "/stb3d_%d%d%d%d.bin" : "/stb4d_%d%d%d%d.bin", wm, wk, bm, bk);
     return dir + buf;
 }
 
-// Distancia do filho (do ponto de vista de quem joga nele). Sem pecas: fim (0).
-inline int child_dist(const Position& c) {
-    if (!c.by_color(c.side)) return 0;
-    Class* k = class_of(c);
-    if (!k || k->dist.empty()) return DTW_UNKNOWN;
-    return k->dist[k->index(c)];
-}
-
-// Um passo da relaxacao da distancia sobre [lo, hi), com os valores (data) ja
-// resolvidos. Vitoria: 1 + menor distancia entre os filhos perdidos para o
-// adversario. Derrota: 1 + maior distancia entre os filhos (todos vencidos pelo
-// adversario), so quando todos sao conhecidos. Sem lances: 0.
-uint64_t dist_pass(Class& cls, uint64_t lo, uint64_t hi) {
-    uint64_t changes = 0;
-    Position p;
-    MoveList list;
-    for (uint64_t idx = lo; idx < hi; ++idx) {
-        const int8_t code = cls.data[idx];
-        if (code == 0) continue;
-        if (!cls.decode(idx, p)) continue;
-        p.generate(list);
-        int nd;
-        if (!list.size) {
-            nd = 0;
-        } else if (code > 0) {
-            // So caminhos que vencem DENTRO da contagem: com o relogio no pior
-            // caso para esta posicao (= sua folga s), um lance sem progresso
-            // precisa levar a um filho com folga >= s + 1; lances que zeram a
-            // contagem (captura, coroacao, pedra) valem sempre.
-            const int s = slack_of(code);
-            Position probe = p;
-            probe.draw_clock = 1;  // detecta se o lance reinicia a contagem
-            int best = DTW_UNKNOWN;
-            for (const Move& m : list) {
-                const Position c = probe.after(m);
-                const int8_t cc = child_code(c);
-                if (cc >= 0) continue;
-                const bool reset = c.draw_clock == 0;
-                if (!reset && s != BIG && slack_of(cc) < s + 1) continue;  // estouraria a contagem
-                const int d = child_dist(c);
-                if (d != DTW_UNKNOWN) best = std::min(best, d + 1);
-            }
-            nd = best;
-        } else {
-            int worst = 0;
-            bool complete = true;
-            for (const Move& m : list) {
-                const Position c = p.after(m);
-                if (child_code(c) <= 0) continue;  // (nao deveria ocorrer numa derrota)
-                const int d = child_dist(c);
-                if (d == DTW_UNKNOWN) { complete = false; break; }
-                worst = std::max(worst, d + 1);
-            }
-            nd = complete ? worst : DTW_UNKNOWN;
-        }
-        if (nd != DTW_UNKNOWN) nd = std::min(nd, DTW_UNKNOWN - 1);
-        if (nd != cls.dist[idx]) { cls.dist[idx] = uint8_t(nd); ++changes; }
-    }
-    return changes;
-}
-
-void solve_dist(Class& cls, int threads) {
-    cls.dist.assign(cls.size, DTW_UNKNOWN);
-    int passes = 0;
-    while (true) {
-        std::atomic<uint64_t> changes{0};
-        std::vector<std::thread> pool;
-        const uint64_t chunk = (cls.size + threads - 1) / threads;
-        for (int t = 0; t < threads; ++t) {
-            const uint64_t lo = t * chunk, hi = std::min(cls.size, lo + chunk);
-            if (lo >= hi) break;
-            pool.emplace_back([&, lo, hi] { changes += dist_pass(cls, lo, hi); });
-        }
-        for (auto& t : pool) t.join();
-        ++passes;
-        if (!changes || passes > 600) break;
-    }
-    uint64_t unknown = 0, maxd = 0;
-    Position p;
-    for (uint64_t i = 0; i < cls.size; ++i) {
-        if (cls.data[i] == 0 || !cls.decode(i, p)) continue;
-        if (cls.dist[i] == DTW_UNKNOWN) ++unknown; else maxd = std::max<uint64_t>(maxd, cls.dist[i]);
-    }
-    std::cerr << "  distancia " << cls.wm << cls.wk << cls.bm << cls.bk << ": " << passes << " passes, maior "
-              << maxd << " plies, indefinidas " << unknown << std::endl;
-}
+#include "tb_blocks.h"
 
 bool save_dist(const Class& cls, const std::string& dir) {
-    std::ofstream f(dist_file_name(dir, cls.wm, cls.wk, cls.bm, cls.bk), std::ios::binary);
-    const uint32_t hdr[6] = {0x44425453u /* STBD */, uint32_t(cls.wm), uint32_t(cls.wk), uint32_t(cls.bm),
+    std::ofstream f(std::filesystem::u8path(dist_file_name(dir, cls.wm, cls.wk, cls.bm, cls.bk)), std::ios::binary);
+    const uint32_t hdr[6] = {0x64425453u /* STBd */, uint32_t(cls.wm), uint32_t(cls.wk), uint32_t(cls.bm),
                              uint32_t(cls.bk), uint32_t(cls.size)};
     f.write(reinterpret_cast<const char*>(hdr), sizeof hdr);
     f.write(reinterpret_cast<const char*>(cls.dist.data()), std::streamsize(cls.size));
+    f.close();
     return bool(f);
-}
-
-bool load_dist(Class& cls, const std::string& dir) {
-    std::ifstream f(dist_file_name(dir, cls.wm, cls.wk, cls.bm, cls.bk), std::ios::binary);
-    uint32_t hdr[6];
-    if (!f.read(reinterpret_cast<char*>(hdr), sizeof hdr) || hdr[0] != 0x44425453u || hdr[5] != cls.size) return false;
-    cls.dist.resize(cls.size);
-    if (!f.read(reinterpret_cast<char*>(cls.dist.data()), std::streamsize(cls.size))) { cls.dist.clear(); return false; }
-    return true;
-}
-
-// Um passo da iteracao de valor sobre [lo, hi). Retorna o numero de mudancas.
-uint64_t pass(Class& cls, uint64_t lo, uint64_t hi) {
-    uint64_t changes = 0;
-    Position p;
-    MoveList list;
-    for (uint64_t idx = lo; idx < hi; ++idx) {
-        const int8_t old = cls.data[idx];
-        if (old == TB_INF || old == -TB_INF) continue;
-        if (!cls.decode(idx, p)) continue;
-        const int T = p.max_drawing_moves();
-        const int cap = T >= 1000 ? BIG : T - 1;
-        if (cap != BIG && std::abs(old) == cap + 1) continue;  // ja no maximo
-        p.generate(list);
-        int8_t code;
-        if (!list.size) {
-            code = cap == BIG ? -TB_INF : int8_t(-(cap + 1));
-        } else {
-            int win = -1, loss = BIG;
-            Position probe = p;
-            probe.draw_clock = 1;  // detecta se o lance reinicia a contagem
-            for (const Move& m : list) {
-                const Position c = probe.after(m);
-                const bool reset = c.draw_clock == 0;
-                const int8_t cc = child_code(c);
-                if (cc < 0) win = std::max(win, reset ? BIG : slack_of(cc) - 1);
-                loss = std::min(loss, cc > 0 ? (reset ? BIG : slack_of(cc) - 1) : -1);
-            }
-            if (win >= 0) code = cap == BIG ? TB_INF : int8_t(std::min(win, cap) + 1);
-            else if (loss >= 0) code = cap == BIG ? -TB_INF : int8_t(-(std::min(loss, cap) + 1));
-            else code = 0;
-        }
-        if (code != old) { cls.data[idx] = code; ++changes; }
-    }
-    return changes;
-}
-
-void solve(Class& cls, int threads) {
-    cls.data.assign(cls.size, 0);
-    int passes = 0;
-    while (true) {
-        std::atomic<uint64_t> changes{0};
-        std::vector<std::thread> pool;
-        const uint64_t chunk = (cls.size + threads - 1) / threads;
-        for (int t = 0; t < threads; ++t) {
-            const uint64_t lo = t * chunk, hi = std::min(cls.size, lo + chunk);
-            if (lo >= hi) break;
-            pool.emplace_back([&, lo, hi] { changes += pass(cls, lo, hi); });
-        }
-        for (auto& t : pool) t.join();
-        ++passes;
-        if (!changes) break;
-    }
-    cls.ready = true;
-    uint64_t w = 0, l = 0, d = 0;
-    Position p;
-    for (uint64_t i = 0; i < cls.size; ++i) {
-        if (!cls.decode(i, p)) continue;
-        cls.data[i] > 0 ? ++w : cls.data[i] < 0 ? ++l : ++d;
-    }
-    std::cerr << "  classe " << cls.wm << cls.wk << cls.bm << cls.bk << ": " << cls.size << " indices, "
-              << passes << " passes, vitorias " << w << ", derrotas " << l << ", empates " << d << std::endl;
 }
 
 bool save(const Class& cls, const std::string& dir) {
-    std::ofstream f(file_name(dir, cls.wm, cls.wk, cls.bm, cls.bk), std::ios::binary);
-    const uint32_t hdr[6] = {0x33425453u /* STB3 */, uint32_t(cls.wm), uint32_t(cls.wk), uint32_t(cls.bm),
+    std::ofstream f(std::filesystem::u8path(file_name(dir, cls.wm, cls.wk, cls.bm, cls.bk)), std::ios::binary);
+    const uint32_t hdr[6] = {0x34425453u /* STB4 */, uint32_t(cls.wm), uint32_t(cls.wk), uint32_t(cls.bm),
                              uint32_t(cls.bk), uint32_t(cls.size)};
     f.write(reinterpret_cast<const char*>(hdr), sizeof hdr);
     f.write(reinterpret_cast<const char*>(cls.data.data()), std::streamsize(cls.size));
+    f.close();
     return bool(f);
 }
 
-bool load_class(Class& cls, const std::string& dir) {
-    std::ifstream f(file_name(dir, cls.wm, cls.wk, cls.bm, cls.bk), std::ios::binary);
+bool read_table(Class& cls, const std::string& dir, bool distance) {
+    const auto path = distance ? dist_file_name(dir,cls.wm,cls.wk,cls.bm,cls.bk)
+                               : file_name(dir,cls.wm,cls.wk,cls.bm,cls.bk);
+    std::ifstream f(std::filesystem::u8path(path), std::ios::binary | std::ios::ate);
     uint32_t hdr[6];
-    if (!f.read(reinterpret_cast<char*>(hdr), sizeof hdr) || hdr[0] != 0x33425453u || hdr[5] != cls.size) return false;
-    cls.data.resize(cls.size);
-    if (!f.read(reinterpret_cast<char*>(cls.data.data()), std::streamsize(cls.size))) { cls.data.clear(); return false; }
-    cls.ready = true;
-    return true;
+    if (!f || f.tellg() != std::streamoff(cls.size + sizeof hdr)) return false;
+    f.seekg(0);
+    if (!f.read(reinterpret_cast<char*>(hdr), sizeof hdr)
+        || hdr[0] != (legacy ? (distance ? 0x44425453u : 0x33425453u) : (distance ? 0x64425453u : 0x34425453u))
+        || hdr[1] != unsigned(cls.wm) || hdr[2] != unsigned(cls.wk)
+        || hdr[3] != unsigned(cls.bm) || hdr[4] != unsigned(cls.bk) || hdr[5] != cls.size) return false;
+#if defined(_WIN32) || (defined(__unix__) && !defined(__EMSCRIPTEN__))
+    if (cls.large()) return (distance ? cls.dtw : cls.wdl).open(path,cls.size+sizeof hdr);
+#endif
+    if (distance) {
+        cls.dist.resize(cls.size);
+        if (f.read(reinterpret_cast<char*>(cls.dist.data()), std::streamsize(cls.size))) return true;
+        cls.dist.clear();
+    } else {
+        cls.data.resize(cls.size);
+        if (f.read(reinterpret_cast<char*>(cls.data.data()), std::streamsize(cls.size))) return true;
+        cls.data.clear();
+    }
+    return false;
 }
 
 // Classes em ordem de geracao: menos pecas primeiro; dentro do mesmo total,
@@ -349,21 +288,43 @@ std::vector<Class*> all_classes(int maxPieces) {
     return out;
 }
 
+void reset(bool oldFormat) {
+    legacy = oldFormat;
+    g_loaded = 0;
+    storage.clear();
+    for (auto& a : CLASSES) for (auto& b : a) for (auto& d : b) for (auto& x : d) x = nullptr;
+}
+
 }  // namespace
 
 bool generate(const std::string& dir, int maxPieces, int threads) {
     maxPieces = std::clamp(maxPieces, 2, MAX_PIECES);
     const auto start = std::chrono::steady_clock::now();
+    reset(false);
+    threads = std::clamp(threads,1,8);
+    std::error_code error;
+    std::filesystem::create_directories(std::filesystem::u8path(dir),error);
+    if (error) { std::cerr << error.message() << std::endl; return false; }
     for (Class* c : all_classes(maxPieces)) {
-        if (!load_class(*c, dir)) {  // retomavel
-            solve(*c, threads);
-            if (!save(*c, dir)) { std::cerr << "falha ao gravar classe" << std::endl; return false; }
+        if (c->reflected()) {
+            c->mirror = CLASSES[c->bm][c->bk][c->wm][c->wk];
+            continue;
         }
-        // Distancia: usa as classes filhas, geradas antes nesta ordem.
-        if (!load_dist(*c, dir)) {
-            solve_dist(*c, threads);
-            if (!save_dist(*c, dir)) { std::cerr << "falha ao gravar distancia" << std::endl; return false; }
+        if (read_table(*c,dir,false) && read_table(*c,dir,true)) {
+            c->ready = true;
+            continue;
         }
+        c->wdl.clear(); c->dtw.clear();
+        std::cerr << "classe " << c->wm << c->wk << c->bm << c->bk << " (" << c->size << ") "
+                  << std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now()-start).count() << " s" << std::endl;
+        if (!solve_blocks(*c,threads) || !save(*c,dir) || !save_dist(*c,dir)) return false;
+#if defined(_WIN32) || (defined(__unix__) && !defined(__EMSCRIPTEN__))
+        if (c->large()) {
+            std::vector<int8_t>().swap(c->data);
+            std::vector<uint8_t>().swap(c->dist);
+            if (!read_table(*c,dir,false) || !read_table(*c,dir,true)) return false;
+        }
+#endif
     }
     g_loaded = maxPieces;
     std::cerr << "tablebase pronta em "
@@ -373,39 +334,68 @@ bool generate(const std::string& dir, int maxPieces, int threads) {
 }
 
 bool load(const std::string& dir, int maxPieces) {
-    maxPieces = std::clamp(maxPieces, 2, MAX_PIECES);
+    std::error_code ec;
+    const auto root = std::filesystem::u8path(dir);
+    reset(!std::filesystem::exists(root / "stb4_0101.bin",ec)
+        && std::filesystem::exists(root / "stb3_0101.bin",ec));
+    maxPieces = std::min(maxPieces, legacy ? 5 : MAX_PIECES);
+    if (dir.empty() || maxPieces < 2) return false;
     int ok = 1;
     for (int total = 2; total <= maxPieces; ++total) {
         bool all = true;
         for (Class* c : all_classes(total))
             if (c->wm + c->wk + c->bm + c->bk == total && !c->ready) {
-                if (!load_class(*c, dir)) all = false;
-                else load_dist(*c, dir);  // opcional: sem ela, a busca usa so a folga
+                if (c->reflected()) {
+                    c->mirror = CLASSES[c->bm][c->bk][c->wm][c->wk];
+                    continue;
+                }
+                if (!(c->ready = read_table(*c,dir,false))) all = false;
+                else if (!read_table(*c,dir,true) && !legacy) all = false;
             }
-        if (!all) break;
+        if (!all) {
+            // Não reter páginas de um nível incompleto.
+            for (auto& c : storage) if (c->wm+c->wk+c->bm+c->bk == total) {
+                c->wdl.clear(); c->dtw.clear();
+                std::vector<int8_t>().swap(c->data);
+                std::vector<uint8_t>().swap(c->dist);
+                c->ready = false;
+            }
+            break;
+        }
         ok = total;
     }
     g_loaded = ok >= 2 ? ok : 0;
     return g_loaded > 0;
 }
 
+int format() { return legacy ? 3 : 4; }
 int pieces_loaded() { return g_loaded; }
 
-Probe probe(const Position& pos) {
+Probe probe(const Position& pos, bool withDistance) {
     Probe r;
     if (!g_loaded || pos.count() > g_loaded) return r;
-    if (pos.king_moves[WHITE] || pos.king_moves[BLACK]) return r;  // regra 7.2.7 em curso
-    if (!pos.by_color(WHITE) || !pos.by_color(BLACK)) return r;
+
+    if (!pos.by_color(WHITE) || !pos.by_color(BLACK) || !pos.is_valid() || pos.draw_clock < 0) return r;
     Class* c = class_of(pos);
-    if (!c || !c->ready) return r;
-    const int8_t code = c->data[c->index(pos)];
+    if (!c) return r;
+    if (pos.king_moves[WHITE] || pos.king_moves[BLACK]) {
+        if (!c->layer || pos.king_moves[1-c->lone] ||
+            (pos.occupied() & Geometry::LONG_DIAGONAL) != pos.pieces[c->lone][KING]) return r;
+    }
+    const bool flip = c->mirror != nullptr;
+    if (flip) c = c->mirror;
+    if (!c->ready) return r;
+    const auto index = flip ? c->reflected_index(pos) : c->index(pos);
+    const int8_t code = c->code(index);
+    if (std::abs(int(code)) > 120 && std::abs(int(code)) != TB_INF) return r;
     const int s = slack_of(code);
     if (code > 0 && pos.draw_clock <= s) { r.result = Result::WIN; r.margin = s == BIG ? 200 : s - pos.draw_clock; }
     else if (code < 0 && pos.draw_clock <= s) { r.result = Result::LOSS; r.margin = s == BIG ? 200 : s - pos.draw_clock; }
     else r.result = Result::DRAW;
-    if (r.result != Result::DRAW && !c->dist.empty()) {
-        const uint8_t d = c->dist[c->index(pos)];
+    if (withDistance && r.result != Result::DRAW) {
+        const uint8_t d = c->distance(index);
         if (d != DTW_UNKNOWN) r.dtw = d;
+        else if (!legacy) return Probe{};
     }
     return r;
 }

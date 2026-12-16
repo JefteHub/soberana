@@ -1,0 +1,4 @@
+[
+    ("Soberana_base_5_pecas.zip", 115922426, "b9c1533b0fbc6b1151b7b0adc56347ce814c836a01d6fad4fdbd58a1b6e4e832", 673571984),
+    ("Soberana_base_6_pecas.zip", 1131120057, "a8b5bed16caa1cd0dd345896f887eebe4473e90393029442803c38e810a89b37", 5660784120),
+]

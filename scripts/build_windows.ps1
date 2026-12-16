@@ -10,12 +10,12 @@ $src = @('main.cpp','position.cpp','evaluate.cpp','tt.cpp','search.cpp','tableba
 $out = Join-Path $root $Out
 if ($Zig) {
     $cpu = if ($Arch -eq 'native') { '-mcpu=native' } else { '-mcpu=' + ($Arch -replace '-', '_') }
-    & $Zig c++ -std=c++17 -O3 -DNDEBUG $cpu @src -o $out
+    & $Zig c++ -std=c++17 -O3 -DNDEBUG $cpu "-Wl,--stack,16777216" @src -o $out
 } else {
     $cxx = @('clang++', 'g++') | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue } | Select-Object -First 1
     if (-not $cxx) { throw 'Nenhum compilador encontrado: instale o LLVM (clang++), o MinGW (g++) ou use -Zig.' }
     $static = if ($cxx -eq 'g++') { @('-static') } else { @() }
-    & $cxx -std=c++17 -O3 -DNDEBUG "-march=$Arch" @static @src -o $out
+    & $cxx -std=c++17 -O3 -DNDEBUG "-march=$Arch" @static "-Wl,--stack,16777216" @src -o $out
 }
 if ($LASTEXITCODE -ne 0) { throw 'Compilacao falhou.' }
 Write-Output $out

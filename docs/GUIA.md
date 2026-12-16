@@ -16,8 +16,11 @@
 6. [Resolver puzzles](#6-resolver-puzzles)
 7. [Montar estudos](#7-montar-estudos)
 8. [Procurar partidas](#8-procurar-partidas)
-9. [Atalhos do teclado](#atalhos-do-teclado)
-10. [Se algo der errado](#se-algo-der-errado)
+9. [Ver o perfil de um jogador](#9-ver-o-perfil-de-um-jogador)
+10. [Baixar a base de 6 peças](#10-baixar-a-base-de-6-peças)
+11. [Atualizar](#11-atualizar)
+12. [Atalhos do teclado](#atalhos-do-teclado)
+13. [Se algo der errado](#se-algo-der-errado)
 
 Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa ter senha de administrador.
 
@@ -25,7 +28,7 @@ Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa
 
 ## 1. Instalar
 
-**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.4.0_x64-setup.exe`. É um arquivo só, com tudo dentro.
+**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.5.0_x64-setup.exe`. É um arquivo só, com tudo dentro.
 
 **Passo 2. Abra o arquivo.** Ele fica na sua pasta Downloads.
 
@@ -42,7 +45,7 @@ Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa
 
 ### Prefere não instalar?
 
-1. Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), baixe `Soberana_0.4.0_sem_instalar.zip`.
+1. Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), baixe `Soberana_0.5.0_sem_instalar.zip`.
 2. Clique no arquivo com o botão direito e escolha **Extrair tudo**. Não precisa de WinRAR.
 3. Abra a pasta `Soberana` e dê dois cliques em `Soberana.exe`.
 
@@ -58,7 +61,7 @@ Na primeira vez, a Soberana mede a velocidade do seu computador e se ajusta sozi
 
 Depois, clique em **Jogar**, **Analisar** ou **Resolver puzzles**. Dá para mudar tudo mais tarde em **Ajustes**, o último ícone da barra da esquerda.
 
-A barra da esquerda leva a cada parte do programa: Jogar, Analisar, Puzzles, Estudos, Busca avançada, Informações e Ajustes. Pare o mouse em cima de um ícone para ver o nome.
+A barra da esquerda leva a cada parte do programa: Jogar, Analisar, Puzzles, Estudos, Busca avançada, Perfil de jogo, Informações e Ajustes. Pare o mouse em cima de um ícone para ver o nome.
 
 ---
 
@@ -109,6 +112,7 @@ Em **Analisar**, a Soberana mostra os melhores lances com setas no tabuleiro e a
 ![Análise](../assets/programa-analise.png)
 
 - A nota é sempre do ponto de vista das brancas: **+1,00** quer dizer que as brancas estão melhor por cerca de uma pedra, e **−1,00** que são as pretas.
+- **V** quer dizer vitória certa. **V5** é vitória em 5 lances. Só **V** quer dizer que a vitória é certa, mas a Soberana ainda não contou os lances.
 - Em **Linhas**, escolha quantos lances ela compara.
 - Para montar uma posição no tabuleiro, clique em **Montar posição**.
 
@@ -116,7 +120,7 @@ Em **Analisar**, a Soberana mostra os melhores lances com setas no tabuleiro e a
 
 ## 6. Resolver puzzles
 
-São milhares de golpes tirados de partidas reais e conferidos pela engine. Escolha por tema, por tamanho ou pela abertura que você joga.
+São milhares de golpes tirados de partidas reais e conferidos pela engine. Escolha por tema, por tamanho ou pela abertura que você joga. Em **Coleção**, fique com os **Selecionados**, mais longos e variados, ou veja **Todos**.
 
 ![Temas de puzzles](../assets/programa-temas.png)
 
@@ -149,6 +153,39 @@ A **Busca avançada** tem dezenas de milhares de partidas. Filtre por jogador, r
 ![Busca avançada](../assets/programa-busca.png)
 
 Também dá para trazer as suas partidas com **Importar PDN**.
+
+---
+
+## 9. Ver o perfil de um jogador
+
+1. Abra **Perfil de jogo**.
+2. Digite o apelido do Lidraughts e clique em **Ver perfil**. O programa baixa as partidas dessa pessoa.
+3. Veja os resultados e as aberturas mais jogadas.
+4. Em **Erros típicos**, mande a Soberana procurar os erros que mais se repetem.
+
+![Perfil de jogo](../assets/programa-perfil.png)
+
+O programa usa a internet aqui para buscar partidas novas. As que já baixou ficam guardadas no seu computador.
+
+---
+
+## 10. Baixar a base de 6 peças
+
+Com a base, a Soberana sabe o resultado exato de qualquer final com até 6 peças. Ela é opcional: são 1,2 GB de download e 5,9 GB no disco.
+
+1. Abra **Ajustes**. A base fica na parte **Base de finais**.
+2. Confira o espaço livre. Se o disco estiver cheio, use **Mudar o disco**.
+3. Clique em **Baixar**. Pode pausar e continuar depois.
+
+![Ajustes](../assets/programa-ajustes.png)
+
+---
+
+## 11. Atualizar
+
+**Se você tem a 0.4**, baixe o instalador da versão nova e abra. Ele atualiza a sua Soberana e mantém partidas, estudos e ajustes. Se usa o ZIP, extraia o novo e apague a pasta antiga.
+
+**Da 0.5 em diante**, o programa avisa quando sai uma versão nova. Para ele atualizar sozinho, abra **Ajustes > Atualizações** e ligue a atualização automática. Ela nunca interrompe uma partida.
 
 ---
 

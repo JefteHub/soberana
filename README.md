@@ -31,7 +31,7 @@
 
 ## Programa para Windows
 
-Jogue, analise, revise as suas partidas e resolva puzzles, tudo em português e sem internet. É de graça e não tem anúncios.
+Jogue, analise, revise as suas partidas e resolva puzzles, tudo em português e sem depender da internet. É de graça e não tem anúncios.
 
 <div align="center">
 
@@ -50,6 +50,7 @@ As brancas estão quase na dama, mas são as pretas que ganham. Um golpe de uma 
 | **Revisar a partida inteira**<br>Cada lance recebe uma nota, do brilhante ao erro grave, e uma explicação. | **Jogar**<br>Do nível 1 até a força total, com ou sem relógio. |
 | **Analisar**<br>Vários lances comparados, com setas no tabuleiro. | **Puzzles**<br>Golpes de partidas reais, por tema, dificuldade e abertura. |
 | **Estudos**<br>Capítulos, comentários, símbolos, setas e lições. | **Busca avançada**<br>Dezenas de milhares de partidas, e um editor de posição. |
+| **Perfil de jogo**<br>Digite um apelido do Lidraughts e veja resultados, aberturas e erros mais comuns. | **Finais perfeitos**<br>O programa baixa a base de 6 peças para você, se quiser. |
 
 <details>
 <summary><strong>Ver mais telas</strong></summary>
@@ -60,6 +61,8 @@ As brancas estão quase na dama, mas são as pretas que ganham. Um golpe de uma 
 | ![Análise](assets/programa-analise.png) | ![Puzzle](assets/programa-puzzle.png) |
 | **Temas dos puzzles** | **Busca avançada** |
 | ![Temas](assets/programa-temas.png) | ![Busca](assets/programa-busca.png) |
+| **Perfil de jogo** | **Ajustes e base de finais** |
+| ![Perfil](assets/programa-perfil.png) | ![Ajustes](assets/programa-ajustes.png) |
 
 </details>
 
@@ -69,17 +72,19 @@ Há dois jeitos. Os dois têm o programa completo.
 
 **Sem instalar (ZIP)**
 
-1. Baixe `Soberana_0.4.0_sem_instalar.zip` em [Releases](../../releases/latest).
+1. Baixe `Soberana_0.5.0_sem_instalar.zip` em [Releases](../../releases/latest).
 2. Clique nele com o botão direito e escolha **Extrair tudo**.
 3. Abra a pasta `Soberana` e dê dois cliques em `Soberana.exe`.
 
 **Com instalador**
 
-1. Baixe `Soberana_0.4.0_x64-setup.exe` em [Releases](../../releases/latest).
+1. Baixe `Soberana_0.5.0_x64-setup.exe` em [Releases](../../releases/latest).
 2. Abra o arquivo.
 3. Clique em **Próximo** até o fim. Ele cria o atalho e abre o programa.
 
 Nos dois casos, se aparecer "O Windows protegeu o computador", clique em **Mais informações** e em **Executar assim mesmo**. O aviso existe porque o programa ainda não tem assinatura digital paga.
+
+**Já tem a 0.4?** Baixe o instalador e abra. Ele atualiza a sua Soberana e mantém partidas, estudos e ajustes. Da 0.5 em diante, o programa avisa quando sai uma versão nova e atualiza sozinho, se você quiser.
 
 Funciona no Windows 10 e 11 de 64 bits, e não precisa de senha de administrador. Em computadores mais antigos, o programa usa sozinho uma versão compatível da engine. Ficou com dúvida? O [guia](docs/GUIA.md) mostra tudo passo a passo. Achou um problema? [Conte aqui](../../issues).
 
@@ -87,9 +92,9 @@ Funciona no Windows 10 e 11 de 64 bits, e não precisa de senha de administrador
 
 A Soberana joga damas brasileiras: o jogo de damas internacionais (captura obrigatória da maior quantidade de peças, dama voadora, peão captura para trás) num tabuleiro 8x8.
 
-- **Avaliação:** rede neural NNUE própria (128 entradas → 256 neurônios → saída por fase do jogo), treinada só com partidas da própria Soberana contra si mesma. A rede vem **embutida no executável**.
+- **Avaliação:** rede neural NNUE própria, treinada só com partidas da própria Soberana contra si mesma. A rede do programa para Windows (`nets/soberana-p2.snn5`) soma à parte principal (128 entradas → 256 neurônios → saída por fase do jogo) uma parte que reconhece formações de pedras. O código traz **embutida** uma rede menor, a `v6a`.
 - **Busca:** alfa-beta com PVS, janelas de aspiração, tabela de transposição, LMR, reverse futility pruning, extensão singular com multi-cut, IIR, históricos de lances e Lazy SMP (vários núcleos).
-- **Tablebases:** finais de até 5 peças resolvidos com perfeição, incluindo distância até a vitória e as **regras de contagem de empate** da FMJD (que a rede neural nunca vê).
+- **Tablebases:** finais de até 6 peças resolvidos com perfeição, incluindo distância até a vitória e as **regras de contagem de empate** da FMJD (que a rede neural nunca vê).
 - **Sem livro de aberturas:** cada lance é calculado do zero.
 
 Toda mudança na engine só entra depois de passar num **SPRT** (teste estatístico sequencial com milhares de partidas da Soberana contra a versão anterior), o mesmo método usado pelo Stockfish.
@@ -109,14 +114,14 @@ Entre engines fortes as damas brasileiras são extremamente empatadas: a maioria
 - `desktop/` – o programa para Windows (Tauri; a interface é HTML, CSS e JavaScript puros).
 - `src/` – código-fonte da engine (C++17) e o `Makefile`.
 - `src/embedded_net.h` – a rede padrão embutida (gerada a partir de `nets/`).
-- `nets/` – a rede NNUE padrão (`soberana-v6a.snn3`).
+- `nets/` – as redes: `soberana-p2.snn5`, usada no programa para Windows, e `soberana-v6a.snn3`, embutida no código.
 - `scripts/` – compilação no Windows e geração do cabeçalho da rede.
 - `tools/train/` – o treinador da rede (PyTorch) e a auditoria dos dados de treino.
 - `Copying.txt` – a licença (GPL-3.0).
 
 ## Como usar só a engine
 
-Baixe o executável na página de [Releases](../../releases) e a tablebase (`soberana-tablebase-5pecas.zip`, opcional mas recomendada). Descompacte-a **na mesma pasta do executável**: ela cria a pasta `tb`, que a Soberana encontra sozinha.
+Baixe o executável da [versão 2.0](../../releases/tag/v2.0) e a tablebase dela (`soberana-tablebase-5pecas.zip`, opcional mas recomendada). A engine mais nova está no programa para Windows e no código desta página. Descompacte-a **na mesma pasta do executável**: ela cria a pasta `tb`, que a Soberana encontra sozinha.
 
 Para jogar e analisar com tabuleiro, use o [programa para Windows](#programa-para-windows). A engine sozinha fala um subconjunto do protocolo **UCI**, e pode ser ligada a interfaces e scripts:
 
@@ -152,7 +157,7 @@ Windows (clang++, g++/MinGW ou [zig](https://ziglang.org)):
 powershell -File scripts\build_windows.ps1 -Arch x86-64-v3
 ```
 
-Para embutir outra rede: `python scripts/embed_net.py nets/minha-rede.snn3` e compile de novo.
+Para usar a rede nova, aponte a opção UCI `EvalFile` para `nets/soberana-p2.snn5`. Para embutir outra rede: `python scripts/embed_net.py nets/minha-rede.snn3` e compile de novo.
 
 ## Treinando a rede
 
@@ -172,8 +177,8 @@ Soberana é software livre, distribuído sob a **GNU General Public License v3.0
 
 ## English summary
 
-Soberana is a Brazilian draughts engine (international draughts rules on an 8x8 board). It uses its own NNUE network (embedded in the binary, trained purely from self-play), a Stockfish-style alpha-beta search (PVS, LMR, singular extensions, IIR, Lazy SMP) and 5-piece endgame tablebases with distance-to-win that honour the official FMJD draw-counting rules. It has no opening book. Every change is validated by SPRT self-play testing.
+Soberana is a Brazilian draughts engine (international draughts rules on an 8x8 board). It uses its own NNUE network (embedded in the binary, trained purely from self-play), a Stockfish-style alpha-beta search (PVS, LMR, singular extensions, IIR, Lazy SMP) and endgame tablebases of up to 6 pieces with distance-to-win that honour the official FMJD draw-counting rules. It has no opening book. Every change is validated by SPRT self-play testing.
 
-There is also a free Windows app (interface in Portuguese): play against the engine, analyse, get a move-by-move game review, solve puzzles from real games, build studies and search a game database. Download `Soberana_0.4.0_x64-setup.exe` from [Releases](../../releases). Windows may warn about an unsigned app: choose "More info", then "Run anyway".
+There is also a free Windows app (interface in Portuguese): play against the engine, analyse, get a move-by-move game review, solve puzzles from real games, build studies, search a game database and see a profile of any Lidraughts player. It can download the 6-piece endgame base and update itself. Download `Soberana_0.5.0_x64-setup.exe` from [Releases](../../releases). Windows may warn about an unsigned app: choose "More info", then "Run anyway".
 
 On Lidraughts it is rated about 2260 in Brazilian draughts and has beaten the strongest bots on the site. It speaks a subset of UCI (see *Como usar*). Build with `make` in `src/` (Linux/macOS) or `scripts/build_windows.ps1` (Windows). Licensed under GPL-3.0.

@@ -1,13 +1,13 @@
-"""Tira as fotos da página do GitHub. uso: python ferramentas/fotos_github.py <pasta de saída>"""
+"""Tira as fotos da página do GitHub. uso: python ferramentas/fotos_github.py <pasta de saída> <pasta da base de 6 peças>"""
 import sys
 from pathlib import Path
 from ponte import abre
 D = Path(sys.argv[1]); D.mkdir(parents=True, exist_ok=True)
-with abre(1280, 800) as (g, er):
+with abre(1280, 800, base=lambda n: (Path(sys.argv[2]), n, '')) as (g, er):
     J = g.evaluate
     foto = lambda n: (g.mouse.move(1270, 790), g.wait_for_timeout(700), g.screenshot(path=D / f'programa-{n}.png'))
     g.wait_for_selector('#boas.concluido', timeout=60000); foto('inicio')
-    g.click('[data-destino=analisar]'); g.wait_for_selector('[data-pv]')
+    g.click('[data-destino=analisar]'); g.wait_for_timeout(1500)
     J("async()=>{cfg.threads=4; for (const t of ['c3-d4','f6-g5','b2-c3']) { const n=agora(); await vai(joga(n,Regras.acha(n.pos,t))); }}")
     g.wait_for_timeout(5000); foto('analise')
     g.click('[data-aba=busca]'); g.wait_for_selector('[data-jogada]'); foto('busca')
@@ -27,4 +27,7 @@ with abre(1280, 800) as (g, er):
     J("vai(S.e.arv.raiz.filhos[0])"); g.wait_for_timeout(300)
     g.click('.marcas [data-marca="3"]'); g.fill('[data-nota=com]', 'As pretas entregam as pedras de propósito. Conte quantas saem antes da resposta.')
     g.wait_for_timeout(3000); foto('estudo')
+    g.click('[data-aba=perfil]'); g.fill('#pf-nome', 'Soberana'); g.click('#pf-form button.forte')  # baixa do Lidraughts as partidas da própria Soberana
+    g.wait_for_function("/atualizadas|conexão/i.test(document.querySelector('#pf-dica').textContent)", timeout=90000); print(g.inner_text('#pf-dica')); foto('perfil')
+    g.click('#abre-ajustes'); g.wait_for_timeout(500); foto('ajustes')
     print(er)

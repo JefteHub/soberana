@@ -1,13 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Soberana",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "identifier": "com.soberana.damas",
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,
     "windows": [{ "title": "Soberana", "width": 1280, "height": 820, "minWidth": 940, "minHeight": 640, "theme": "Dark", "backgroundColor": "#1A1B1E" }],
-    "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost" }
+    "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https://lidraughts.org https://api.github.com" }
   },
   "bundle": {
     "active": true,

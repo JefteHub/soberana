@@ -158,7 +158,18 @@ dialog form { display: grid; gap: 14px; } dialog input[type=number], select, tex
 .tempos,.tempos label {display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tempos input {width:70px}
 .niveis button:last-child {grid-column:1/-1}
-#ajustes h3 {color:var(--azul-c);margin-top:20px}
+#ajustes {width:798px;padding:26px 30px}
+#ajustes form {grid-template-columns:1.16fr 1fr;gap:22px 30px}
+#ajustes h2,#ajustes form > .botoes {grid-column:1/-1;justify-content:space-between}
+#ajustes section {display:flex;flex-direction:column;gap:14px}
+#ajustes h3 {color:var(--azul-c)}
+#ajustes label + h3 {margin-top:10px}
+#aj-base {padding-left:28px;border-left:1px solid var(--linha)}
+#aj-base p {color:var(--fraco);line-height:1.5}
+#aj-base [role=status] {background:var(--fundo);padding:12px 14px;border-radius:5px}
+#base-estado {color:var(--forte);font-weight:600}
+#aj-base #base-aviso:not(:empty) {color:#ffcd73;margin-top:5px}
+#ajustes .forte {min-width:105px}
 .treino button {font-size:13px;padding:7px 9px}
 
 /* Puzzles */
