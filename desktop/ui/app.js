@@ -270,6 +270,7 @@ async function pensa(profunda = false) {
   const b = await motor.busca(ameaca ? { base: Regras.fen(pos), lances: [], vez: pos.vez } : raiz, { go: profunda ? 'depth ' + alvoDe(pos) : '', ms: T, multi, aoInfo: (x) => { if (!ameaca && x.linhas.length === quantidade && x.linhas[quantidade - 1]?.d === x.linhas[0]?.d && x.linhas.every((l) => l.d === x.linhas[0].d)) completa = { linhas: x.linhas.slice(), t0: x.t0, nos: x.nos }; if (profunda || x.linhas[0] && Date.now() - x.t0 > 180 && Date.now() - ult > 120) chega(x); } });
   // Interrompida também vale: o que já foi calculado não se perde.
   if (completa) guardadas.guarda(c.arv, n, { ...completa, ms: b && T ? T : Date.now() - completa.t0 });
+  if (b?.nps && T >= 2000) { cfg.nps = b.nps; salvaCfg(); }
   if (b && atual()) {
     chega(b, true);
     S.vivo = null;

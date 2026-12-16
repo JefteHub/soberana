@@ -68,14 +68,15 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
             g = pagina(pw, dados); espera(g, 'motor.ligado')
             assert g.evaluate("localStorage.getItem('sob.teste')") == 'guardado' and g.evaluate('VERSAO') == V
             time.sleep(9); assert not list(prog.glob('.atualizacao*')), 'sobraram restos'; assert len(list(prog.glob('*.exe'))) == 1
-            print('botão: trocou, reabriu, dados guardados, uma Soberana só', flush=True); mata(prog); time.sleep(2)
+            print('botão: trocou, reabriu, dados guardados, uma Soberana só', flush=True); mata(prog); time.sleep(8)
             # Modo automático: baixa, fecha, e a abertura seguinte instala.
             velho = monta(); p = abre(prog / 'Soberana.exe', env, dados); g = pagina(pw, dados); g.evaluate(f"atualiza.baixa({{v:'{V}'}})"); assert soma(prog / 'Soberana.exe') == velho
             p2 = subprocess.Popen([prog / 'Soberana.exe'], env=env, cwd=prog); time.sleep(5)
-            assert soma(prog / 'Soberana.exe') == velho and p.poll() is None, 'instalou com outra janela aberta'
+            assert p.poll() is None, f'a primeira janela foi fechada durante o teste (código {p.poll()}); repita sem mexer nas janelas'
+            assert soma(prog / 'Soberana.exe') == velho, 'instalou com outra janela aberta'
             mata(prog); time.sleep(3); p = abre(prog / 'Soberana.exe', env, dados); p.wait(40); time.sleep(5)
             assert soma(prog / 'Soberana.exe') != velho; g = pagina(pw, dados); assert g.evaluate('VERSAO') == V
-            print('automático: instalou só na abertura seguinte, e não com outra janela aberta', flush=True); mata(prog); time.sleep(2)
+            print('automático: instalou só na abertura seguinte, e não com outra janela aberta', flush=True); mata(prog); time.sleep(8)
             # Arquivo adulterado: recusa e continua na versão atual.
             z = alvo / zip_.name; b = bytearray(z.read_bytes()); b[1000] ^= 1; z.write_bytes(b)
             velho = monta(); p = abre(prog / 'Soberana.exe', env, dados); g = pagina(pw, dados)

@@ -28,7 +28,7 @@ Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa
 
 ## 1. Instalar
 
-**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.5.1_x64-setup.exe`. É um arquivo só, com tudo dentro.
+**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.5.2_x64-setup.exe`. É um arquivo só, com tudo dentro.
 
 **Passo 2. Abra o arquivo.** Ele fica na sua pasta Downloads.
 
@@ -45,7 +45,7 @@ Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa
 
 ### Prefere não instalar?
 
-1. Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), baixe `Soberana_0.5.1_sem_instalar.zip`.
+1. Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), baixe `Soberana_0.5.2_sem_instalar.zip`.
 2. Clique no arquivo com o botão direito e escolha **Extrair tudo**. Não precisa de WinRAR.
 3. Abra a pasta `Soberana` e dê dois cliques em `Soberana.exe`.
 

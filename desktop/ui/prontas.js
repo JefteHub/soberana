@@ -33,9 +33,12 @@ const guardadas = {
     if (this.prontas.has(k)) l.push([this.prontas.get(k), true]);
     for (let m = 1; m <= 5; m++) if (this.daqui.has(k + '|' + m)) l.push([this.daqui.get(k + '|' + m), false]);
     const nota = ([x]) => (this.quantas(x) >= multi ? 1e6 : 1e3 * this.quantas(x)) + +x.split('\t')[1];
+    // As prontas usaram um processador só. O tempo delas conta pelo que este computador levaria para calcular o mesmo tanto:
+    // num PC rápido a busca continua depois de mostrar a pronta; num PC lento, ela já basta.
+    const tempo = ([x, pronta]) => (this.quantas(x) >= multi ? +x.split('\t')[2] * (pronta && cfg.nps ? 1.98e6 / cfg.nps : 1) : 0), ms = Math.max(0, ...l.map(tempo));
     for (const [x, pronta] of l.sort((a, b) => nota(b) - nota(a))) {
       const a = this.le(x, n.pos);
-      if (a) return { ...a, linhas: a.linhas.slice(0, multi), multi: Math.min(a.multi, multi), salva: pronta ? 'pronta' : 'daqui', t0: 0 };
+      if (a) return { ...a, linhas: a.linhas.slice(0, multi), multi: Math.min(a.multi, multi), ms: ms || a.ms, salva: pronta ? 'pronta' : 'daqui', t0: 0 };
     }
     return null;
   },
