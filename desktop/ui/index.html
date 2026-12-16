@@ -126,6 +126,18 @@
   </form>
 </dialog>
 
+<dialog id="gif" aria-labelledby="gif-titulo">
+  <form method="dialog">
+    <h2 id="gif-titulo">GIF ou vídeo da partida</h2>
+    <img id="gif-img" alt="Prévia do GIF">
+    <p id="gif-info" role="status"></p>
+    <label class="linha">Ritmo <select id="gif-ritmo"><option value="25">Rápido</option><option value="50" selected>Normal</option><option value="100">Lento</option></select></label>
+    <label class="linha">Só a partir do lance atual <input id="gif-daqui" type="checkbox"></label>
+    <div class="botoes"><button type="button" class="forte" id="gif-video">Salvar vídeo</button><button type="button" class="forte" id="gif-salva">Salvar GIF</button><button>Fechar</button></div>
+    <p class="fraco">Para o WhatsApp, use o vídeo. Ele mostra GIF como foto parada.</p>
+  </form>
+</dialog>
+
 <dialog id="form"></dialog>
 
 <div id="previa" hidden aria-hidden="true"><svg viewBox="0 0 800 800"></svg></div>
@@ -141,6 +153,8 @@
 <script src="estudos.js"></script>
 <script src="prontas.js"></script>
 <script src="editor.js"></script>
+<script src="gif.js"></script>
+<script src="video.js"></script>
 <script src="busca.js"></script>
 <script src="lidraughts.js"></script>
 <script src="erros.js"></script>

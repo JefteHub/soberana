@@ -420,7 +420,7 @@ function painelJogar(P) {
     return;
   }
   P.innerHTML = `<div class="cartao jogo-atual">${j.fim ? `<h2>${j.fim.vence ? (j.fim.vence === j.eu ? 'Você venceu' : 'A Soberana venceu') : 'Empate'}</h2><p>${esc(j.fim.motivo === 'desistência' ? 'Você desistiu.' : textoFim(j.fim))}</p>
-      <div class="botoes"><button class="forte" data-acao="revisa-partida" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>Revisar partida</button><button data-acao="comeca">Jogar de novo</button><button data-acao="nova">Mudar nível</button></div>`
+      <div class="botoes"><button class="forte" data-acao="revisa-partida" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>Revisar partida</button><button data-acao="comeca">Jogar de novo</button><button data-acao="gif" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>GIF ou vídeo</button><button data-acao="nova">Mudar nível</button></div>`
     : `<h2>${j.pensando ? 'A Soberana está pensando' : 'Sua vez'}</h2><div class="botoes"><button data-acao="dica" ${j.pensando ? 'disabled' : ''}>Dica</button><button data-acao="desfaz" ${!j.relogio && caminho(j.ponta).some((x) => x.pai && x.pai.pos.vez === j.eu) ? '' : 'disabled'}>Voltar lance</button><button data-acao="desiste">Desistir</button></div>`}</div>
     ${j.fim ? `${htmlMotor()}` : ''}
     ${htmlPartida(j.arv, 'Os lances aparecem aqui.')}`;
@@ -503,7 +503,7 @@ const IC = (d) => `<svg class="ic" viewBox="0 0 24 24">${d}</svg>`;
 const htmlMotor = () => `<div class="cartao motor"><div class="motor-topo"><button class="liga" data-acao="motor" aria-pressed="${cfg.motorOn}" title="${cfg.motorOn ? 'Pausar' : 'Ligar'} a engine (Espaço)" aria-label="${cfg.motorOn ? 'Pausar' : 'Ligar'} a engine">${IC(cfg.motorOn ? '<path d="M9 6v12M15 6v12" stroke-width="3"/>' : '<path d="M8 5l11 7-11 7z" fill="currentColor"/>')}</button>${ROSTO}<div><strong>Soberana</strong><div class="dados-motor"><button data-acao="aprofundar" id="aprofundar" hidden></button><span class="fraco" id="motor-info"></span></div></div><output id="motor-nota"></output></div><div class="prog"><i></i></div><div id="linhas" style="min-height:${cfg.linhas * 40}px"></div>
   <div class="motor-pe"><label for="tempo">Tempo por lance</label>${seletor('tempo', [2, 5, 8, 15, 30, 60, 0], cfg.tempo)}<span class="vao"></span>Linhas <button class="mini" data-acao="menos" aria-label="Menos linhas" ${cfg.linhas < 2 ? 'disabled' : ''}>−</button><b>${cfg.linhas}</b><button class="mini" data-acao="mais" aria-label="Mais linhas" ${cfg.linhas > 4 ? 'disabled' : ''}>+</button></div></div>`;
 function seletor(id, l, v) { return `<select id="${id}">${l.map((x) => `<option value="${x}" ${x === v ? 'selected' : ''}>${x ? x + ' s' : 'sem limite'}</option>`).join('')}</select>`; }
-const FERR = [['abre', 'Abrir PDN', '<path d="M3 18V6h6l2 2h10v10z"/>'], ['salva', 'Salvar PDN', '<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/>'], ['cola', 'Colar partida ou posição', '<path d="M8 5H5v16h14V5h-3M9 3h6v4H9z"/>'], ['copia', 'Copiar posição (FEN)', '<path d="M9 9h11v12H9zM5 15H4V3h11v2"/>'], ['monta', 'Montar posição', '<path d="M4 20l1-5L16 4l4 4L9 19z"/>'], ['apaga', 'Apagar deste lance em diante', '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>'], ['estuda', 'Guardar em um estudo', '<path d="M5 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM13 6a2 2 0 0 1 2-2h5v14h-5a2 2 0 0 0-2 2"/>'], ['zera', 'Nova análise', '<path d="M12 5v14M5 12h14"/>']];
+const FERR = [['abre', 'Abrir PDN', '<path d="M3 18V6h6l2 2h10v10z"/>'], ['salva', 'Salvar PDN', '<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/>'], ['gif', 'Salvar GIF ou vídeo da partida', '<path d="M4 5h16v14H4zM10 9l5 3-5 3z"/>'], ['cola', 'Colar partida ou posição', '<path d="M8 5H5v16h14V5h-3M9 3h6v4H9z"/>'], ['copia', 'Copiar posição (FEN)', '<path d="M9 9h11v12H9zM5 15H4V3h11v2"/>'], ['monta', 'Montar posição', '<path d="M4 20l1-5L16 4l4 4L9 19z"/>'], ['apaga', 'Apagar deste lance em diante', '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>'], ['estuda', 'Guardar em um estudo', '<path d="M5 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM13 6a2 2 0 0 1 2-2h5v14h-5a2 2 0 0 0-2 2"/>'], ['zera', 'Nova análise', '<path d="M12 5v14M5 12h14"/>']];
 // Torneios do Lidraughts podem sortear a posição inicial: 12 pedras de cada lado, fora do lugar de sempre.
 const sorteada = (a) => a.base && !a.base.includes('K') && a.base.split(',').length === 23 && a.base.slice(2) !== INICIAL.slice(2);
 const INICIAL = Regras.fen(Regras.inicial());
@@ -757,6 +757,7 @@ const ACAO = {
   async abre() { const t = await motor.invoke('arquivo_abre'); if (t) abreTexto(t); },
   cola() { $('#colar-texto').value = ''; $('#colar').showModal(); },
   async salva() { if (await motor.invoke('arquivo_salva', { nome: 'partida.pdn', texto: pdn(S.a.arv) })) avisa('Partida salva.'); },
+  gif() { gif.abre(); },
   async copia() { await navigator.clipboard.writeText(Regras.fen(agora().pos)); avisa('Posição copiada em FEN.'); },
   apaga() { editaLinha(agora(), 'excluir'); },
   zera() { abreAnalise(arvore()); },

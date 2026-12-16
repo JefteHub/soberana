@@ -243,3 +243,6 @@ body.estudando {--esp-p:clamp(12px,1vw,18px);grid-template-columns:52px clamp(20
   .estudando .pv:nth-child(n+2) {display:none}
   .estudando .partida {min-height:100px}
 }
+
+/* GIF da partida */
+#gif-img {display:block; margin:0 auto; max-width:100%; height:min(448px, calc(100vh - 345px)); aspect-ratio:640/728; border-radius:4px; background:var(--fundo)}

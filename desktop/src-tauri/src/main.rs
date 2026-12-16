@@ -1,6 +1,7 @@
 // Casca nativa: abre a janela, liga a engine (UCI) e cuida dos arquivos.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use base64::Engine as _;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -161,6 +162,17 @@ async fn arquivo_salva(nome: String, texto: String) -> Result<bool, String> {
     }
 }
 
+#[tauri::command]
+async fn gif_salva(nome: String, dados: String) -> Result<bool, String> {
+    let bytes = base64::engine::general_purpose::STANDARD.decode(dados).map_err(|e| e.to_string())?;
+    let (tipo, ext) = if nome.ends_with(".mp4") { ("Vídeo (MP4)", "mp4") } else { ("Imagem animada (GIF)", "gif") };
+    let f = rfd::AsyncFileDialog::new().add_filter(tipo, &[ext]).set_file_name(nome).save_file().await;
+    match f {
+        Some(f) => f.write(&bytes).await.map(|_| true).map_err(|e| e.to_string()),
+        None => Ok(false),
+    }
+}
+
 // Abre no navegador uma partida do Lidraughts (so aceita o codigo da partida).
 #[tauri::command]
 fn abre_jogo(id: String) -> Result<(), String> {
@@ -290,7 +302,7 @@ fn main() {
     atualiza::comeca();
     tauri::Builder::default()
         .manage(Motor::default())
-        .invoke_handler(tauri::generate_handler![verifica_processador, verifica_dados, escolhe_base, engine_liga, engine_envia, arquivo_abre, arquivo_salva, abre_jogo, abre_link, abre_versao, base_falta, base_baixa, base_para, base_destino, atualizacao_espaco, atualizacao_baixa, atualizacao_instala, lidraughts_nomes, lidraughts_melhores])
+        .invoke_handler(tauri::generate_handler![verifica_processador, verifica_dados, escolhe_base, engine_liga, engine_envia, arquivo_abre, arquivo_salva, gif_salva, abre_jogo, abre_link, abre_versao, base_falta, base_baixa, base_para, base_destino, atualizacao_espaco, atualizacao_baixa, atualizacao_instala, lidraughts_nomes, lidraughts_melhores])
         .build(tauri::generate_context!())
         .expect("a janela nao abriu")
         .run(|app, ev| {

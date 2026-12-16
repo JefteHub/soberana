@@ -54,15 +54,7 @@ document.addEventListener('change', (e) => {
 });
 // Desenha a posição direto numa imagem, sem depender de arquivos.
 function imagemPosicao(pos, virado) {
-  const c = document.createElement('canvas'), L = 100; c.width = c.height = 8 * L; const x = c.getContext('2d'), st = getComputedStyle(document.body), cor = (k) => st.getPropertyValue(k).trim();
-  const disco = (a, b, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
-  for (let r = 0; r < 8; r++) for (let k = 0; k < 8; k++) { x.fillStyle = cor((r + k) % 2 ? '--escura' : '--clara'); x.fillRect(k * L, r * L, L, L); }
-  x.font = '600 13px "Segoe UI"'; x.textAlign = 'right';
-  pos.p.forEach((v, s) => {
-    let [r, k] = Regras.RC[s]; if (virado) { r = 7 - r; k = 7 - k; } const a = k * L + 50, b = r * L + 50;
-    x.fillStyle = cor('--coord'); x.fillText(Regras.NOME[s], a + 46, b - 37);
-    if (v) { disco(a, b, 39, v > 0 ? '#fff' : '#000'); if (Math.abs(v) === 2) { x.strokeStyle = v > 0 ? '#000' : '#fff'; x.lineWidth = 11; x.beginPath(); x.arc(a, b, 11, 0, 7); x.stroke(); } }
-  });
+  const c = document.createElement('canvas'); c.width = c.height = 800; desenhaTabuleiro(c.getContext('2d'), pos, virado);
   return new Promise((ok) => c.toBlob(ok, 'image/png'));
 }
 async function copiaImagem(pos) {

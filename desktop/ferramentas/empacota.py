@@ -1,7 +1,7 @@
 """Monta o ZIP que funciona sem instalar. Rode depois do build. uso: python ferramentas/empacota.py <pasta de saída>"""
 import sys, zipfile
 from pathlib import Path
-D = Path(__file__).resolve().parents[1]; V = '0.5.0'
+D = Path(__file__).resolve().parents[1]; V = '0.5.1'
 LEIA = """SOBERANA - DAMAS BRASILEIRAS
 
 COMO USAR
