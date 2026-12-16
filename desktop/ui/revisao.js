@@ -12,6 +12,11 @@ const quantas = (n) => (n === 1 ? 'uma peça' : n === 2 ? 'duas peças' : n === 
 const ASCOR = { 1: 'as brancas', '-1': 'as pretas' };
 const emRevisao = () => S.aba === 'analisar' && cfg.guia === 'relatorio' && !!S.a.resumo && !S.rev && S.a.resumo.L.includes(S.a.arv.atual);
 
+function notaExibida(n) {
+  if (S.aba==='analisar' && cfg.guia==='relatorio' && !S.tenta && !S.rev)
+    return S.a.resumo?.porNo.get(n) ?? n.cp;
+  return n.cp;
+}
 async function revisa(arv, eu = 0) {
   cfg.guia = 'relatorio'; S.tenta = null; abreAnalise(arv); arv.atual = arv.raiz;
   const L = caminho(ultimo(arv.raiz)), r = S.rev = { i: 0, total: L.length, para: false, v: [] }, q = [];
@@ -22,10 +27,12 @@ async function revisa(arv, eu = 0) {
     else {
       const b = await motor.busca(posUci(arv, n), { ms: cfg.revisao, multi: 3 });
       if (S.rev !== r || !b || !b.linhas[0]) { r.para = true; break; }
-      q.push({ cp: b.linhas[0].cp, l: b.linhas });
+      const pronta = guardadas.acha(arv,n,3);
+      const linhas = pronta && pronta.linhas[0].d > b.linhas[0].d ? pronta.linhas : b.linhas;
+      q.push({ cp: linhas[0].cp, l: linhas.filter(x=>x?.d===linhas[0].d) });
     }
     n.cp = q[q.length - 1].cp; r.i++;
-    r.v.push(chanceBarra(n.cp)); const pg = $('#andou'); if (pg) pg.innerHTML = htmlAndou(r);
+    r.v.push(chanceBarra(n.cp, n.pos)); const pg = $('#andou'); if (pg) pg.innerHTML = htmlAndou(r);
   }
   if (S.rev !== r) return;
   S.rev = null;
@@ -37,13 +44,32 @@ async function revisa(arv, eu = 0) {
 const duracao = (n, ms) => { const s = Math.ceil(n * ms / 1000); return s > 90 ? Math.round(s / 60) + ' min' : s + ' s'; };
 const RITMOS = [[300, 'Rápida'], [1000, 'Normal'], [2000, 'Cuidadosa'], [3000, 'Profunda'], [5000, 'Muito profunda'], [10000, 'Máxima']];
 
+// Um empate vale meio ponto. Vitória, empate e derrota continuam separados na interface.
+function valorRevisao(cp, pos) {
+  if (decisivo(cp)) return cp > 0 ? 1 : 0;
+  const p = WDL.posicao(cp,pos);
+  return p.vitoria + p.empate / 2;
+}
 function resume(arv, L, q, eu) {
   const zero = () => ({ ...Object.fromEntries(Object.keys(TIPO).map((k) => [k, 0])), n: 0, ac: [] }), cont = { 1: zero(), '-1': zero() }, meus = [];
   let antes = 0; // perda do lance anterior (do adversario)
   for (let i = 1; i < L.length; i++) {
     const n = L[i], a = L[i - 1], x = q[i - 1], k = a.pos.vez, t = pecas(a.pos), c = cont[k], ls = Regras.lances(a.pos); n.cl = null; n.rv = null;
     if (!x.l) { antes = 0; continue; }
-    const pt = (cp) => pontos(cp * k, t), topo = x.l[0].pv[0] === n.txt, A = pt(x.cp), B = topo ? A : pt(q[i].cp), perda = Math.max(0, A - B), especial = especialLance(a.pos, n, x.l.map((l) => ({ ...l, p: pt(l.cp) })), { A, B, perda, antes, legais: ls.length });
+    const pt = cp => valorRevisao(cp*k,a.pos), jogada = x.l.find(l=>l.pv[0]===n.txt);
+    const topo = jogada===x.l[0], A = pt(x.cp);
+    // Compare alternativas da mesma busca. Uma resolução exata posterior tem precedência.
+    const B = topo ? A : jogada && !decisivo(q[i].cp) && !acabou(n)
+      ? pt(jogada.cp) : valorRevisao(q[i].cp*k,n.pos);
+    const perda = Math.max(0,A-B);
+    const premio = (p, inicio, fim) => especialLance(a.pos,n,x.l.map(l=>({...l,p:p(l.cp)})),
+      { A:inicio, B:fim, perda:Math.max(0,inicio-fim), antes, legais:ls.length });
+    let especial = premio(pt,A,B);
+    if (especial==='b') {
+      // Um brilhante ainda precisa passar pelo critério anterior de sacrifício.
+      const original = cp => pontos(cp*k,t);
+      if (premio(original,original(x.cp),original(topo?x.cp:q[i].cp))!=='b') especial=null;
+    }
     const tipo = ls.length < 2 ? 'f' : perda >= .1 && antes >= .1 && B >= .45 ? 'm' : perda > .2 ? 'g' : perda > .1 ? 'e' : perda > .05 ? 'i'
       : especial || (topo ? 't' : 'o');
     c[tipo]++; antes = perda;
@@ -59,7 +85,7 @@ function resume(arv, L, q, eu) {
     const v = cont[k].ac; cont[k].precisao = v.length ? (v.reduce((s, x) => s + x, 0) / v.length + v.length / v.reduce((s, x) => s + 1 / Math.max(1, x), 0)) / 2 : null;
   }
   if (meus.length) { const v = dado('meus') || [], ja = new Set(v.map(idP)); dado('meus', meus.filter((x) => !ja.has(idP(x))).concat(v).slice(0, 300)); }
-  S.a.resumo = { L, cont, notas: q.map(x => x.cp), v: q.map((x) => chanceBarra(x.cp)), meus: meus.length };
+  S.a.resumo = { L, cont, porNo: new Map(L.map((n,i)=>[n,q[i].cp])), notas: q.map(x => x.cp), v: q.map((x,i) => chanceBarra(x.cp, L[i].pos)), meus: meus.length };
   guardaAnalise();
 }
 // Brilhante, excelente ou nada. l: até três linhas da engine, com p = chance de quem joga.
@@ -100,8 +126,8 @@ function explica(n) {
     const r = balanco(n.pos, v.resposta, ele), c = v.resposta[0];
     let t = r.vence > 0 && c ? `Depois de ${c}, ${ASCOR[ele]} vencem. ` : r.s > 0 && c ? `Depois de ${c}, ${ASCOR[ele]} ganham ${quantas(r.s)}. ` : r.coroa > 0 && c ? `Depois de ${c}, ${ASCOR[ele]} chegam à dama. ` : '';
     if (v.tipo === 'm') t = 'O adversário tinha acabado de errar, e a resposta certa passou. ' + t;
-    else if (decisivo(a.cp) && a.cp * eu > 0 && (!decisivo(n.cp) || n.cp * eu < 0)) t += 'A vitória escapou. ';
-    if (!t) t = `A chance ${eu === 1 ? 'das brancas' : 'das pretas'} cai de ${pc(v.A)} para ${pc(v.B)}. `;
+    else if (decisivo(notaExibida(a)) && notaExibida(a) * eu > 0 && (!decisivo(notaExibida(n)) || notaExibida(n) * eu < 0)) t += 'A vitória escapou. ';
+    if (!t) t = `Com empate valendo meio ponto, o aproveitamento esperado cai de ${pc(v.A)} para ${pc(v.B)}. `;
     return t + oMelhor;
   }
   if (v.tipo === 'b') { const k = sacrificio(a.pos, v.linha, true), bom = balanco(a.pos, v.linha, eu); return `Entrega ${quantas(k)} e ${bom.vence > 0 ? 'vence a partida' : bom.s > 0 ? `recupera com lucro: sai com ${quantas(bom.s)} a mais` : bom.coroa > 0 ? 'abre caminho para a dama' : 'fica com a posição ganha'}.`; }
@@ -121,7 +147,7 @@ async function tentativa(m, livre) {
   let ok = t === T.certo;
   if (!ok && t !== T.ruim) {
     if (!Regras.lances(novo.pos).length) ok = true;
-    else { await daVezDaPartida(); if (S.tenta !== T) return; const b = await motor.busca(posUci(S.a.arv, novo), { ms: Math.max(600, cfg.revisao) }); if (S.tenta !== T) return; if (!b?.linhas[0]) { T.confere = false; T.msg = ["", "Análise interrompida. Tente novamente."]; S.a.arv.atual = n; return pinta(); } ok = T.A - pontos(b.linhas[0].cp * k, pecas(n.pos)) < .05; }
+    else { await daVezDaPartida(); if (S.tenta !== T) return; const b = await motor.busca(posUci(S.a.arv, novo), { ms: Math.max(600, cfg.revisao) }); if (S.tenta !== T) return; if (!b?.linhas[0]) { T.confere = false; T.msg = ["", "Análise interrompida. Tente novamente."]; S.a.arv.atual = n; return pinta(); } ok = T.A - valorRevisao(b.linhas[0].cp * k, novo.pos) <= .05; }
   }
   if (S.tenta !== T) return;
   T.confere = false;
@@ -146,7 +172,7 @@ function htmlTreinador() {
     <div class="botoes">${T.feito ? '<button class="forte" data-acao="prox-erro">Próximo momento</button>' : '<button data-acao="rv-mostra">Mostrar o melhor</button>'}<button data-acao="rv-sai">Voltar à partida</button></div></div>`;
   if (!R.L.includes(n)) return '<div class="cartao treino"><p>Você está numa variação.</p><div class="botoes"><button data-acao="rv-volta">Voltar à partida</button></div></div>';
   if (!n.rv) return `<div class="cartao treino"><div class="fala"><div><strong>${n.pai ? 'Fim da partida' : 'Partida revisada'}</strong><p>Use as setas do teclado, ou vá direto aos lances que decidiram.</p></div></div><div class="botoes"><button class="forte" data-acao="prox-erro">${n.pai ? 'Próximo momento' : 'Começar'}</button></div></div>`;
-  return `<div class="cartao treino"><div class="fala">${selo(n.rv.tipo)}<div><strong>${n.txt} ${FRASE[n.rv.tipo]}</strong><p>${esc(explica(n))}</p></div><output>${fmt(n.cp)}</output></div>
+  return `<div class="cartao treino"><div class="fala">${selo(n.rv.tipo)}<div><strong>${n.txt} ${FRASE[n.rv.tipo]}</strong><p>${esc(explica(n))}</p></div><output>${fmt(notaExibida(n), n.pos)}</output></div>
     <div class="botoes"><button class="forte" data-acao="prox-erro">Próximo momento</button>${n.rv.ruim ? `<button data-acao="rv-tenta">Tentar de novo</button>${n.rv.resposta.length ? '<button data-acao="rv-segue">Ver continuação</button>' : ''}` : ''}</div></div>`;
 }
 function htmlResumo(v) {
@@ -216,7 +242,7 @@ document.addEventListener('pointermove', e => {
   $('i', cursor).style.top = (86 - 84 * v.v[i]) / 88 * 100 + '%';
   const k = i - 1 + Number(v.L[0].pos.vez < 0);
   const lance = i ? (1 + (k >> 1)) + (k%2 ? '… ' : '. ') + n.txt : 'Posição inicial';
-  dica.innerHTML = `<strong>${lance}</strong> ${n.rv ? TIPO[n.rv.tipo] : ''} <b>${fmt(v.notas[i])}</b>`;
+  dica.innerHTML = `<strong>${lance}</strong> ${n.rv ? TIPO[n.rv.tipo] : ''} <b>${fmt(v.notas[i], n.pos)}</b>`;
   dica.style.left = Math.max(0, Math.min(x - dica.offsetWidth / 2, svg.clientWidth - dica.offsetWidth)) + 'px';
 });
 document.addEventListener('pointerout', e => {

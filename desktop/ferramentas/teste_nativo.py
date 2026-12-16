@@ -27,6 +27,13 @@ with tempfile.TemporaryDirectory(dir=base / 'fotos', ignore_cleanup_errors=True)
             navegador = pw.chromium.connect_over_cdp(f'http://127.0.0.1:{numero}')
             contexto = navegador.contexts[0]
             pagina = contexto.pages[0] if contexto.pages else contexto.wait_for_event('page')
+            def espera(condicao):
+                # O aplicativo bloqueia eval. Repetir a consulta pelo lado do teste.
+                for _ in range(200):
+                    if pagina.evaluate(condicao):
+                        return
+                    pagina.wait_for_timeout(100)
+                raise AssertionError(condicao)
             pagina.wait_for_selector('#boas.concluido, #causa:visible', timeout=30000)
             pagina.screenshot(path=base / 'fotos/nativo.png')
             assert pagina.is_visible('#boas.concluido'), pagina.inner_text('#causa')
@@ -38,9 +45,9 @@ with tempfile.TemporaryDirectory(dir=base / 'fotos', ignore_cleanup_errors=True)
             assert pagina.evaluate("tab.setas.length>=1")
             pagina.screenshot(path=base / 'fotos/nativo-analise.png')
             pagina.click('#aprofundar')
-            pagina.wait_for_function('S.vivo?.profunda && !!motor.atual')
+            espera('S.vivo?.profunda && !!motor.atual')
             pagina.click('#aprofundar')
-            pagina.wait_for_function('!motor.atual && !S.vivo')
+            espera('!motor.atual && !S.vivo')
             pagina.click('[data-aba=puzzles]')
             assert pagina.locator('.pares [data-tema]').count()>=48
             n = pagina.locator('.nomes-abertura [data-tema]').count(); print(n, 'aberturas,', pagina.evaluate('S.banco.length'), 'puzzles'); assert n >= 73
@@ -50,12 +57,22 @@ with tempfile.TemporaryDirectory(dir=base / 'fotos', ignore_cleanup_errors=True)
                 cfg.tp = 'brilhante';
                 return abrePuzzle(S.banco.find(z => z.g === 'gYqDn6To' && z.u === 'a5-b6'));
             }""")
-            pagina.wait_for_function('podeJogar() && !tab.animando')
+            espera('podeJogar() && !tab.animando')
             assert pagina.evaluate("tab.virado && agora().txt === 'a5-b6'")
             pagina.screenshot(path=base / 'fotos/nativo-puzzle.png')
             pagina.click('[data-acao=p-dica]')
             pagina.click('[data-acao=p-dica]')
             assert pagina.evaluate("tab.setas[0].cam.length === 2 && tab.setas[0].motor")
+            pagina.evaluate("cfg.revisao=300; revisa(lePdn('1. c3-b4'))")
+            espera('S.a.resumo && !S.rev')
+            pagina.evaluate('vai(S.a.resumo.L[1],{livre:true})')
+            assert pagina.evaluate("!agora().rv.ruim && typeof WDL.posicao==='function'")
+            pagina.screenshot(path=base / 'fotos/nativo-relatorio.png')
+            pagina.evaluate("cfg.cronometro=true; cfg.minutos=1; cfg.incremento=2; cfg.nivel=0; cfg.cor='b'; troca('jogar'); comeca()")
+            pagina.evaluate("lanceHumano(Regras.acha(agora().pos,'c3-d4'),true)")
+            espera('podeJogar() && !!S.j.relogio.desde')
+            pagina.click('[data-acao=desfaz]')
+            assert pagina.evaluate('!agora().pai && !S.j.pensando && restante(S.j,1)===60000 && restante(S.j,-1)===60000')
             print('Teste nativo OK')
     finally:
         if processo.poll() is None:

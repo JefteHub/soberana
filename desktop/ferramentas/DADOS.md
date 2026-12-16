@@ -2,6 +2,28 @@
 
 O Tauri inclui a pasta `ui` no executável. O instalador distribui a engine, a rede e a base de finais junto com o aplicativo. Não há download de puzzles na primeira abertura.
 
+## Avaliação da P2
+
+O programa guarda os valores originais da busca, inclusive nas análises prontas de `ui/analises.txt`. A revisão usa a expectativa de pontos da P2 (vitória mais meio empate). Se a jogada estiver entre as alternativas da mesma busca, a comparação usa essa avaliação, salvo resolução exata posterior. Para um brilhante, também se exige o critério antigo. O relatório guarda suas notas separadas da análise ao vivo. A interface converte a nota da posição para a escala de `ui/escala.js`. O tempo das análises prontas não desconta segundos da busca local.
+
+Para reproduzir a calibração, use a pasta `desktop` com a rede P2, a base de quatro peças, o arquivo local `SoberanaData/starts_lidraughts.txt` e as aberturas de quatro meios-lances do projeto. Os seis processos de prioridade baixa gravam em `fotos/wdl` e recusam sobrescrever lotes. Para conferir um lote existente, comece pelo segundo comando.
+
+```
+node ferramentas/amostra_wdl.js --longa
+node ferramentas/ajusta_wdl.js --longa --cruzada
+node ferramentas/ajusta_wdl.js --longa --gravar
+node ferramentas/teste_escala.js
+py -3.11 ferramentas/teste_wdl.py
+```
+
+Cada lote usa uma semente e uma lista de posições iniciais distintas. Os lotes p0 a p3 ajustam o modelo. Os lotes p4 e p5 medem o erro em partidas separadas, descartando tabuleiros com a mesma vez já vistos no ajuste. Uma partida pode fornecer várias observações correlacionadas. A referência é P2 contra P2 com orçamento de 20 mil nós por lance. O gerador registra posições sem captura pendente e sem vitória provada, corta a sequência final de empates por contagem e pode adjudicar vantagem sustentada. Isso limita a extrapolação a capturas, outras velocidades, jogadores humanos e redes futuras.
+
+Como o arquivo binário não registra o identificador da partida, o leitor inicia outro trecho quando aumenta o número de peças ou muda o resultado. Isso pode juntar partidas consecutivas. Ele inclui só a primeira observação de cada faixa de 50 unidades internas em cada trecho. Para medir a taxa de vitória entre 0,90 e 1,10 em módulo, conta uma ocorrência por trecho e por recorte. Os subtotais por fase podem se sobrepor.
+
+Na rodada de 4.800 partidas, o modelo de p0 a p3 usou 20.489 observações. Em p4 e p5 houve 99 vitórias em 188 casos perto de uma unidade. Esse conjunto orientou a correção das repetições. Na validação cruzada, cada lote foi avaliado por um modelo ajustado nos outros cinco. Foram 252 vitórias em 513 casos, com apenas 42 casos nos finais de até oito peças. A validação cruzada avalia o método. Depois de congelar a curva, geramos mais 1.200 partidas com sementes novas e os mesmos conjuntos de posições iniciais de p4 e p5. O controle teve 60 vitórias em 137 casos (43,8%). Para reproduzir esse controle, rode `node ferramentas/amostra_wdl.js --controle` e depois `node ferramentas/ajusta_wdl.js --controle`. O segundo comando lê a curva instalada sem reajustá-la. A marca de uma unidade representa 50% no modelo, com incerteza na frequência observada.
+
+Para cada faixa de material, a regressão isotônica estima a nota interna A em que o lado favorecido vence metade das vezes. Empate conta como resultado próprio. A inclinação B minimiza o erro quadrático das três probabilidades (Brier). Com a nota interna x das brancas, a interface mostra x/A. A vitória das brancas usa 1/(1+exp((A−x)/B)), a das pretas troca x por −x e o restante é empate. A altura da barra usa a curva visual do Lichess sobre a nota normalizada. Passe o mouse para ver as três estimativas. Uma nota arredondada pode ocultar diferenças pequenas.
+
 ## Puzzles
 
 ### Seleção para a próxima versão

@@ -27,18 +27,16 @@ const guardadas = {
     return linhas.length && linhas.every((x) => x.pv.length) ? { linhas, multi: linhas.length, ms: +ms } : null;
   },
   quantas: (linha) => (linha.split('\t').length - 3) / 2,
-  // A mais funda que tenha as linhas pedidas. Sem nenhuma, a que tiver mais linhas, enquanto a engine calcula o resto.
+  // A avaliação mais profunda fica visível enquanto a busca local calcula as alternativas.
   acha(arv, n, multi) {
     const k = this.chave(arv, n), l = [];
     if (this.prontas.has(k)) l.push([this.prontas.get(k), true]);
     for (let m = 1; m <= 5; m++) if (this.daqui.has(k + '|' + m)) l.push([this.daqui.get(k + '|' + m), false]);
-    const nota = ([x]) => (this.quantas(x) >= multi ? 1e6 : 1e3 * this.quantas(x)) + +x.split('\t')[1];
-    // As prontas usaram um processador só. O tempo delas conta pelo que este computador levaria para calcular o mesmo tanto:
-    // num PC rápido a busca continua depois de mostrar a pronta; num PC lento, ela já basta.
-    const tempo = ([x, pronta]) => (this.quantas(x) >= multi ? +x.split('\t')[2] * (pronta && cfg.nps ? 1.98e6 / cfg.nps : 1) : 0), ms = Math.max(0, ...l.map(tempo));
+    // Profundidade antes da quantidade de sugestões. No empate, preferir o cálculo local.
+    const nota = ([x, pronta]) => 100 * +x.split('\t')[1] + 2 * Math.min(multi, this.quantas(x)) + Number(!pronta);
     for (const [x, pronta] of l.sort((a, b) => nota(b) - nota(a))) {
       const a = this.le(x, n.pos);
-      if (a) return { ...a, linhas: a.linhas.slice(0, multi), multi: Math.min(a.multi, multi), ms: ms || a.ms, salva: pronta ? 'pronta' : 'daqui', t0: 0 };
+      if (a) return { ...a, linhas: a.linhas.slice(0, multi), multi: Math.min(a.multi, multi), ms: pronta ? 0 : a.ms, salva: pronta ? 'pronta' : 'daqui', t0: 0 };
     }
     return null;
   },

@@ -29,8 +29,19 @@ const faltam = (cp) => Math.max(1, Math.ceil((21000 - Math.abs(cp)) / 2));
 const decisivo = (cp) => Math.abs(cp) >= 19755;
 const contado = (cp) => Math.abs(cp) >= 20500;
 const vitoria = (cp) => 'V' + (contado(cp) ? faltam(cp) : '');
-const fmt = (cp) => (cp > 0 ? '+' : cp < 0 ? '−' : '') + (decisivo(cp) ? vitoria(cp) : (Math.abs(cp) / 100).toFixed(2).replace('.', ','));
-const fmtLongo = (cp) => (decisivo(cp) ? `${COR[Math.sign(cp)]} vencem${contado(cp) ? ` em ${faltam(cp)} lances` : ''}` : `${fmt(cp)} para as brancas`);
+// O cache, a busca e a classificação dos lances usam a nota interna. Converter só para exibir.
+function fmt(cp, pos) {
+  const sinal = cp > 0 ? '+' : cp < 0 ? '−' : '';
+  if (decisivo(cp)) return sinal + vitoria(cp);
+  const valor = Math.abs(WDL.posicao(cp,pos).nota).toFixed(2);
+  return (valor === '0.00' ? '' : sinal) + valor.replace('.', ',');
+}
+function fmtLongo(cp, pos) {
+  if (decisivo(cp)) return `${COR[Math.sign(cp)]} vencem${contado(cp) ? ` em ${faltam(cp)} lances` : ''}`;
+  const a = WDL.posicao(cp,pos);
+  const pc = p => (p<.0005?'menos de 0,1':p>.9995?'mais de 99,9':(p*100).toFixed(1).replace('.',','))+'%';
+  return `${fmt(cp,pos)} para as brancas · estimativa da P2 a 20 mil nós por lance\nBrancas ${pc(a.vitoria)} · Empate ${pc(a.empate)} · Pretas ${pc(a.derrota)}\nNo modelo, +1,00 dá 50% de vitória às brancas e −1,00 dá 50% às pretas.\nA altura indica vantagem. Nota interna: ${cp}.`;
+}
 
 // ---------- arvore de lances ----------
 let ids = 0;
@@ -199,7 +210,7 @@ function jogaUnico(analise) {
   if (S.aba === 'puzzles' && S.temas) return false;
   const legais = Regras.lances(agora().pos);
   if (legais.length !== 1) return false;
-  lanceHumano(legais[0], true);
+  lanceHumano(legais[0], true, true);
   return true;
 }
 
@@ -227,7 +238,9 @@ async function pensa(profunda = false) {
   const quantidade = Math.min(multi, Regras.lances(pos).length);
   if (!ameaca && temAnalise()) {
     const a = guardadas.acha(c.arv, n, quantidade);
-    if (a && (!n.av || n.av.multi < a.multi || (a.multi >= n.av.multi && a.linhas[0].d > n.av.linhas[0].d))) { n.av = a; n.cp = a.linhas[0].cp; }
+    if (a && (!n.av || a.linhas[0].d > n.av.linhas[0].d ||
+        (a.linhas[0].d === n.av.linhas[0].d && a.multi > n.av.multi))) n.av = a;
+    if (n.av) n.cp = n.av.linhas[0].cp;
   }
   const atual = () => agora() === n && quer() && !(S.j?.pensando) && ameaca === (cfg.ameaca && temAnalise());
   if (ameaca) {
@@ -245,21 +258,22 @@ async function pensa(profunda = false) {
     }
   }
   const av = n.av;
-  if (!ameaca && av && av.multi >= quantidade && (av.linhas[0].d >= alvoDe(pos) || (T && av.ms >= T))) {
+  if (!ameaca && av && av.multi >= quantidade && (av.linhas[0].d >= alvoDe(pos) || (T && av.salva !== 'pronta' && av.ms >= T))) {
     motor.para(); S.vivo = null; pintaMotor(); return;
   }
   let ult = 0, completa = null; // a última profundidade com todas as linhas prontas
   const chega = (b, fim) => {
     if (!atual()) return;
-    const l = b.linhas.filter(Boolean); if (!l.length) return;
-    if (profunda && (l.length !== quantidade || l.some(x => x.d !== l[0].d))) {
-      if (fim) { S.vivo = null; pintaMotor(); }
-      return;
-    }
+    const l = b.linhas;
     const a = { linhas: l.slice(), nps: b.nps, t0: b.t0, multi: l.length, ms: fim ? Math.max(T, Date.now() - b.t0) : 0 };
     // So troca a nota guardada quando a busca nova chega pelo menos tao fundo.
     if (ameaca) S.ameaca = { ...a, pos };
-    else if (!n.av || l[0].d >= n.av.linhas[0].d || l.length > n.av.linhas.length) { n.av = a; n.cp = l[0].cp; } else if (fim) n.av.ms = a.ms;
+    else if (!n.av || l[0].d >= n.av.linhas[0].d) { n.av = a; n.cp = l[0].cp; }
+    else if (l.length > n.av.multi) {
+      // Linhas extras podem chegar antes de a busca alcançar a posição guardada.
+      const principais = new Set(n.av.linhas.map(x=>x.pv[0]));
+      n.av.extras = l.filter(x=>!principais.has(x.pv[0]));
+    }
     if (profunda && n.av === a) a.ms = Math.max(cfg.tempo * 1000, Date.now() - b.t0);
     if (agora() !== n) return;
     S.vivo = fim ? null : { n, profunda, d: l[0].d, t0: S.vivo ? S.vivo.t0 : b.t0 };
@@ -267,12 +281,19 @@ async function pensa(profunda = false) {
   };
   S.vivo = { n, profunda, t0: Date.now() };
   pintaMotor();
-  const b = await motor.busca(ameaca ? { base: Regras.fen(pos), lances: [], vez: pos.vez } : raiz, { go: profunda ? 'depth ' + alvoDe(pos) : '', ms: T, multi, aoInfo: (x) => { if (!ameaca && x.linhas.length === quantidade && x.linhas[quantidade - 1]?.d === x.linhas[0]?.d && x.linhas.every((l) => l.d === x.linhas[0].d)) completa = { linhas: x.linhas.slice(), t0: x.t0, nos: x.nos }; if (profunda || x.linhas[0] && Date.now() - x.t0 > 180 && Date.now() - ult > 120) chega(x); } });
+  const b = await motor.busca(ameaca ? { base: Regras.fen(pos), lances: [], vez: pos.vez } : raiz, {
+    go: profunda ? 'depth ' + alvoDe(pos) : '', ms: T, multi, aoInfo(x) {
+      // A engine envia uma linha por vez. Só publicar uma iteração completa.
+      if (x.linhas.length !== quantidade || !x.linhas[0] ||
+          x.linhas.filter(l=>l?.d === x.linhas[0].d).length !== quantidade) return;
+      completa = { linhas: x.linhas.slice(), t0: x.t0, nos: x.nos, nps: x.nps };
+      if (profunda || Date.now()-x.t0 > 180) chega(completa);
+    }
+  });
   // Interrompida também vale: o que já foi calculado não se perde.
-  if (completa) guardadas.guarda(c.arv, n, { ...completa, ms: b && T ? T : Date.now() - completa.t0 });
-  if (b?.nps && T >= 2000) { cfg.nps = b.nps; salvaCfg(); }
+  if (!ameaca && completa) guardadas.guarda(c.arv, n, { ...completa, ms: b && T ? T : Date.now() - completa.t0 });
   if (b && atual()) {
-    chega(b, true);
+    if (completa) chega(completa, true);
     S.vivo = null;
     pintaMotor();
   }
@@ -325,8 +346,10 @@ function pintaLados() {
       + (jogo?.relogio ? `<time data-relogio="${cor}">${textoTempo(restante(jogo, cor))}</time>` : '');
   }
 }
-function chanceBarra(cp) {
-  const x = decisivo(cp) ? Math.sign(cp) * (21 - Math.min(10, faltam(cp))) * 100 : Math.max(-1000, Math.min(1000, cp));
+function chanceBarra(cp, pos) {
+  // A altura segue a escala visual do Lichess. As três probabilidades ficam no detalhe.
+  const x = decisivo(cp) ? Math.sign(cp) * (21 - Math.min(10, faltam(cp))) * 100 :
+    Math.max(-1000, Math.min(1000, Math.sign(cp) * Math.round(100 * Math.abs(WDL.posicao(cp,pos).nota))));
   return 1 / (1 + Math.exp(-.00368208 * x));
 }
 let barraP = .5, exibida = .5, quadroBarra = 0, anterior = 0;
@@ -343,15 +366,17 @@ function pintaMotor() {
   const emJogo = S.aba === 'jogar' && !S.j.fim, ve = !S.tenta && !S.edit && !lendo() && (emJogo ? S.j.ajuda : S.aba === 'puzzles' ? S.p && S.p.estado === 'fim' : true);
   const alerta = cfg.ameaca && temAnalise() && cfg.motorOn && !f && !S.rev && !emRevisao();
   const perigo = alerta && S.ameacaDe === n && S.ameaca;
-  let v = ve && n && n.av && !f ? { ...n.av, linhas: n.av.linhas.slice(0, cfg.linhas) } : null;
-  const cp = f ? f.vence * 21000 : n ? n.cp : undefined, tem = !!ve && cp !== undefined, mostra = tem || (!!ve && quer()), barra = $('#barra');
+  let v = ve && n && n.av && !f ? { ...n.av, linhas: n.av.linhas.concat(n.av.extras || []).slice(0, cfg.linhas) } : null;
+  const cp = f ? f.vence * 21000 : n ? notaExibida(n) : undefined, tem = !!ve && cp !== undefined, mostra = tem || (!!ve && quer()), barra = $('#barra');
   barra.classList.toggle('sumida', !!(emJogo || S.edit || lendo())); barra.classList.toggle('desligada', !mostra); barra.classList.toggle('virada', cfg.virado);
-  // Sem nota ainda, a barra fica onde estava em vez de voltar ao meio.
+  // Sem nota ainda, manter a altura, sem atribuir o número antigo à posição nova.
   const madura = tem && (f || emRevisao() || !n.av || n.av.linhas[0].d >= 12 || Date.now() - n.av.t0 >= 700);
-  if (madura) barraP = f ? (f.vence + 1) / 2 : chanceBarra(cp);
+  if (madura) barraP = f ? (f.vence + 1) / 2 : chanceBarra(cp,n.pos);
   if (!quadroBarra && exibida !== barraP) quadroBarra = requestAnimationFrame(desliza);
   const p = barraP, ganha = p >= .5, nota = $('#barra-nota');
-  if (madura || !mostra) nota.textContent = tem && !f ? (decisivo(cp) ? vitoria(cp) : (Math.abs(cp) / 100).toFixed(1).replace('.', ',')) : '';
+  nota.textContent = madura && !f ? (decisivo(cp) ? vitoria(cp) : Math.abs(WDL.posicao(cp,n.pos).nota).toFixed(1).replace('.', ',')) : '';
+  barra.title = f ? textoFim(f) : madura ? fmtLongo(cp,n.pos) : mostra ? 'Calculando…' : '';
+  barra.setAttribute('aria-label', barra.title || 'Sem avaliação');
   nota.style.cssText = `${ganha === !cfg.virado ? 'bottom' : 'top'}:2px;color:${ganha ? '#23262B' : '#F7F4EA'}`;
 
   const s = [], ligadas = ve && (emJogo || cfg.setas);
@@ -376,7 +401,7 @@ function pintaMotor() {
   tab.setas = S.tenta ? [] : emRevisao() ? setasRevisao(n) : s; if (!tab.animando) tab.pintaSetas();
 
   const celula = $('.aqui small');
-  if (celula && n?.cp != null && celula.textContent !== fmt(n.cp)) celula.textContent = fmt(n.cp);
+  if (celula && n && cp != null && !f && celula.textContent !== fmt(cp,n.pos)) celula.textContent = fmt(cp,n.pos);
   const e = $('#linhas'); if (!e) return;
   e.closest('.motor').classList.toggle('alerta', alerta);
   $('.motor-topo strong').textContent = alerta ? 'Ameaça' : 'Soberana';
@@ -389,17 +414,20 @@ function pintaMotor() {
   const id = vivo && !longa && cfg.tempo ? `${S.vivo.t0}/${cfg.tempo}` : '';
   if (pg.dataset.id !== id) { pg.dataset.id = id; pg.style.animation = id ? `enche ${cfg.tempo}s linear ${S.vivo.t0 - Date.now()}ms both` : 'none'; }
   pg.style.opacity = vivo || v ? 1 : 0;
+  const posNota = v?.pos || n?.pos;
+  $('#motor-nota').title = v ? fmtLongo(v.linhas[0].cp,posNota) : '';
   if (f) { e.innerHTML = `<p>${esc(textoFim(f))}</p>`; info.textContent = $('#motor-nota').textContent = ''; return; }
-  $('#motor-nota').textContent = v ? fmt(v.linhas[0].cp) : '';
-  const ritmo = v?.nps ? ((v.nps / 1e6).toFixed(1).replace('.', ',') + ' M posições/s') : v?.salva === 'pronta' ? 'Pronta' : 'Salva';
+  $('#motor-nota').textContent = v ? fmt(v.linhas[0].cp,posNota) : '';
+  const ritmo = v?.nps ? ((v.nps / 1e6).toFixed(1).replace('.', ',') + ' M posições/s') :
+    S.vivo?.n === n ? 'Calculando' + (S.vivo.d ? ' ' + S.vivo.d : '…') : v?.salva === 'pronta' ? 'Pronta' : 'Salva';
   info.title = !v?.salva || v.nps ? '' : v.salva === 'pronta' ? 'Análise feita antes e incluída no programa' : 'Análise feita antes neste computador';
   const progresso = longa && S.vivo.d ? `busca ${S.vivo.d}/${alvoDe(n?.pos)}` : 'até ' + alvoDe(n?.pos);
   info.textContent = v ? `Profundidade ${v.linhas[0].d} · ${longa ? progresso : ritmo}` : '';
   if (perigo?.semLance) { e.textContent = 'O adversário não teria lance.'; return; }
   if (!v) { e.innerHTML = `<p class="fraco">${!motor.ligado ? 'Engine desligada.' : S.rev ? 'Analisando lance por lance.' : quer() ? 'Calculando' : 'Engine pausada. Ligue para ver notas e setas.'}</p>`; return; }
-  if (e.querySelector("[data-pv]:hover,[data-pv]:focus-visible") && e.exibida && e.exibida.alerta === alerta && e.exibida.n === n) return;
+  if (vivo && e.querySelector("[data-pv]:hover,[data-pv]:focus-visible") && e.exibida && e.exibida.alerta === alerta && e.exibida.n === n) return;
   e.exibida = { n, alerta, pos: v.pos || n.pos, linhas: v.linhas };
-  e.innerHTML = v.linhas.map((l, i) => `<div class="pv"><b class="${l.cp < 0 ? 'preta' : ''}" title="${esc(fmtLongo(l.cp))}">${fmt(l.cp)}</b><div>${l.pv.slice(0, 14).map((m, k) => `<a tabindex="0" role="button" data-pv="${i},${k}">${esc(m)}</a>`).join('')}</div></div>`).join('');
+  e.innerHTML = v.linhas.map((l, i) => `<div class="pv"><b class="${l.cp < 0 ? 'preta' : ''}" title="${esc(fmtLongo(l.cp,posNota))}">${fmt(l.cp,posNota)}</b><div>${l.d < v.linhas[0].d ? 'Prof. '+l.d+' · ' : ''}${l.pv.slice(0, 14).map((m, k) => `<a tabindex="0" role="button" data-pv="${i},${k}">${esc(m)}</a>`).join('')}</div></div>`).join('');
 }
 const textoFim = (f) => (f.motivo === 'tempo esgotado' ? COR[f.vence] + ' venceram por tempo esgotado.' : f.vence ? `${COR[f.vence]} venceram: ${COR[-f.vence].toLowerCase()} ${f.motivo === 'sem peças' ? 'ficaram sem peças' : 'ficaram sem lances'}.` : `Empate: ${f.motivo}.`);
 
@@ -421,8 +449,8 @@ function painelJogar(P) {
     return;
   }
   P.innerHTML = `<div class="cartao jogo-atual">${j.fim ? `<h2>${j.fim.vence ? (j.fim.vence === j.eu ? 'Você venceu' : 'A Soberana venceu') : 'Empate'}</h2><p>${esc(j.fim.motivo === 'desistência' ? 'Você desistiu.' : textoFim(j.fim))}</p>
-      <div class="botoes"><button class="forte" data-acao="revisa-partida" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>Revisar partida</button><button data-acao="comeca">Jogar de novo</button><button data-acao="gif" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>GIF ou vídeo</button><button data-acao="nova">Mudar nível</button></div>`
-    : `<h2>${j.pensando ? 'A Soberana está pensando' : 'Sua vez'}</h2><div class="botoes"><button data-acao="dica" ${j.pensando ? 'disabled' : ''}>Dica</button><button data-acao="desfaz" ${!j.relogio && caminho(j.ponta).some((x) => x.pai && x.pai.pos.vez === j.eu) ? '' : 'disabled'}>Voltar lance</button><button data-acao="desiste">Desistir</button></div>`}</div>
+      <div class="botoes"><button class="forte" data-acao="revisa-partida" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>Revisar partida</button>${botaoDesfaz(j)}<button data-acao="comeca">Jogar de novo</button><button data-acao="gif" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>GIF ou vídeo</button><button data-acao="nova">Mudar nível</button></div>`
+    : `<h2>${j.pensando ? 'A Soberana está pensando' : 'Sua vez'}</h2><div class="botoes"><button data-acao="dica" ${j.pensando ? 'disabled' : ''}>Dica</button>${botaoDesfaz(j)}<button data-acao="desiste">Desistir</button></div>`}</div>
     ${j.fim ? `${htmlMotor()}` : ''}
     ${htmlPartida(j.arv, 'Os lances aparecem aqui.')}`;
 }
@@ -477,14 +505,24 @@ function fecha(j, f = acabou(j.ponta)) {
   g.unshift({ r: f.vence ? (f.vence === j.eu ? 'Vitória' : 'Derrota') : 'Empate', n: NIVEIS[j.nivel].n, d: hoje.toLocaleDateString('pt-BR'), eu: j.eu, t: pdn(j.arv) });
   dado('partidas', g.slice(0, 200));
 }
-async function lanceHumano(m, livre) {
+// Somente as jogadas criadas à mão podem ser removidas por Ctrl+Z.
+const edicoes = new WeakMap();
+async function lanceHumano(m, livre, automatico = false) {
   S.dica = null;
   if (S.tenta) return tentativa(m, livre);
   if (S.aba === 'puzzles') return lancePuzzle(m, livre);
-  if (S.aba === 'jogar' && !registraTempo(S.j)) return;
-  const novo = () => joga(agora(), m);
-  if (emAnalise()) return lendo() ? lanceNaLeitura(m, livre) : vai(novo(), { livre, jogado: true });
-  const j = S.j, n = j.ponta = novo(); fecha(j); j.pensando = !j.fim;
+  if (emAnalise()) {
+    if (lendo()) return lanceNaLeitura(m, livre);
+    const pai = agora(), total = pai.filhos.length, n = joga(pai, m);
+    if (pai.filhos.length > total) edicoes.set(n, { automatico });
+    return vai(n, { livre, jogado: true });
+  }
+  const j = S.j, r = j.relogio, cor = j.eu;
+  const tempo = r && { ...r, [cor]: restante(j, cor), iniciou: { ...r.iniciou } };
+  if (!registraTempo(j)) return;
+  const n = j.ponta = joga(j.ponta, m);
+  if (!automatico) n.decisao = { tempo };
+  fecha(j); j.pensando = !j.fim;
   await vai(n, { livre });
   if (!j.fim && S.j === j && j.ponta === n) vezDaEngine();
 }
@@ -492,11 +530,43 @@ async function dica() {
   const c = ctx(), n = agora(), b = await motor.busca(posUci(c.arv, n), { go: 'movetime 900' }), m = b && b.melhor && Regras.acha(n.pos, b.melhor);
   if (m && agora() === n) { S.dica = { n, cam: m.cam }; pintaMotor(); }
 }
+function ultimaDecisao(j) {
+  for (let n = j.ponta; n; n = n.pai) if (n.decisao) return n;
+}
+function botaoDesfaz(j) {
+  return `<button data-acao="desfaz" title="Desfazer sua última jogada e a resposta (Ctrl+Z)" ${ultimaDecisao(j) ? '' : 'disabled'}>Voltar lance</button>`;
+}
 function desfaz() {
-  const j = S.j; if (j.relogio) return; motor.para(); j.pensando = false; let n = j.ponta;
-  do n = n.pai || n; while (n.pai && (n.pos.vez !== j.eu || (cfg.unico && Regras.lances(n.pos).length === 1)));
-  n.filhos = []; j.ponta = j.arv.atual = n; S.vivo = S.dica = null; pinta();
-  if (n.pos.vez !== j.eu) vezDaEngine(); else pensa();
+  if (S.edit || S.rev || S.tenta || lendo()) return;
+  if (tab.sel?.cam.length > 1) return pinta();
+  if (emAnalise()) {
+    let n = agora();
+    if (!n?.pai) return;
+    // Preserva linhas importadas, variações e anotações. Nesse caso, apenas recua.
+    if (n.filhos.length) return vai(n.pai);
+    while (edicoes.has(n) && !escreveNotas(n)) {
+      const pai = n.pai;
+      pai.filhos = pai.filhos.filter(x => x !== n);
+      if (!edicoes.get(n).automatico || pai.filhos.length) return vai(pai);
+      n = pai;
+    }
+    return vai(n === agora() ? n.pai : n);
+  }
+  const j = S.j;
+  if (S.aba !== 'jogar' || !j?.ponta) return;
+  const lance = ultimaDecisao(j);
+  if (!lance) return;
+  motor.para();
+  j.pensando = false;
+  j.fim = null;
+  delete j.arv.cab.Result;
+  delete j.arv.cab.Termination;
+  // Retoma o tempo imediatamente anterior ao lance, sem acumular incrementos.
+  j.relogio = lance.decisao.tempo;
+  if (j.relogio?.desde) j.relogio.desde = Date.now();
+  const n = lance.pai;
+  n.filhos = []; j.ponta = j.arv.atual = n; S.vivo = S.dica = null;
+  pinta(); pensa();
 }
 
 // ---------- analisar ----------
@@ -504,14 +574,14 @@ const IC = (d) => `<svg class="ic" viewBox="0 0 24 24">${d}</svg>`;
 const htmlMotor = () => `<div class="cartao motor"><div class="motor-topo"><button class="liga" data-acao="motor" aria-pressed="${cfg.motorOn}" title="${cfg.motorOn ? 'Pausar' : 'Ligar'} a engine (Espaço)" aria-label="${cfg.motorOn ? 'Pausar' : 'Ligar'} a engine">${IC(cfg.motorOn ? '<path d="M9 6v12M15 6v12" stroke-width="3"/>' : '<path d="M8 5l11 7-11 7z" fill="currentColor"/>')}</button>${ROSTO}<div><strong>Soberana</strong><div class="dados-motor"><button data-acao="aprofundar" id="aprofundar" hidden></button><span class="fraco" id="motor-info"></span></div></div><output id="motor-nota"></output></div><div class="prog"><i></i></div><div id="linhas" style="min-height:${cfg.linhas * 40}px"></div>
   <div class="motor-pe"><label for="tempo">Tempo por lance</label>${seletor('tempo', [2, 5, 8, 15, 30, 60, 0], cfg.tempo)}<span class="vao"></span>Linhas <button class="mini" data-acao="menos" aria-label="Menos linhas" ${cfg.linhas < 2 ? 'disabled' : ''}>−</button><b>${cfg.linhas}</b><button class="mini" data-acao="mais" aria-label="Mais linhas" ${cfg.linhas > 4 ? 'disabled' : ''}>+</button></div></div>`;
 function seletor(id, l, v) { return `<select id="${id}">${l.map((x) => `<option value="${x}" ${x === v ? 'selected' : ''}>${x ? x + ' s' : 'sem limite'}</option>`).join('')}</select>`; }
-const FERR = [['abre', 'Abrir PDN', '<path d="M3 18V6h6l2 2h10v10z"/>'], ['salva', 'Salvar PDN', '<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/>'], ['gif', 'Salvar GIF ou vídeo da partida', '<path d="M4 5h16v14H4zM10 9l5 3-5 3z"/>'], ['cola', 'Colar partida ou posição', '<path d="M8 5H5v16h14V5h-3M9 3h6v4H9z"/>'], ['copia', 'Copiar posição (FEN)', '<path d="M9 9h11v12H9zM5 15H4V3h11v2"/>'], ['monta', 'Montar posição', '<path d="M4 20l1-5L16 4l4 4L9 19z"/>'], ['apaga', 'Apagar deste lance em diante', '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>'], ['estuda', 'Guardar em um estudo', '<path d="M5 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM13 6a2 2 0 0 1 2-2h5v14h-5a2 2 0 0 0-2 2"/>'], ['zera', 'Nova análise', '<path d="M12 5v14M5 12h14"/>']];
+const FERR = [['desfaz', 'Voltar lance (Ctrl+Z)', '<path d="M9 5 3 11l6 6M4 11h10a7 7 0 0 1 7 7"/>'], ['abre', 'Abrir PDN', '<path d="M3 18V6h6l2 2h10v10z"/>'], ['salva', 'Salvar PDN', '<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/>'], ['gif', 'Salvar GIF ou vídeo da partida', '<path d="M4 5h16v14H4zM10 9l5 3-5 3z"/>'], ['cola', 'Colar partida ou posição', '<path d="M8 5H5v16h14V5h-3M9 3h6v4H9z"/>'], ['copia', 'Copiar posição (FEN)', '<path d="M9 9h11v12H9zM5 15H4V3h11v2"/>'], ['monta', 'Montar posição', '<path d="M4 20l1-5L16 4l4 4L9 19z"/>'], ['apaga', 'Apagar deste lance em diante', '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>'], ['estuda', 'Guardar em um estudo', '<path d="M5 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM13 6a2 2 0 0 1 2-2h5v14h-5a2 2 0 0 0-2 2"/>'], ['zera', 'Nova análise', '<path d="M12 5v14M5 12h14"/>']];
 // Torneios do Lidraughts podem sortear a posição inicial: 12 pedras de cada lado, fora do lugar de sempre.
 const sorteada = (a) => a.base && !a.base.includes('K') && a.base.split(',').length === 23 && a.base.slice(2) !== INICIAL.slice(2);
 const INICIAL = Regras.fen(Regras.inicial());
 const htmlPartida = (a, vazio, ferr = '') => `<div class="cartao partida ${ferr ? '' : 'so'}">${ferr}<div class="cresce">${sorteada(a) ? '<p class="sorteada"><b>Começo sorteado.</b> Em alguns torneios, a posição inicial é sorteada. Esta partida já começou assim.</p>' : ''}${a.raiz.filhos.length ? htmlLances(a) : `<p class="fraco">${vazio}</p>`}</div></div>`;
 function painelAnalisar(P) {
   const a = S.a.arv;
-  const r = S.rev, v = S.a.resumo, rel = cfg.guia === 'relatorio' || r, off = { apaga: !a.atual.pai || r, monta: r, estuda: r };
+  const r = S.rev, v = S.a.resumo, rel = cfg.guia === 'relatorio' || r, off = { desfaz: !a.atual.pai || r || S.tenta, apaga: !a.atual.pai || r, monta: r, estuda: r };
   const ferr = `<div class="ferr">${FERR.map(([k, t, d]) => `<button data-acao="${k}" title="${t}" aria-label="${t}" ${off[k] ? 'disabled' : ''}>${IC(d)}</button>`).join('')}</div>`;
   P.innerHTML = `<div class="guias" role="tablist"><button role="tab" data-guia="analise" aria-selected="${!rel}">Análise</button><button role="tab" data-guia="relatorio" aria-selected="${!!rel}">Relatório</button></div>
     ${!rel ? htmlMotor() : htmlRelatorio(a)}
@@ -827,7 +897,15 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'com-setas') { cfg.ajuda = e.target.checked; salvaCfg(); }
 });
 document.addEventListener('keydown', (e) => {
-  if ($('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('input, textarea, select')) return;
+  if ($('dialog[open]') || e.altKey || e.target.isContentEditable || e.target.matches('input, textarea, select')) return;
+  if (e.key === 'Escape' && tab.sel && !S.edit) { e.preventDefault(); pinta(); return; }
+  if (e.ctrlKey || e.metaKey) {
+    if (!e.shiftKey && e.key.toLowerCase() === 'z' && (emAnalise() || S.aba === 'jogar')) {
+      e.preventDefault();
+      if (!e.repeat) desfaz();
+    }
+    return;
+  }
   const k = { ArrowLeft: 'volta', ArrowRight: 'avanca', ArrowUp: 'inicio', ArrowDown: 'final', f: 'gira', s: 'setas', t: 'ameaca' }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (k) { e.preventDefault(); ACAO[k](); } else if (e.key === ' ' && !e.target.matches('button')) { e.preventDefault(); ACAO.motor(); }
 });

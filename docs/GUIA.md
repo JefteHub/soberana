@@ -28,7 +28,7 @@ Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa
 
 ## 1. Instalar
 
-**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.5.2_x64-setup.exe`. É um arquivo só, com tudo dentro.
+**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.5.3_x64-setup.exe`. É um arquivo só, com tudo dentro.
 
 **Passo 2. Abra o arquivo.** Ele fica na sua pasta Downloads.
 
@@ -45,7 +45,7 @@ Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa
 
 ### Prefere não instalar?
 
-1. Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), baixe `Soberana_0.5.2_sem_instalar.zip`.
+1. Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), baixe `Soberana_0.5.3_sem_instalar.zip`.
 2. Clique no arquivo com o botão direito e escolha **Extrair tudo**. Não precisa de WinRAR.
 3. Abra a pasta `Soberana` e dê dois cliques em `Soberana.exe`.
 
@@ -72,7 +72,7 @@ A barra da esquerda leva a cada parte do programa: Jogar, Analisar, Puzzles, Est
 3. Se quiser, ligue o relógio.
 4. Clique em **Começar partida**.
 
-Para mover, arraste a pedra ou clique nela e depois na casa. Durante a partida você pode pedir uma **Dica** ou **Voltar lance**. Voltar lance não funciona com o relógio ligado.
+Para mover, arraste a pedra ou clique nela e depois na casa. Durante a partida você pode pedir uma **Dica** ou **Voltar lance**. Use **Voltar lance** ou **Ctrl+Z** mesmo com o relógio ligado. A Soberana volta à sua última decisão e restaura o tempo anterior à jogada. Funciona também se a partida acabou de terminar.
 
 No fim, clique em **Revisar partida** para ver onde o jogo foi decidido.
 
@@ -111,7 +111,9 @@ Em **Analisar**, a Soberana mostra os melhores lances com setas no tabuleiro e a
 
 ![Análise](../assets/programa-analise.png)
 
-- A nota é sempre do ponto de vista das brancas: **+1,00** quer dizer que as brancas estão melhor por cerca de uma pedra, e **−1,00** que são as pretas.
+- A nota é do ponto de vista das brancas. **+1,00** indica cerca de 50% de vitória das brancas no modelo da Soberana. **−1,00** indica o mesmo para as pretas. A referência são partidas da própria Soberana com 20 mil nós por lance. A frequência real pode variar.
+- A altura da barra mostra a vantagem. Passe o mouse sobre ela para ver as estimativas de vitória de cada lado e de empate. Na revisão, o empate vale meio ponto para calcular a perda de cada lance.
+- Para corrigir uma jogada na análise, use **Ctrl+Z** ou o botão **Voltar lance**. A continuação original de uma partida importada fica preservada. Para cancelar uma captura em andamento, pressione **Esc**.
 - **V** quer dizer vitória certa. **V5** é vitória em 5 lances. Só **V** quer dizer que a vitória é certa, mas a Soberana ainda não contou os lances.
 - Em **Linhas**, escolha quantos lances ela compara.
 - Para mandar a partida a alguém, clique em **Salvar GIF ou vídeo da partida**. No WhatsApp, use o vídeo. Para mostrar só um golpe, vá até o lance e marque **Só a partir do lance atual**.
