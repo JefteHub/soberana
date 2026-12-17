@@ -33,8 +33,8 @@ class Tabuleiro {
   mostra(pos, ultimo = null, animando = false, cl = null) { this.cl = ultimo && cl; this.anim++; this.animando = animando; this.pos = pos; this.ultimo = ultimo; this.sel = null; this.arrasta = null; this.minhas = []; this.rascunho = null; this.pinta(); }
 
   // Mostra o lance saindo de "antes" e termina em "depois".
-  async anima(antes, m, depois) {
-    this.mostra(antes, null, true);
+  async anima(antes, m, depois, cl = null) {
+    this.mostra(antes, cl ? m : null, true, cl);
     const id = this.anim, el = this.g.pecas.querySelector(`[data-s="${m.cam[0]}"]`);
     if (el && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.g.pecas.append(el);
@@ -43,7 +43,7 @@ class Tabuleiro {
       const a = el.animate(q, { duration: ms * (m.cam.length - 1), fill: 'forwards' });
       await Promise.race([a.finished.catch(() => {}), new Promise((r) => setTimeout(r, ms * m.cam.length + 250))]);
     }
-    if (id === this.anim) { this.mostra(depois, m); return true; }
+    if (id === this.anim) { this.mostra(depois, m, false, cl); return true; }
     return false;
   }
 
@@ -69,9 +69,9 @@ class Tabuleiro {
       h += `<g class="peca" opacity="${sel?.cap?.includes(s) ? .32 : 1}" data-s="${s}" style="transform:translate(${x}px,${y}px)">${Tabuleiro.peca(v)}</g>`;
     });
     this.g.pecas.innerHTML = h; h = '';
-    if (this.cl) { // simbolo da revisao no canto da casa de chegada
-      const [x, y] = this.xy(this.ultimo.cam[this.ultimo.cam.length - 1]), [cor, txt] = SELO[this.cl];
-      h += `<g pointer-events="none"><circle cx="${Math.min(x + 40, 778)}" cy="${Math.max(y - 40, 22)}" r="21" fill="${cor}"/><text class="selo" x="${Math.min(x + 40, 778)}" y="${Math.max(y - 40, 22) + 9}">${txt}</text></g>`;
+    if (this.cl && !this.animando) { // simbolo da revisao no canto da casa de chegada
+      const [x, y] = this.xy(this.ultimo.cam.at(-1));
+      h += `<g pointer-events="none" transform="translate(${Math.min(x+40,778)} ${Math.max(y-40,22)})">${desenhoSelo(this.cl)}</g>`;
     }
     this.g.selos.innerHTML = h;
     this.pintaSetas();

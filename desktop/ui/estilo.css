@@ -367,3 +367,15 @@ body.resolvendo {
 .aberturas:has([aria-expanded=false]) .nomes-abertura button:nth-child(n+10),
 .aberturas:has([aria-expanded=false]) .pares button:nth-child(n+7) {display:none}
 .aberturas>button {margin:8px auto 0;font-size:14px;color:var(--fraco)}
+.ult.l {fill:#bf9658;opacity:.55}
+.ult.u {fill:#558ee9;opacity:.53}
+.ult.f {fill:#9faaba;opacity:.45}
+.ult.m {fill:#9950B3;opacity:.5}
+.nivel-rev,.passo-rev {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nivel-rev {padding:6px 0 3px;border-top:1px solid var(--linha)}
+.nivel-rev b {font-size:16px;font-variant-numeric:tabular-nums}
+.passo-rev {color:var(--fraco);margin-bottom:9px}
+.explicando #barra {visibility:hidden}
+.explicando .treino .fala {min-height:64px}
+.explicando .treino .fala strong {font-size:19px}
+.treino .botoes {flex-wrap:wrap}

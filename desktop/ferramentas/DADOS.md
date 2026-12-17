@@ -4,7 +4,17 @@ O Tauri inclui a pasta `ui` no executável. O instalador distribui a engine, a r
 
 ## Avaliação da P2
 
-O programa guarda os valores originais da busca, inclusive nas análises prontas de `ui/analises.txt`. A revisão usa a expectativa de pontos da P2 (vitória mais meio empate). Se a jogada estiver entre as alternativas da mesma busca, a comparação usa essa avaliação, salvo resolução exata posterior. Para um brilhante, também se exige o critério antigo. O relatório guarda suas notas separadas da análise ao vivo. A interface converte a nota da posição para a escala de `ui/escala.js`. O tempo das análises prontas não desconta segundos da busca local.
+O programa guarda os valores originais da busca, inclusive nas análises prontas de `ui/analises.txt`. A revisão usa a expectativa de pontos da P2 (vitória mais meio empate). Se a jogada estiver entre as alternativas da mesma busca, a comparação usa essa avaliação, salvo resolução exata posterior. O relatório guarda suas notas separadas da análise ao vivo. A interface converte a nota da posição para a escala de `ui/escala.js`. O tempo das análises prontas não desconta segundos da busca local.
+
+## Revisão de partidas
+
+Para um sacrifício direto receber o selo brilhante, a linha precisa demonstrar pelo menos três tempos de entrega na mesma combinação. Cada turno de captura do adversário conta uma vez, mesmo quando ele toma várias peças. A recuperação de material, a promoção de quem entrega ou uma resposta sem captura do adversário encerra a contagem. O contragolpe difícil tem critério próprio.
+
+O selo brilhante exige uma decisão voluntária, perda de até 0,05 ponto esperado e expectativa final de pelo menos 0,45. Uma alternativa sem sacrifício avaliada em 0,95 ou mais impede o selo. A entrega é verificada a partir do próprio lance. Em cada captura obrigatória, os dois lados escolhem o melhor saldo material. Uma dama conta como três pedras apenas nessa verificação. A outra possibilidade é permitir uma combinação adversária e encontrar uma resposta entre várias que recupere o material. O programa examina as variantes disponíveis na revisão. Pode deixar de reconhecer uma ideia que ficou fora delas. Cada lance é julgado separadamente.
+
+Rode `node ferramentas/teste_tatica.js` para conferir os exemplos e `py -3.11 ferramentas/teste_revisao.py` para conferir as telas. Com a amostra local em `fotos/revisao/amostra.jsonl`, use `node ferramentas/confere_tatica.js --mostrar` para inspecionar as variantes e `node ferramentas/ajusta_nivel.js` para ajustar o desempenho. A regressão prevê o rating do jogador a partir das decisões dessa partida. Para validar, separamos partidas pelo identificador e excluímos do treino os jogadores presentes no teste. O erro médio compara a estimativa arredondada com o rating registrado. A escala é uma aproximação e tem pouca cobertura nos extremos. Abaixo de oito decisões por lado, omitimos o número daquele lado.
+
+O comando `node ferramentas/gera_teoria.js` reúne sequências de até 24 meios-lances jogadas por pelo menos 20 jogadores distintos no banco local e prefixos das aberturas cadastradas. Só a revisão consulta esse arquivo.
 
 Para reproduzir a calibração, use a pasta `desktop` com a rede P2, a base de quatro peças, o arquivo local `SoberanaData/starts_lidraughts.txt` e as aberturas de quatro meios-lances do projeto. Os seis processos de prioridade baixa gravam em `fotos/wdl` e recusam sobrescrever lotes. Para conferir um lote existente, comece pelo segundo comando.
 

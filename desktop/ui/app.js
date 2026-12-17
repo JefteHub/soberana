@@ -163,7 +163,7 @@ const daVezDaPartida = async () => { while (S.j && S.j.pensando) await espera(60
 const tab = new Tabuleiro($('#tab'), { lances: () => (podeJogar() ? Regras.lances(agora().pos) : []), aoJogar: lanceHumano, aoBloquear: avisa, aoPintar: pintaCasa, aoDesenhar: guardaDesenho });
 
 function podeJogar() {
-  const n = agora(); if (!n || S.edit || S.rev || tab.animando) return false;
+  const n = agora(); if (!n || S.edit || S.rev || S.explicando || tab.animando) return false;
   if (S.tenta) return n === S.tenta.de && !S.tenta.confere && !S.tenta.feito;
   if (S.aba === 'jogar') return !S.j.fim && n === S.j.ponta && n.pos.vez === S.j.eu;
   if (S.aba === 'puzzles') return S.p.estado === 'vez' && n === S.p.ponta;
@@ -188,6 +188,7 @@ function som(cap) { // batida de madeira sintetizada
 
 // Vai para um no; anima quando ele vem logo depois do que esta na tela.
 async function vai(n, { livre = false, jogado = false } = {}) {
+  if (S.explicando) encerraExplicacao(false);
   const c = ctx(), antes = c.arv.atual; c.arv.atual = n; S.vivo = null;
   if (S.aba === 'analisar' && !S.tenta) {
     if (S.a.resumo && ultimo(c.arv.raiz) !== S.a.resumo.L.at(-1)) {
@@ -198,7 +199,7 @@ async function vai(n, { livre = false, jogado = false } = {}) {
   }
   if (S.aba === 'estudos') guardaCap();
   if (n !== antes && n.m) som(n.m.cap.length);
-  if (n.pai === antes && !livre) { tab.setas = []; pinta(false); if (!await tab.anima(antes.pos, n.m, n.pos) || agora() !== n) return; }
+  if (n.pai === antes && !livre) { tab.setas = []; pinta(false); if (!await tab.anima(antes.pos, n.m, n.pos, emRevisao() && !S.tenta ? n.cl : null) || agora() !== n) return; }
   pinta();
   if (!jogaUnico(jogado)) pensa();
 }
@@ -300,6 +301,7 @@ async function pensa(profunda = false) {
 }
 // ---------- pintura ----------
 function pinta(tabuleiro = true) {
+  if (S.explicando) encerraExplicacao(false);
   oculta(); nos.clear();
   const pag = S.aba === 'puzzles' && S.temas, paginas = ['busca', 'perfil', 'sobre'].includes(S.aba) || (S.aba === 'estudos' && !S.e.arv);
   $('#pagina').hidden = !paginas; if (!paginas) $('#pagina').textContent = '';
@@ -898,6 +900,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if ($('dialog[open]') || e.altKey || e.target.isContentEditable || e.target.matches('input, textarea, select')) return;
+  if (e.key === 'Escape' && S.explicando) return encerraExplicacao();
   if (e.key === 'Escape' && tab.sel && !S.edit) { e.preventDefault(); pinta(); return; }
   if (e.ctrlKey || e.metaKey) {
     if (!e.shiftKey && e.key.toLowerCase() === 'z' && (emAnalise() || S.aba === 'jogar')) {

@@ -1,13 +1,21 @@
 'use strict';
 // Revisao da partida: classifica cada lance pela perda de pontos esperados e explica o que aconteceu.
+const tatica = taticaRevisao(Regras);
 const SELO = {
+  l: ['#93734F',''],
   b: ['#1098AD','!!'], u: ['#476AB1','!'], t: ['#38834D','★'],
   o: ['#527254','✓'], f: ['#606875','→'], i: ['#B58700','?!'], m: ['#9950B3','×'],
   e: ['#D6520C','?'], g: ['#CF3038','??']
 };
-const TIPO = { b: 'Brilhante', u: 'Excelente', t: 'Melhor lance', o: 'Bom', f: 'Forçado', i: 'Imprecisão', m: 'Chance perdida', e: 'Erro', g: 'Erro grave' };
-const FRASE = { b: 'é brilhante', u: 'é excelente', t: 'é o melhor lance', o: 'é um bom lance', f: 'era forçado', i: 'é uma imprecisão', m: 'perde uma chance', e: 'é um erro', g: 'é um erro grave' };
-const selo = (k) => (SELO[k] ? `<svg class="selinho" viewBox="-22 -22 44 44" aria-hidden="true"><circle r="21" fill="${SELO[k][0]}"/><text class="selo" y="9">${SELO[k][1]}</text></svg>` : '<i class="selinho"></i>');
+const TIPO = { l: 'Teórico', b: 'Brilhante', u: 'Excelente', t: 'Melhor lance', o: 'Bom', f: 'Forçado', i: 'Imprecisão', m: 'Chance perdida', e: 'Erro', g: 'Erro grave' };
+const FRASE = { l: 'é teórico', b: 'é brilhante', u: 'é excelente', t: 'é o melhor lance', o: 'é um bom lance', f: 'era forçado', i: 'é uma imprecisão', m: 'perde uma chance', e: 'é um erro', g: 'é um erro grave' };
+function desenhoSelo(k) {
+  const simbolo=k==='l'
+    ? '<path class="livro" fill="white" d="M-14-10Q-7-12-1-8V12Q-7 8-14 10ZM14-10Q7-12 1-8V12Q7 8 14 10Z"/>'
+    : `<text class="selo" y="9">${SELO[k][1]}</text>`;
+  return `<circle r="21" fill="${SELO[k][0]}"/>${simbolo}`;
+}
+const selo = (k) => SELO[k] ? `<svg class="selinho" viewBox="-22 -22 44 44" aria-hidden="true">${desenhoSelo(k)}</svg>` : '<i class="selinho"></i>';
 const quantas = (n) => (n === 1 ? 'uma peça' : n === 2 ? 'duas peças' : n === 3 ? 'três peças' : n + ' peças');
 const ASCOR = { 1: 'as brancas', '-1': 'as pretas' };
 const emRevisao = () => S.aba === 'analisar' && cfg.guia === 'relatorio' && !!S.a.resumo && !S.rev && S.a.resumo.L.includes(S.a.arv.atual);
@@ -51,31 +59,34 @@ function valorRevisao(cp, pos) {
   return p.vitoria + p.empate / 2;
 }
 function resume(arv, L, q, eu) {
-  const zero = () => ({ ...Object.fromEntries(Object.keys(TIPO).map((k) => [k, 0])), n: 0, ac: [] }), cont = { 1: zero(), '-1': zero() }, meus = [];
+  const zero = () => ({ ...Object.fromEntries(Object.keys(TIPO).map((k) => [k, 0])), n: 0, ac: [], decisoes: [] }), cont = { 1: zero(), '-1': zero() }, meus = [];
+  let codigo = arv.base ? null : '', sequencia = '';
   let antes = 0; // perda do lance anterior (do adversario)
   for (let i = 1; i < L.length; i++) {
-    const n = L[i], a = L[i - 1], x = q[i - 1], k = a.pos.vez, t = pecas(a.pos), c = cont[k], ls = Regras.lances(a.pos); n.cl = null; n.rv = null;
-    if (!x.l) { antes = 0; continue; }
+    const n = L[i], a = L[i - 1], x = q[i - 1], k = a.pos.vez, c = cont[k], ls = Regras.lances(a.pos); n.cl = null; n.rv = null;
+    const indice = ls.findIndex(m=>Regras.nota(m)===n.txt);
+    codigo = codigo!==null && indice>=0 && i<=24 ? codigo+String.fromCharCode(40+indice) : null;
+    sequencia += (i===1?'':' ')+n.txt;
+    const teoria = codigo!==null && Object.hasOwn(TEORIA,codigo);
+    if (!x.l?.[0]) { antes = 0; continue; }
     const pt = cp => valorRevisao(cp*k,a.pos), jogada = x.l.find(l=>l.pv[0]===n.txt);
     const topo = jogada===x.l[0], A = pt(x.cp);
     // Compare alternativas da mesma busca. Uma resolução exata posterior tem precedência.
     const B = topo ? A : jogada && !decisivo(q[i].cp) && !acabou(n)
       ? pt(jogada.cp) : valorRevisao(q[i].cp*k,n.pos);
     const perda = Math.max(0,A-B);
-    const premio = (p, inicio, fim) => especialLance(a.pos,n,x.l.map(l=>({...l,p:p(l.cp)})),
-      { A:inicio, B:fim, perda:Math.max(0,inicio-fim), antes, legais:ls.length });
-    let especial = premio(pt,A,B);
-    if (especial==='b') {
-      // Um brilhante ainda precisa passar pelo critério anterior de sacrifício.
-      const original = cp => pontos(cp*k,t);
-      if (premio(original,original(x.cp),original(topo?x.cp:q[i].cp))!=='b') especial=null;
-    }
-    const tipo = ls.length < 2 ? 'f' : perda >= .1 && antes >= .1 && B >= .45 ? 'm' : perda > .2 ? 'g' : perda > .1 ? 'e' : perda > .05 ? 'i'
-      : especial || (topo ? 't' : 'o');
+    const alternativas=x.l.map(l=>({...l,p:pt(l.cp)}));
+    const respostas=q[i].l || [];
+    const prova=ls.length>1 && !acabou(n) ? tatica.brilhante(a.pos,n.m,alternativas,respostas,A,B) : null;
+    const especial=excelente(n,alternativas,A,B,perda,antes);
+    const tipo = ls.length < 2 ? 'f' : prova ? 'b' : perda >= .1 && antes >= .1 && B >= .45 ? 'm' : perda > .2 ? 'g' : perda > .1 ? 'e' : perda > .05 ? 'i'
+      : teoria ? 'l' : especial || (topo ? 't' : 'o');
     c[tipo]++; antes = perda;
     n.cl = tipo;
-    n.rv = { tipo, A, B, melhor: x.l[0].pv, linha: (x.l.find((l) => l.pv[0] === n.txt) || x.l[0]).pv, sozinho: sozinho(x.l.map((l) => pt(l.cp))), resposta: q[i].l ? q[i].l[0].pv : [], ruim: 'imeg'.includes(tipo) };
+    const outra=alternativas.find(l=>l.pv[0]!==n.txt);
+    n.rv = { tipo, A, B, prova, outra, abertura: teoria ? nomeAbertura(sequencia) : '', pessoas: teoria ? TEORIA[codigo] : 0, melhor: x.l[0].pv, linha: (x.l.find((l) => l.pv[0] === n.txt) || x.l[0]).pv, sozinho: sozinho(x.l.map((l) => pt(l.cp))), resposta: q[i].l?.[0]?.pv || [], ruim: 'imeg'.includes(tipo) };
     if (tipo === 'f') continue; // lance forcado nao conta na precisao
+    c.decisoes.push({topo,teoria,perda,abertura:i<=12,meio:i>12 && pecas(a.pos)>8});
     c.n++;
     c.ac.push(Math.min(100, Math.max(0, 103.1668 * Math.exp(-0.04354 * 100 * perda) - 2.1669))); // formula publica do Lichess
     if (n.rv.ruim) { let u = a; for (const s of n.rv.melhor.slice(0, 7)) { const m = Regras.acha(u.pos, s); if (!m) break; u = joga(u, m); } }
@@ -88,19 +99,14 @@ function resume(arv, L, q, eu) {
   S.a.resumo = { L, cont, porNo: new Map(L.map((n,i)=>[n,q[i].cp])), notas: q.map(x => x.cp), v: q.map((x,i) => chanceBarra(x.cp, L[i].pos)), meus: meus.length };
   guardaAnalise();
 }
-// Brilhante, excelente ou nada. l: até três linhas da engine, com p = chance de quem joga.
-// Não precisa ser o primeiro da engine: vale o melhor ou um quase igual, quando poucos lances servem.
-//   brilhante  entrega duas peças ou mais numa linha longa e sai no lucro, não fica pior e ainda não estava tudo ganho sem isso (perda de até 5%);
-//   excelente  é o único lance bom, ou um de dois que aproveitam o erro que o adversário acabou de cometer.
-const sozinho = (p) => p.filter((v) => p[0] - v <= .05).length === 1;
-function especialLance(pos, n, l, { A, B, perda, antes, legais }) {
-  const minha = l.find((x) => x.pv[0] === n.txt), bons = l.filter((x) => A - x.p <= .05).length, fora = l[bons];
-  if (!minha || perda > .05 || !fora || legais < 2) return null;
-  const queda = A - fora.p, fim = balanco(pos, minha.pv, pos.vez), vence = B >= .8 && B - fora.p >= .3; // vence: o prêmio pode vir depois do que a linha mostra
-  if (!n.m.cap.length && (vence || fim.vence > 0 || fim.s > 0 || fim.coroa > 0) && bons <= 2 && B >= .5 && queda >= .15 && fora.p < .9 && minha.d >= 12 && minha.pv.length >= 6 && sacrificio(pos, minha.pv, vence) >= (vence || fim.vence > 0 ? 2 : 3)) return 'b';
-  return perda <= .02 && queda >= .15 && A >= .35 && !n.m.cap.length && (bons === 1 || (bons === 2 && antes >= .1 && B >= .5)) ? 'u' : null;
+const sozinho = p => p.filter(v=>p[0]-v<=.05).length===1;
+function excelente(n,l,A,B,perda,antes) {
+  const bons=l.filter(x=>A-x.p<=.05).length, fora=l[bons];
+  if (!fora || !l.some(x=>x.pv[0]===n.txt)) return null;
+  return perda<=.02 && A-fora.p>=.15 && A>=.35 && !n.m.cap.length &&
+    (bons===1 || (bons===2 && antes>=.1 && B>=.5)) ? 'u' : null;
 }
-// Quantas pecas o lado que joga entrega, seguindo a linha, antes de recuperar.
+// Usado no perfil para descrever a resposta do adversário.
 function sacrificio(pos, pv, vence = false) {
   const eu = pos.vez; let p = pos, s = 0, pior = 0;
   for (const t of pv.slice(0, 11)) { const m = Regras.acha(p, t); if (!m) break; s += (p.vez === eu ? 1 : -1) * m.cap.length; pior = Math.min(pior, s); p = Regras.aplica(p, m); }
@@ -130,10 +136,25 @@ function explica(n) {
     if (!t) t = `Com empate valendo meio ponto, o aproveitamento esperado cai de ${pc(v.A)} para ${pc(v.B)}. `;
     return t + oMelhor;
   }
-  if (v.tipo === 'b') { const k = sacrificio(a.pos, v.linha, true), bom = balanco(a.pos, v.linha, eu); return `Entrega ${quantas(k)} e ${bom.vence > 0 ? 'vence a partida' : bom.s > 0 ? `recupera com lucro: sai com ${quantas(bom.s)} a mais` : bom.coroa > 0 ? 'abre caminho para a dama' : 'fica com a posição ganha'}.`; }
+  if (v.tipo==='l') return (v.abertura ? v.abertura+'. ' : '') + (v.pessoas ? v.pessoas+' jogadores diferentes seguiram esta sequência.' : 'A sequência faz parte do repertório de aberturas.');
+  if (v.tipo==='b') {
+    const t=v.prova, saldo=v.B>=.95?'mantém a vitória':v.B>.55?'fica em vantagem':'mantém o equilíbrio';
+    return t.tipo==='contra'
+      ? `Permite ${t.linha[0]}, mas o contragolpe ${t.linha.at(-1)} ${saldo}.`
+      : `Entrega ${quantas(t.pecas)} em ${t.tempos} tempos e ${saldo}.`;
+  }
   if (v.tipo === 'u' && !v.sozinho) return 'Aproveita o erro do adversário. Quase todos os outros lances deixavam a chance passar.';
   if (v.tipo === 'u') return v.A >= .65 ? 'Qualquer outro lance deixava a vantagem escapar.' : 'Qualquer outro lance piorava bastante a posição.';
-  if (v.tipo === 't') return bom.s > 0 ? `Ganha ${quantas(bom.s)}.` : bom.coroa > 0 ? 'Leva uma pedra até a dama.' : 'É o lance que a engine escolheria.';
+  if (v.tipo === 't') {
+    if (bom.vence>0) return 'A sequência termina sem resposta legal para o adversário.';
+    if (bom.s>0) return `Na linha analisada, ganha ${quantas(bom.s)}.`;
+    if (bom.coroa>0) return 'Abre caminho para fazer uma dama.';
+    const situacao=v.A>=.95?'Mantém uma posição ganha':v.A>.55?'Mantém a vantagem':v.A>=.45?'Mantém o equilíbrio':'É a defesa mais resistente';
+    if (!v.outra) return situacao+'.';
+    const outra=v.outra.pv[0];
+    if (v.A-v.outra.p<=.05) return situacao+'. '+outra+' também é uma boa opção.';
+    return situacao+'. Com '+outra+', '+(v.outra.pv[1]?'a resposta seria '+v.outra.pv[1]+'.':'a posição piora.');
+  }
   if (v.tipo === 'f') return 'Só havia esse lance.';
   return `A engine prefere ${ind}, mas a diferença é pequena.`;
 }
@@ -173,7 +194,7 @@ function htmlTreinador() {
   if (!R.L.includes(n)) return '<div class="cartao treino"><p>Você está numa variação.</p><div class="botoes"><button data-acao="rv-volta">Voltar à partida</button></div></div>';
   if (!n.rv) return `<div class="cartao treino"><div class="fala"><div><strong>${n.pai ? 'Fim da partida' : 'Partida revisada'}</strong><p>Use as setas do teclado, ou vá direto aos lances que decidiram.</p></div></div><div class="botoes"><button class="forte" data-acao="prox-erro">${n.pai ? 'Próximo momento' : 'Começar'}</button></div></div>`;
   return `<div class="cartao treino"><div class="fala">${selo(n.rv.tipo)}<div><strong>${n.txt} ${FRASE[n.rv.tipo]}</strong><p>${esc(explica(n))}</p></div><output>${fmt(notaExibida(n), n.pos)}</output></div>
-    <div class="botoes"><button class="forte" data-acao="prox-erro">Próximo momento</button>${n.rv.ruim ? `<button data-acao="rv-tenta">Tentar de novo</button>${n.rv.resposta.length ? '<button data-acao="rv-segue">Ver continuação</button>' : ''}` : ''}</div></div>`;
+    <div class="botoes"><button class="forte" data-acao="prox-erro">Próximo momento</button><button data-acao="rv-explica">Explicar</button>${n.rv.ruim ? `<button data-acao="rv-tenta">Tentar de novo</button>${n.rv.resposta.length ? '<button data-acao="rv-segue">Ver continuação</button>' : ''}` : ''}</div></div>`;
 }
 function htmlResumo(v) {
   const n = v.L.length - 1, i = v.L.indexOf(agora()), B = v.cont[1], P = v.cont[-1], pt = v.v.map((y, k) => `${(400 * k / n).toFixed(1)},${(86 - 84 * y).toFixed(1)}`);
@@ -182,6 +203,7 @@ function htmlResumo(v) {
   return `<div class="area-grafico"><svg class="grafico" id="grafico" viewBox="0 0 400 88" preserveAspectRatio="none" role="img" aria-label="Vantagem das brancas ao longo da partida. Clique para ir ao lance."><polygon points="0,88 ${pt.join(' ')} 400,88" fill="#F1F3F5"/><line x1="0" x2="400" y1="44" y2="44" stroke="#8A9099" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>${marcas}${i >= 0 ? `<line x1="${400 * i / n}" x2="${400 * i / n}" y1="0" y2="88" stroke="#1C7ED6" stroke-width="2.5" vector-effect="non-scaling-stroke"/>` : ''}</svg>
     <div class="cursor-grafico" hidden><i></i></div><div class="dado-grafico" hidden></div></div>
     <div class="precisao"><div><span>${esc(nm[1])}</span><b class="branca">${pr(B)}</b></div><div class="meio">Precisão</div><div><span>${esc(nm[-1])}</span><b>${pr(P)}</b></div></div>
+    ${htmlNivel(B,P)}
     <table class="placar"><thead><tr><th><i class="disco"></i>Brancas</th><th></th><th>Pretas<i class="disco p"></i></th></tr></thead><tbody>${Object.keys(TIPO).filter((k) => (B[k] || P[k] || 'bieg'.includes(k))).map((k) => `<tr><td class="${B[k] ? '' : 'zero'}">${B[k]}</td><td>${selo(k)}${TIPO[k]}</td><td class="${P[k] ? '' : 'zero'}">${P[k]}</td></tr>`).join('')}</tbody></table>
     ${v.meus ? `<div class="botoes"><button data-acao="treina-meus">Treinar meus erros (${v.meus})</button></div>` : ''}`;
 }
@@ -211,6 +233,11 @@ function setasRevisao(n) {
   return s;
 }
 const ACAO_REVISAO = {
+  'rv-explica': iniciaExplicacao,
+  'rv-entendi': encerraExplicacao,
+  'rv-passo': () => passoExplicacao(1),
+  'rv-anterior': () => passoExplicacao(-1),
+  'rv-play': tocaExplicacao,
   revisa() { const a = S.a.arv; revisa(a, a.cab.White === 'Você' ? 1 : a.cab.Black === 'Você' ? -1 : 0); },
   'rev-para'() { if (S.rev) S.rev.para = true; motor.para(); },
   'prox-erro'() {
