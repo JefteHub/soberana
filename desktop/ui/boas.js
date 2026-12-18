@@ -26,7 +26,7 @@ async function configuraInicio(primeira = false) {
   $('#etapa').title = '';
   boas.classList.remove('concluido','interrompido');
   if (!boas.open) {
-    $('#tema-inicial').innerHTML = [...$('#aj-tema').options].map(({value,text}) =>
+    $('#tema-inicial').innerHTML = [...$('#aj-tema').options].filter((o) => TEMAS_INICIO.has(o.value) || o.value === cfg.tema).map(({value,text}) =>
       `<label><input type="radio" name="tab-inicial" value="${value}" ${value === cfg.tema ? 'checked' : ''}>
       <i data-tema="${value}"></i>${text}<span aria-hidden="true">✓</span></label>`).join('');
     $('#nivel-inicial').innerHTML = NIVEIS.map((n,i) =>

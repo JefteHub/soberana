@@ -255,6 +255,18 @@ async fn base_destino(app: AppHandle) -> Result<bool, String> {
     Ok(true)
 }
 
+// Menu Exibir > Tela cheia (F11). Devolve o estado novo.
+#[tauri::command]
+fn tela_cheia(janela: tauri::WebviewWindow) -> Result<bool, String> {
+    let nova = !janela.is_fullscreen().map_err(|e| e.to_string())?;
+    janela.set_fullscreen(nova).map_err(|e| e.to_string())?;
+    Ok(nova)
+}
+
+// Menu Arquivo > Sair. A engine é encerrada no evento de saída.
+#[tauri::command]
+fn sair(app: AppHandle) { app.exit(0); }
+
 #[tauri::command(async)]
 fn atualizacao_espaco() -> Result<(u64, String, bool, u64), String> { atualiza::espaco().ok_or("Sem dados do disco.".into()) }
 
@@ -302,7 +314,7 @@ fn main() {
     atualiza::comeca();
     tauri::Builder::default()
         .manage(Motor::default())
-        .invoke_handler(tauri::generate_handler![verifica_processador, verifica_dados, escolhe_base, engine_liga, engine_envia, arquivo_abre, arquivo_salva, gif_salva, abre_jogo, abre_link, abre_versao, base_falta, base_baixa, base_para, base_destino, atualizacao_espaco, atualizacao_baixa, atualizacao_instala, lidraughts_nomes, lidraughts_melhores])
+        .invoke_handler(tauri::generate_handler![verifica_processador, verifica_dados, escolhe_base, engine_liga, engine_envia, arquivo_abre, arquivo_salva, gif_salva, abre_jogo, abre_link, abre_versao, base_falta, base_baixa, base_para, base_destino, atualizacao_espaco, atualizacao_baixa, atualizacao_instala, lidraughts_nomes, lidraughts_melhores, tela_cheia, sair])
         .build(tauri::generate_context!())
         .expect("a janela nao abriu")
         .run(|app, ev| {

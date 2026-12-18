@@ -65,7 +65,7 @@ const ACAO_EDITOR = {
   monta() { if (!S.rev) abreEditor(); },
   'ed-limpa'() { S.edit.pos.p.fill(0); pinta(); }, 'ed-inicial'() { S.edit.pos = Regras.inicial(); pinta(); },
   'ed-cancela'() { const para = S.edit.para; S.edit = null; if (para) return troca('estudos'); pinta(); pensa(); },
-  'ed-usa'() { const p = posEditada(); if (p) abreAnalise(arvore(p, Regras.fen(p))); },
+  'ed-usa'() { const p = posEditada(); if (p) abreAnalise(arvore(p, Regras.fen(p)), { aqui: true }); },
   'ed-joga'() { const p = posEditada(); if (p) jogaDaqui(p); },
   'ed-estuda'() { const p = posEditada(); if (!p) return; const para = S.edit.para; S.edit = null; para ? para(Regras.fen(p)) : guardaEmEstudo(arvore(p, Regras.fen(p)), 'Posição'); },
   'ed-imagem'() { return copiaImagem(S.edit.pos); },

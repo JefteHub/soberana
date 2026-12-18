@@ -24,11 +24,8 @@ class Tabuleiro {
     return r >= 0 && r < 8 && c >= 0 && c < 8 ? Regras.SQ[r][c] : -1;
   }
 
-  // Disco chapado; a dama leva um anel no centro.
-  static peca(v) {
-    const [f, d] = v > 0 ? ['#fff', '#000'] : ['#000', '#fff'];
-    return `<circle r="39" fill="${f}"/>` + (Math.abs(v) === 2 ? `<circle r="11" fill="none" stroke="${d}" stroke-width="11"/>` : '');
-  }
+  // O desenho depende do estilo escolhido nos ajustes (aparencia.js).
+  static peca(v) { return desenhaPeca(v); }
 
   mostra(pos, ultimo = null, animando = false, cl = null) { this.cl = ultimo && cl; this.anim++; this.animando = animando; this.pos = pos; this.ultimo = ultimo; this.sel = null; this.arrasta = null; this.minhas = []; this.rascunho = null; this.pinta(); }
 
@@ -50,7 +47,7 @@ class Tabuleiro {
   pinta() {
     const { pos, sel } = this; if (!pos) return;
     let h = '';
-    for (let s = 0; s < 32; s++) { const [x, y] = this.xy(s); h += `<text class="coord" x="${x + 46}" y="${y - 37}" text-anchor="end">${Regras.NOME[s]}</text>`; }
+    for (let s = 0; s < 32; s++) { const [x, y] = this.xy(s); h += `<text class="coord" x="${x + 46}" y="${y - 37}" text-anchor="end">${coordDe(s)}</text>`; }
     this.g.coords.innerHTML = h;
     const q = (s, k) => { const [x, y] = this.xy(s); return `<rect class="${k}" x="${x - 50}" y="${y - 50}" width="100" height="100"/>`; };
     h = this.ultimo ? [this.ultimo.cam[0], this.ultimo.cam[this.ultimo.cam.length - 1]].map((s) => q(s, 'ult ' + (this.cl || ''))).join('') : '';

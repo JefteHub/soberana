@@ -8,7 +8,7 @@ function htmlLances(a) {
       nos.set(n.id, n);
       const cl = S.aba === 'analisar' && cfg.guia === 'relatorio' && !S.tenta ? n.cl : '';
       if (!(k % 2) || inicio) h += '<span class="n">' + (1 + (k >> 1)) + (k % 2 ? '…' : '.') + '</span>';
-      h += `<a tabindex="0" role="button" data-no="${n.id}" class="${cl || ''} ${n === a.atual ? 'aqui' : ''}" style="grid-column:${2 + k%2}"><span>${n.txt.replaceAll('x', '<wbr>x')}${SIMB[cl] || ''}${simbolos(n)}</span><small>${notaExibida(n) == null ? '' : fmt(notaExibida(n), n.pos)}</small></a>`;
+      h += `<a tabindex="0" role="button" data-no="${n.id}" class="${cl || ''} ${n === a.atual ? 'aqui' : ''}" style="grid-column:${2 + k%2}"><span>${verLance(n.txt).replaceAll('x', '<wbr>x')}${SIMB[cl] || ''}${simbolos(n)}</span><small>${notaExibida(n) == null ? '' : fmt(notaExibida(n), n.pos)}</small></a>`;
       inicio = false;
       if (n.com) { h += `<p class="coment">${esc(n.com)}</p>`; inicio = true; }
       if (n.pai.filhos[0] === n && !corta) for (const v of n.pai.filhos.slice(1)) {
@@ -116,6 +116,7 @@ document.addEventListener('contextmenu', e => {
     try { await navigator.clipboard.writeText(pdnLinha(n, desvios.length)); avisa('PDN copiado.'); }
     catch { avisa('Não foi possível copiar o PDN.'); }
   });
+  if (editar && ['analisar','estudos'].includes(S.aba) && Regras.lances(n.pos).length) opcao('Jogar daqui contra a Soberana', () => jogaDaqui(n.pos));
   if (editar) opcao('Excluir a partir daqui', () => editaLinha(n,'excluir'));
   posiciona(menu,e.clientX,e.clientY);
   menu.firstChild.focus({preventScroll:true});

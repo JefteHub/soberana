@@ -246,3 +246,31 @@ body.estudando {--esp-p:clamp(12px,1vw,18px);grid-template-columns:52px clamp(20
 
 /* GIF da partida */
 #gif-img {display:block; margin:0 auto; max-width:100%; height:min(448px, calc(100vh - 345px)); aspect-ratio:640/728; border-radius:4px; background:var(--fundo)}
+
+/* busca por material e posição */
+.filtros .material > label:first-child, .filtros .material .grade-mat { grid-column: 1 / -1; }
+.filtros .material .grade-mat { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px 8px; max-width: 320px; align-items: center; font-size: 13px; }
+.filtros .material .grade-mat > span { color: var(--fraco); } .filtros .material .grade-mat .disco { width: 11px; height: 11px; display: inline-block; vertical-align: -1px; margin-right: 4px; }
+#bu-conta progress { width: 220px; height: 5px; display: block; margin-top: 6px; }
+/* bases próprias */
+.filtros .base-campo { display: flex; gap: 6px; min-width: 0; } .filtros .base-campo select { flex: 1; min-width: 0; }
+.painel-bases { min-width: 0; }
+.painel-bases ul { list-style: none; margin: 12px 0; padding: 0; max-height: 50vh; overflow: auto; }
+.painel-bases li { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--linha); }
+.painel-bases li > div { flex: 1; min-width: 0; } .painel-bases li strong { display: block; color: var(--forte); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.painel-bases li small { color: var(--fraco); } .painel-bases li button { padding: 4px 10px; }
+/* livro de aberturas */
+.livro { display: grid; gap: 12px; }
+.livro-topo strong { display: block; color: var(--forte); font-weight: 600; } .livro-topo small { color: var(--fraco); }
+.livro-lances { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.livro-lances th { text-align: left; font-weight: 500; color: var(--fraco); font-size: 12.5px; padding: 0 6px 6px; }
+.livro-lances td { padding: 5px 6px; border-top: 1px solid var(--linha); vertical-align: middle; }
+.livro-lances td:first-child button { background: none; padding: 2px 4px; color: var(--forte); font-weight: 600; }
+.livro-lances td:first-child button:hover { color: var(--azul-c); }
+.livro-lances td:nth-child(2) { width: 45%; } .livro-lances td:nth-child(2) small { color: var(--fraco); margin-left: 6px; }
+.peso-livro { display: inline-block; width: calc(100% - 44px); height: 8px; border-radius: 4px; background: var(--alto); overflow: hidden; vertical-align: middle; }
+.peso-livro i { display: block; height: 100%; background: var(--azul); }
+.peso-botoes { white-space: nowrap; text-align: right; } .peso-botoes b { display: inline-block; min-width: 26px; text-align: center; color: var(--forte); font-weight: 600; }
+.peso-botoes button { width: 26px; height: 26px; padding: 0; } .peso-botoes .ic { width: 14px; height: 14px; }
+.livro-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.peso-botoes { display: flex; align-items: center; justify-content: flex-end; gap: 4px; } .peso-botoes button { display: grid; place-items: center; }

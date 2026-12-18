@@ -1,7 +1,7 @@
 'use strict';
 // Busca avançada nas partidas que vêm com o programa (partidas/banco.txt), nas importadas e nas jogadas aqui.
 // Cada partida é um objeto: c = campos da linha (a ordem está em ferramentas/gera_partidas.js), q = lances, d = data em segundos.
-const VAZIA = { j1: '', cor: '', j2: '', fonte: '', abertura: '', res: '', fim: '', vale: '', pts1: '', pts2: '', lan1: '', lan2: '', dur1: '', dur2: '', ini1: '', ini2: '', inc1: '', inc2: '', dia1: '', dia2: '', puzzle: '', ordem: 'data', sentido: 'desc' };
+const VAZIA = { base: '', j1: '', cor: '', j2: '', fonte: '', abertura: '', res: '', fim: '', vale: '', pts1: '', pts2: '', lan1: '', lan2: '', dur1: '', dur2: '', ini1: '', ini2: '', inc1: '', inc2: '', dia1: '', dia2: '', puzzle: '', mbp: '', mbd: '', mpp: '', mpd: '', posicao: '', ordem: 'data', sentido: 'desc' };
 const FONTE = { L: 'Lidraughts', P: 'PlayOK', I: 'Importada', M: 'Jogada aqui' };
 const FIM_BUSCA = { d: 'fim por desistência', t: 'fim por tempo', e: 'empate por regra ou acordo', m: 'jogada até o fim' };
 const SENTIDO = { data: ['Mais novas', 'Mais antigas'], pontos: ['Mais fortes', 'Mais fracas'], lances: ['Mais longas', 'Mais curtas'], duracao: ['Mais demoradas', 'Mais rápidas'] };
@@ -60,10 +60,12 @@ function procura() {
   const quem = (t) => { t = t.trim().toLowerCase(); return !t ? null : b.nomes.has(t) ? (x) => x === t : (x) => x.includes(t); };
   const j1 = quem(f.j1), j2 = quem(f.j2), lados = (x) => [['b', x.b, x.p], ['p', x.p, x.b]].filter(([k, eu, ele]) => (!f.cor || f.cor === k) && (!j1 || j1(eu)) && (!j2 || j2(ele)));
   const inicio = f.abertura && ABERTURAS.filter((a) => a[0] === f.abertura).map((a) => codifica(Regras.inicial(), a[1].split(' ')));
+  const extra = filtroPosicional(f), naBase = filtroBase(f);
   const de = f.dia1 ? Date.parse(f.dia1 + 'T00:00:00Z') / 1000 : 0, ate = f.dia2 ? Date.parse(f.dia2 + 'T23:59:59Z') / 1000 : Infinity, pessoa = j1 || j2 || f.cor;
   b.achadas = b.todas.filter((x) => {
     const c = x.c; let l = null;
     if (f.fonte && c[0][0] !== f.fonte) return false;
+    if (naBase && !naBase(x)) return false;
     if (pessoa && !(l = lados(x)).length) return false;
     if (f.res) {
       const r = String(c[5]), v = { b: '1', p: '2', e: '0' }[f.res];
@@ -77,7 +79,8 @@ function procura() {
     const t = c[7] ? c[7].split('+') : null;
     if (!entre(t && t[0] / 60, 'ini1', 'ini2') || !entre(t && +t[1], 'inc1', 'inc2')) return false;
     if (de && x.d < de || ate < Infinity && (!x.d || x.d > ate)) return false;
-    return !f.puzzle || (c[0][0] === 'L' && b.puzzles.has(c[0].slice(1)));
+    if (f.puzzle && !(c[0][0] === 'L' && b.puzzles.has(c[0].slice(1)))) return false;
+    return !extra || extra(x);
   });
   const v = { data: (x) => x.d, pontos: (x) => (+x.c[3] + +x.c[4]) / 2, lances: (x) => x.q, duracao: (x) => +x.c[10] || 0 }[f.ordem], s = f.sentido === 'asc' ? 1 : -1;
   b.achadas = b.achadas.map((x) => [v(x), x]).sort((a, c) => s * (a[0] - c[0])).map((x) => x[1]); b.mostra = 50;
@@ -104,13 +107,15 @@ function desenhaBusca(P) {
     <section>${campo('j1', 'Jogador', nome('j1', 'Apelido'))}<button type="button" class="inteira" data-acao="bu-lid" id="bu-lid" hidden></button>${campo('cor', 'Jogou de', esc1('cor', [['', 'Qualquer cor'], ['b', 'Brancas'], ['p', 'Pretas']]))}${campo('j2', 'Adversário', nome('j2', 'Apelido'))}${campo('res', 'Resultado', esc1('res', [['', 'Qualquer'], ['ganhou', 'O jogador venceu'], ['perdeu', 'O jogador perdeu'], ['b', 'Brancas venceram'], ['p', 'Pretas venceram'], ['e', 'Empate']]))}${campo('fim', 'Terminou por', esc1('fim', [['', 'Qualquer motivo'], ['m', 'Jogada até o fim'], ['d', 'Desistência'], ['t', 'Tempo'], ['e', 'Empate por regra ou acordo']]))}</section>
     <section>${campo('abertura', 'Abertura', esc1('abertura', [['', 'Qualquer'], ...aberturasEmOrdem().map(([n]) => [n, n])]))}${campo('pts1', 'Pontos, em média', faixa('pts', 'number', 'Pontos'))}${campo('lan1', 'Lances', faixa('lan', 'number', 'Lances'))}</section>
     <section>${campo('dia1', 'Data', faixa('dia', 'date', 'Data').replace('faixa', 'faixa datas'))}${campo('ini1', 'Relógio, em minutos', faixa('ini', 'number', 'Minutos'))}${campo('inc1', 'Acréscimo, em segundos', faixa('inc', 'number', 'Segundos'))}${campo('dur1', 'Duração, em minutos', faixa('dur', 'number', 'Duração'))}</section>
-    <section>${campo('fonte', 'De onde veio', esc1('fonte', [['', 'Todas'], ...Object.entries(FONTE)]))}${campo('vale', 'Tipo', esc1('vale', [['', 'Qualquer'], ['1', 'Valendo pontos'], ['0', 'Amistosa']]))}<label class="linha inteira">Só partidas que viraram puzzle<input type="checkbox" name="puzzle" ${f.puzzle ? 'checked' : ''}></label></section>
+    <section>${htmlCampoBase(f)}${campo('fonte', 'De onde veio', esc1('fonte', [['', 'Todas'], ...Object.entries(FONTE)]))}${campo('vale', 'Tipo', esc1('vale', [['', 'Qualquer'], ['1', 'Valendo pontos'], ['0', 'Amistosa']]))}<label class="linha inteira">Só partidas que viraram puzzle<input type="checkbox" name="puzzle" ${f.puzzle ? 'checked' : ''}></label></section>
+    ${htmlFiltroPosicional(f)}
     <div class="botoes"><button type="button" data-acao="bu-limpa">Limpar filtros</button></div><datalist id="bu-nomes">${b.frequentes.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></form>
-    <div class="achados"><header><div id="bu-conta" role="status"></div><div class="ordena"><label for="bu-ordem">Ordem</label>${esc1('ordem', [['data', 'Data'], ['pontos', 'Pontos'], ['lances', 'Número de lances'], ['duracao', 'Duração']])}${esc1('sentido', [['desc', SENTIDO[f.ordem][0]], ['asc', SENTIDO[f.ordem][1]]])}<button data-acao="bu-importa">Importar PDN</button></div></header><div id="bu-lista"></div></div></div>`;
+    <div class="achados"><header><div id="bu-conta" role="status"></div><div class="ordena"><label for="bu-ordem">Ordem</label>${esc1('ordem', [['data', 'Data'], ['pontos', 'Pontos'], ['lances', 'Número de lances'], ['duracao', 'Duração']])}${esc1('sentido', [['desc', SENTIDO[f.ordem][0]], ['asc', SENTIDO[f.ordem][1]]])}<button data-acao="bu-poe" title="Pôr todas as partidas achadas numa base">Pôr na base</button><button data-acao="bu-importa">Importar PDN</button></div></header><div id="bu-lista"></div></div></div>`;
   if (!b.achadas.length) procura();
   listaBusca(); botaoLid(); $('.achados').scrollTop = topo; $('.achados').onscroll = (e) => { b.topo = e.target.scrollTop; };
 }
 function listaBusca() {
+  if (esperandoBusca()) { $('#bu-lista').innerHTML = ''; return mostraPreparo('Preparando a busca…', 0); }
   const b = S.b, l = b.achadas, t = [0, 0, 0]; for (const x of l) if (x.c[5] !== '') t[x.c[5]]++;
   const soma = t[0] + t[1] + t[2] || 1, pc = (v) => (100 * v / soma).toFixed(1).replace('.', ',') + '%';
   $('#bu-conta').innerHTML = `<h2>${l.length === 1 ? '1 partida' : num(l.length) + ' partidas'}</h2>${l.length ? `<div class="placar-busca" role="img" aria-label="Brancas venceram ${pc(t[1])}, empates ${pc(t[0])}, pretas venceram ${pc(t[2])}">${[[1, 'br', 'Brancas'], [0, 'em', 'Empates'], [2, 'pr', 'Pretas']].map(([k, c, n]) => `<i class="${c}" style="flex:${t[k]}" title="${n}: ${num(t[k])}">${t[k] / soma > .12 ? pc(t[k]) : ''}</i>`).join('')}</div>` : ''}`;
@@ -125,6 +130,7 @@ document.addEventListener('input', (e) => {
   const k = e.target.name; if (S.aba !== 'busca' || !S.b?.todas || !(k in VAZIA)) return;
   S.b.f[k] = e.target.type === 'checkbox' ? (e.target.checked ? '1' : '') : e.target.value;
   if (k === 'j1') botaoLid();
+  if (k === 'posicao') S.b.posFen = e.target.checked ? Regras.fen(noDaAnalise().pos) : '';
   if (k === 'ordem') [...$('#bu-sentido').options].forEach((o, i) => { o.textContent = SENTIDO[e.target.value][i]; });
   clearTimeout(timerProcura); timerProcura = setTimeout(() => { if (S.aba !== 'busca') return; procura(); listaBusca(); $('.achados').scrollTop = 0; }, 180);
 });
@@ -136,12 +142,14 @@ async function importaPartidas(t) {
     const l = linhaDe(x, 'I' + novoId()); if (!l) { ruins++; continue; }
     const p = lePartida(l), k = p.c[12] + p.c[1] + p.c[2] + p.c[9]; if (ja.has(k)) { rep++; continue; } ja.add(k); novas.push(p);
   }
-  if (novas.length) { await bancoLocal.guarda('partidas', ...novas.map((x) => ({ id: x.c[0], l: x.c.join('\t') }))); b.minhas.unshift(...novas); juntaPartidas(); b.f = { ...VAZIA, fonte: 'I' }; procura(); if (S.aba === 'busca') desenhaBusca($('#pagina')); }
+  const naBase = b.f.base && baseDe(b.f.base); if (naBase) poeNaBase(naBase, novas); // importar com uma base aberta põe nela
+  if (novas.length) { await bancoLocal.guarda('partidas', ...novas.map((x) => ({ id: x.c[0], l: x.c.join('\t') }))); b.minhas.unshift(...novas); juntaPartidas(); b.f = naBase ? { ...VAZIA, base: naBase.id } : { ...VAZIA, fonte: 'I' }; procura(); if (S.aba === 'busca') desenhaBusca($('#pagina')); }
   avisa([novas.length === 1 ? '1 partida importada' : num(novas.length) + ' partidas importadas', rep && `${num(rep)} repetidas`, ruins && `${num(ruins)} que não consegui ler`].filter(Boolean).join(', ') + '.');
 }
 function menuJogada(x, px, py) {
   const id = x.c[0];
-  abreMenu(px, py, [['Abrir na análise', () => abreAchada(x)], ['Adicionar a um estudo', () => guardaEmEstudo(arvoreDe(x))], ['Copiar PDN', async () => { await navigator.clipboard.writeText(pdnPartida(x)); avisa('PDN copiado.'); }],
+  const naBase = S.b.f.base && baseDe(S.b.f.base);
+  abreMenu(px, py, [['Abrir na análise', () => abreAchada(x)], ['Adicionar a um estudo', () => guardaEmEstudo(arvoreDe(x))], ['Adicionar a uma base', () => menuPoeEmBase([x], px, py)], naBase && [`Tirar de ${naBase.nome}`, () => { tiraDaBase(naBase, [x]); redesenhaBusca(); }], ['Copiar PDN', async () => { await navigator.clipboard.writeText(pdnPartida(x)); avisa('PDN copiado.'); }],
     id[0] === 'L' && ['Ver no Lidraughts', () => motor.invoke('abre_jogo', { id: id.slice(1) })],
     id[0] === 'I' && ['Excluir partida', async () => { await bancoLocal.apaga('partidas', id); S.b.minhas = S.b.minhas.filter((y) => y !== x); juntaPartidas(); procura(); listaBusca(); }, 'Excluir mesmo?']]);
 }
@@ -166,6 +174,8 @@ async function buscaNoLid() {
 }
 const ACAO_BUSCA = {
   'bu-lid': buscaNoLid,
+  'bu-bases'() { painelBases(); },
+  'bu-poe'(t) { if (!S.b.achadas.length) return avisa('Nenhuma partida achada para pôr na base.'); const r = (t || $('[data-acao=bu-poe]')).getBoundingClientRect(); menuPoeEmBase(S.b.achadas, r.left, r.bottom); },
   'bu-abre'() { paginaBusca($('#pagina')); }, 'bu-mais'() { S.b.mostra += 50; listaBusca(); },
   'bu-limpa'() { S.b.f = { ...VAZIA }; S.b.topo = 0; procura(); desenhaBusca($('#pagina')); },
   async 'bu-importa'() { const t = await motor.invoke('arquivo_abre'); if (t) await importaPartidas(t); },

@@ -113,10 +113,12 @@ function editaCap(c) {
     poe({ ...c, pdn: pdn(arvore(p, Regras.fen(p))) });
   });
 }
+// Em livros e revistas convertidos, os 'jogadores' costumam ser iguais ou vazios e o título do capítulo vem no Event.
+const tituloDeLivro = (c) => { const v = (x) => (x || '').trim().replace(/^\?$/, ''), e = v(c.Event); return e && (!v(c.White) || !v(c.Black) || v(c.White) === v(c.Black)) ? e : ''; };
 // Texto com uma ou mais partidas -> capítulos. Entende os estudos que nós exportamos.
 function capsDe(t) {
   return dividePdn(t).map((x) => {
-    const a = lePdn(x, { marcas: true, vazio: true }), c = a.cab, r = { nome: c.ChapterName || nomePartida(a) || '', modo: MODO[c.ChapterMode] ? c.ChapterMode : 'normal', lado: { white: 1, black: -1 }[c.Orientation] || 0, fixo: c.ChapterNote || '' };
+    const a = lePdn(x, { marcas: true, vazio: true }), c = a.cab, r = { nome: c.ChapterName || tituloDeLivro(c) || nomePartida(a) || '', modo: MODO[c.ChapterMode] ? c.ChapterMode : 'normal', lado: { white: 1, black: -1 }[c.Orientation] || 0, fixo: c.ChapterNote || '' };
     for (const k of ['ChapterName', 'ChapterMode', 'Orientation', 'ChapterNote', 'StudyName', 'StudyNote']) delete c[k];
     return { ...r, pdn: pdn(a) };
   });

@@ -10,6 +10,9 @@
 <link rel="stylesheet" href="perfil.css">
 </head>
 <body class="iniciando">
+<header id="barra-menu" role="menubar" aria-label="Menu"></header>
+<div id="lista-menu" role="menu" hidden></div>
+<div id="abas" role="tablist" aria-label="Abas da análise" hidden></div>
 <nav class="trilho" role="tablist" aria-label="Áreas do programa">
   <img class="logo" src="soberana.png" alt="Soberana">
   <button role="tab" data-aba="jogar" title="Jogar" aria-label="Jogar"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5.5"/><circle cx="15" cy="15" r="5.5"/></svg></button>
@@ -35,7 +38,7 @@
     <svg id="tab" viewBox="0 0 800 800" role="application" aria-label="Tabuleiro de damas"></svg>
     <button id="puxador" title="Arraste para mudar o tamanho do tabuleiro" aria-label="Mudar o tamanho do tabuleiro"><svg viewBox="0 0 16 16"><path d="M15 3L3 15M15 8l-7 7M15 13l-2 2"/></svg></button>
   </div>
-  <div class="jogador" id="lado-baixo"></div>
+  <div class="pe-tab"><div class="jogador" id="lado-baixo"></div><div class="ferr-tab" id="ferr-tab" role="toolbar" aria-label="Ferramentas do tabuleiro"></div></div>
 </main>
 
 <aside class="direita">
@@ -75,34 +78,53 @@
     </div>
   </section>
 </dialog>
-<dialog id="ajustes">
+<dialog id="ajustes" aria-labelledby="aj-titulo">
   <form method="dialog">
-    <h2>Ajustes</h2>
-    <section>
-    <h3>Aparência e som</h3>
-    <label class="linha">Tabuleiro
-      <select id="aj-tema"><option value="lidraughts">Cinza-azulado</option><option value="verde">Verde</option><option value="madeira">Madeira</option><option value="grafite">Grafite</option></select></label>
-    <label class="linha">Som das peças <input id="aj-som" type="checkbox"></label>
-    <label class="linha">Marcar captura obrigatória <input id="aj-obriga" type="checkbox"></label>
-    <label class="linha">Jogar automaticamente o único lance legal <input id="aj-unico" type="checkbox"></label>
-    <h3>Soberana</h3>
-    <label class="linha">Processadores para a engine <input id="aj-threads" type="number" min="1" max="64"></label>
-    <label class="linha">Memória da engine (MB) <input id="aj-hash" type="number" min="16" max="4096" step="16"></label>
-    <label class="linha">Tempo por lance na revisão
-      <select id="aj-revisao"><option value="300">0,3 s</option><option value="1000">1 s</option><option value="2000">2 s</option><option value="3000">3 s</option><option value="5000">5 s</option><option value="10000">10 s</option></select></label>
+    <header class="aj-topo"><h2 id="aj-titulo">Ajustes</h2><input type="search" id="aj-busca" placeholder="Buscar ajuste" aria-label="Buscar ajuste" autocomplete="off"><button class="forte">Pronto</button></header>
+    <nav class="aj-nav" aria-label="Categorias">
+      <span>Jogo</span>
+      <button type="button" data-aj="aj-s-tabuleiro">Tabuleiro</button>
+      <button type="button" data-aj="aj-s-lances">Lances</button>
+      <span>Análise</span>
+      <button type="button" data-aj="aj-s-engine">Engine</button>
+      <button type="button" data-aj="aj-base">Base de finais</button>
+      <span>Sistema</span>
+      <button type="button" data-aj="aj-s-sistema">Programa</button>
+    </nav>
+    <div class="aj-corpo">
+    <section id="aj-s-tabuleiro"><h3>Tabuleiro</h3><p class="aj-sub">Aparência e som</p>
+      <div class="aj-linha"><div><strong>Cores do tabuleiro</strong><small>As cores das casas claras e escuras.</small></div><select id="aj-tema"><option value="lidraughts">Cinza-azulado</option><option value="verde">Verde</option><option value="madeira">Madeira</option><option value="grafite">Grafite</option></select></div>
+      <div class="aj-linha"><div><strong>Estilo das peças</strong><small>O desenho das pedras e das damas.</small></div><select id="aj-pecas"><option value="chapada">Chapadas</option><option value="aro">Com aro</option><option value="relevo">Com relevo</option></select></div>
+      <div class="aj-linha"><div><strong>Cor do último lance</strong><small>As casas de saída e de chegada do lance anterior.</small></div><select id="aj-destaque"><option value="verde">Verde</option><option value="amarelo">Amarelo</option><option value="rosa">Rosa</option><option value="cinza">Cinza</option></select></div>
+      <div class="aj-linha"><div><strong>Coordenadas</strong><small>Os nomes das casas dentro das casas escuras.</small></div><input id="aj-coords" type="checkbox" role="switch"></div>
+      <div class="aj-linha"><div><strong>Som das peças</strong><small>Um som a cada lance; a captura soa duas vezes.</small></div><input id="aj-som" type="checkbox" role="switch"></div>
+      <div class="aj-linha"><div><strong>Tipo de som</strong><small>Ouça ao trocar.</small></div><select id="aj-som-tipo"><option value="madeira">Madeira</option><option value="suave">Suave</option><option value="seco">Seco</option></select></div>
+      <div class="aj-linha"><div><strong>Volume</strong><small>Do som das peças.</small></div><input id="aj-volume" type="range" min="10" max="100" step="10"></div>
     </section>
-    <section id="aj-base">
-      <h3>Base de finais</h3>
-      <p>Com ela, a Soberana sabe o resultado exato dos finais com poucas peças.</p>
-      <label class="linha">Usar base de finais <input type="checkbox" id="base-ligada"></label>
-      <label class="linha">Limite <select id="base-limite">
-        <option value="4">4 peças (já incluída)</option><option value="5">5 peças</option><option value="6">6 peças (recomendado)</option>
-      </select></label>
-      <div class="botoes"><button type="button" id="base-pasta">Escolher pasta</button><button type="button" id="base-confere">Conferir</button></div>
+    <section id="aj-s-lances"><h3>Lances</h3><p class="aj-sub">Como as jogadas acontecem no tabuleiro</p>
+      <div class="aj-linha"><div><strong>Notação</strong><small>Como os lances aparecem: pelas letras e números das casas, ou só pelos números de 1 a 32. Arquivos PDN continuam iguais.</small></div><select id="aj-notacao"><option value="alg">Letras (c3-d4)</option><option value="num">Números (22-18)</option></select></div>
+      <div class="aj-linha"><div><strong>Marcar captura obrigatória</strong><small>Destaca as peças que são obrigadas a capturar.</small></div><input id="aj-obriga" type="checkbox" role="switch"></div>
+      <div class="aj-linha"><div><strong>Jogar sozinho o único lance</strong><small>Quando só existe um lance possível, ele é feito na hora.</small></div><input id="aj-unico" type="checkbox" role="switch"></div>
+    </section>
+    <section id="aj-s-engine"><h3>Engine</h3><p class="aj-sub">Quanto do computador a Soberana pode usar</p>
+      <div class="aj-linha"><div><strong>Processadores</strong><small>Mais processadores calculam mais rápido, mas deixam o computador mais ocupado.</small></div><input id="aj-threads" type="number" min="1" max="64"></div>
+      <div class="aj-linha"><div><strong>Memória (MB)</strong><small>Onde a engine guarda as posições já calculadas.</small></div><input id="aj-hash" type="number" min="16" max="4096" step="16"></div>
+      <div class="aj-linha"><div><strong>Tempo por lance na revisão</strong><small>Mais tempo deixa a revisão da partida mais precisa e mais demorada.</small></div><select id="aj-revisao"><option value="300">0,3 s</option><option value="1000">1 s</option><option value="2000">2 s</option><option value="3000">3 s</option><option value="5000">5 s</option><option value="10000">10 s</option></select></div>
+    </section>
+    <section id="aj-base"><h3>Base de finais</h3><p class="aj-sub">Com ela, a Soberana sabe o resultado exato dos finais com poucas peças.</p>
+      <div class="aj-linha"><div><strong>Usar base de finais</strong><small>Liga ou desliga a base na análise e no jogo.</small></div><input type="checkbox" role="switch" id="base-ligada"></div>
+      <div class="aj-linha"><div><strong>Limite de peças</strong><small>Bases maiores acertam mais finais e ocupam mais espaço.</small></div><select id="base-limite"><option value="4">4 peças (já incluída)</option><option value="5">5 peças</option><option value="6">6 peças (recomendado)</option></select></div>
+      <div class="aj-linha"><div><strong>Pasta da base</strong><small>Use uma base que já está no computador, ou confira a atual.</small></div><div class="botoes"><button type="button" id="base-pasta">Escolher pasta</button><button type="button" id="base-confere">Conferir</button></div></div>
       <div id="base-baixa" hidden></div>
-      <div role="status"><strong id="base-estado"></strong><p id="base-aviso"></p></div>
+      <div class="aj-estado" role="status"><strong id="base-estado"></strong><p id="base-aviso"></p></div>
     </section>
-    <div class="botoes"><button type="submit" value="boas">Boas-vindas</button><button type="button" id="abre-atualizacoes">Atualizações</button><button class="forte">Pronto</button></div>
+    <section id="aj-s-sistema"><h3>Programa</h3><p class="aj-sub">Versões novas e primeira configuração</p>
+      <div class="aj-linha"><div><strong>Atualizações</strong><small>Buscar e instalar versões novas da Soberana.</small></div><button type="button" id="abre-atualizacoes">Abrir</button></div>
+      <div class="aj-linha"><div><strong>Tela de boas-vindas</strong><small>Escolher de novo o tabuleiro e o nível.</small></div><button type="submit" value="boas">Abrir</button></div>
+      <div class="aj-linha"><div><strong>Ajustes de fábrica</strong><small>Volta aparência, sons, lances e engine ao padrão. Processadores, memória e base de finais ficam como estão. Partidas, puzzles e estudos não são apagados.</small></div><button type="button" id="aj-fabrica">Restaurar</button></div>
+    </section>
+    <p class="aj-nada" hidden>Nenhum ajuste com esse nome.</p>
+    </div>
   </form>
 </dialog>
 <dialog id="atualizacoes" aria-labelledby="titulo-atualizacoes">
@@ -147,6 +169,7 @@
 <script src="aberturas.js"></script>
 <script src="partidas.js"></script>
 <script src="motor.js"></script>
+<script src="aparencia.js"></script>
 <script src="tabuleiro.js"></script>
 <script src="tatica.js"></script>
 <script src="teoria.js"></script>
@@ -163,6 +186,9 @@
 <script src="gif.js"></script>
 <script src="video.js"></script>
 <script src="busca.js"></script>
+<script src="busca_posicao.js"></script>
+<script src="bases.js"></script>
+<script src="livro.js"></script>
 <script src="lidraughts.js"></script>
 <script src="erros.js"></script>
 <script src="perfil.js"></script>
@@ -171,6 +197,8 @@
 <script src="atualizacoes.js"></script>
 <script src="base.js"></script>
 <script src="sobre.js"></script>
+<script src="explorador.js"></script>
+<script src="abas.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
