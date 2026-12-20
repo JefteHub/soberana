@@ -139,7 +139,7 @@ dialog form { display: grid; gap: 14px; } dialog input[type=number], select, tex
 .alerta .prog i {background:#ef5359}
 .alerta .pv:first-child a:first-child,.alerta .pv a,.alerta #motor-nota,.alerta strong {color:#ff898e}
 .alerta .pv b {background:#862d39;color:white}
-#previa {position:fixed;width:min(260px,36vh);z-index:6;pointer-events:none;box-shadow:0 5px 24px #000b;border:4px solid var(--alto)}
+#previa {position:fixed;width:min(260px,36vh);z-index:6;pointer-events:none;box-shadow:0 6px 22px #0009;border-radius:3px;overflow:hidden}
 #previa[hidden] {display:none}
 #previa .c {fill:var(--clara)}
 #previa .e {fill:var(--escura)}
@@ -159,9 +159,6 @@ dialog form { display: grid; gap: 14px; } dialog input[type=number], select, tex
 .jogador.ativo .disco {opacity:1;box-shadow:0 0 0 2px #91c4eb}
 .jogador time {margin-left:auto;font:600 19px monospace;border-radius:4px;padding:3px 10px;background:var(--alto)}
 .jogador.ativo time {background:#b9dcfa;color:#10243c}
-.tempos,.tempos label {display:flex;justify-content:space-between;align-items:center;gap:8px}
-.tempos input {width:70px}
-.niveis button:last-child {grid-column:1/-1}
 #aj-base .aj-estado p {color:var(--fraco);line-height:1.5}
 #base-estado {color:var(--forte);font-weight:600}
 #aj-base #base-aviso:not(:empty) {color:#ffcd73;margin-top:5px}
@@ -332,14 +329,111 @@ body.resolvendo {
 .navega button:nth-child(-n+4) svg {width:21px;height:21px;fill:currentColor;stroke-width:1.8}
 .navega button:nth-child(-n+4):active svg {transform:scale(.87)}
 
+.dxp {overflow-wrap:anywhere}
+.dxp label {display:grid;gap:7px;margin:15px 0 0;font-weight:600}
+.dxp input,.dxp select {width:100%;min-width:0;height:38px;padding:0 10px;font-size:15px;border:none;background:#30343b;color:inherit;border-radius:5px}
+.dxp input:disabled {color:var(--fraco)}
+.dxp-par {display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px}
+.dxp-conv {grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.dxp-conv label {min-width:0}
+.dxp p,.dxp small {display:block;line-height:1.5;margin:9px 0}
+.dxp h2 {margin:6px 0}
+.dxp-quantidade,.dxp-placar {display:flex;gap:6px;margin:8px 0}
+.dxp-quantidade button,.dxp-placar span {flex:1}
+.dxp-placar span {text-align:center;background:var(--alto);border-radius:6px;padding:7px 3px}
+.dxp-placar b {display:block;font-size:21px;color:white;font-variant-numeric:tabular-nums}
+.dxp-serie {padding:10px 0 15px;border-bottom:1px solid var(--linha);margin-bottom:14px}
+.dxp-serie strong {color:var(--azul-c)}
+.dxp.preparar-jogo label {margin-top:9px;gap:4px}
+.dxp.preparar-jogo input,.dxp.preparar-jogo select {height:34px}
+.dxp.preparar-jogo {container-type:inline-size}
+.dxp.preparar-jogo > div {margin-top:0}
+.dxp-total {display:grid;grid-template-columns:1fr 2fr;align-items:end;gap:12px}
+.dxp-total .dxp-quantidade {margin:0}
+.dxp-quantidade button {padding:0;height:34px}
+@container (min-width:430px) {
+  #dxp-opcoes {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:0 12px}
+  #dxp-opcoes>* {min-width:0}
+  #dxp-opcoes .dxp-par,#dxp-opcoes small {grid-column:1/-1}
+}
+.painel:has(.dxp.preparar-jogo) + .navega {display:none}
+.dxp #dxp-guia {margin-top:18px}
 .preparar-jogo,.historico,.jogo-atual {border:none;padding:clamp(15px,2.4vh,26px)}
 .preparar-jogo h2,.jogo-atual h2 {font-size:21px;letter-spacing:-.45px}
 .preparar-jogo h2 + div,.preparar-jogo h3:not(.linha h3),.preparar-jogo .escolha + label {margin-top:20px}
-.preparar-jogo .niveis {grid-template-columns:repeat(8,1fr);gap:4px}
-.preparar-jogo .niveis button,.preparar-jogo .escolha button {height:38px;font-weight:600;font-size:14px}
-.preparar-jogo [data-cor]::before,.pedrinha {display:inline-block;content:"";width:15px;height:15px;border-radius:50%;background:#090a0c;vertical-align:-2px;margin-right:7px}
-.preparar-jogo [data-cor=b]::before,.pedrinha.clara {background:#f4f5f7}
-.preparar-jogo [data-cor=s]::before {background:linear-gradient(125deg,#fff 50%,#111 50%)}
+/* Preparação da partida */
+.painel:has(.partida-nova) + .navega {display:none}
+.partida-nova {--esp:clamp(15px,2.5vh,28px);display:grid;gap:var(--esp);padding:var(--esp);border:none;container-type:inline-size}
+.partida-nova > * {margin:0;min-width:0}
+.partida-nova header {padding-bottom:calc(var(--esp) * .8);border-bottom:1px solid var(--linha)}
+.partida-nova h2 {font-size:clamp(19px,4.8cqw,25px);letter-spacing:-.55px}
+.partida-nova h3 {font-size:16px}
+.partida-nova header button,.partida-nova .forte {display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600}
+.partida-nova header button {padding:8px 12px}
+.partida-nova header svg {width:17px}
+.partida-nova section {display:grid;gap:10px}
+.partida-nova .fraco {font-size:14px}
+.partida-nova .linha .fraco {text-align:right}
+.partida-nova .linha h3 {white-space:nowrap}
+.partida-nova .niveis,.cores-jogo,.inicio-jogo,.tempo-jogo div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.partida-nova .niveis {grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(3px,1cqw,7px)}
+.partida-nova section button {display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600;font-size:15px;border-radius:6px;min-height:40px;padding:4px;transition:background .13s}
+.partida-nova .niveis button {font-size:17px;font-variant-numeric:tabular-nums}
+.partida-nova .niveis svg {width:23px;height:23px;stroke-width:2.2}
+.partida-nova section button[aria-pressed=true] {background:#1c4e7c;color:#fff}
+.partida-nova .niveis button[aria-pressed=true] {background:var(--azul)}
+.partida-nova .cores-jogo button {flex-direction:column;min-height:clamp(68px,10vh,94px);gap:6px}
+.cores-jogo button::before,.pedrinha {display:inline-block;content:"";width:15px;aspect-ratio:1;border-radius:50%;background:#08090b}
+.cores-jogo button::before {width:clamp(25px,3.7vh,36px)}
+.cores-jogo [data-cor=b]::before,.pedrinha.clara {background:#f4f5f7}
+.cores-jogo [data-cor=s]::before {background:linear-gradient(135deg,#fff 50%,#090a0c 50%)}
+.partida-nova .opcoes-jogo {gap:5px}
+.opcoes-jogo>label {display:flex;align-items:center;gap:10px;cursor:pointer;min-height:36px;font-size:15px}
+.opcoes-jogo svg {color:var(--fraco)}
+.opcoes-jogo input[role=switch] {margin:0 0 0 auto;appearance:none;cursor:pointer;background:#474d56;border-radius:14px;width:40px;height:22px;transition:background .15s}
+.opcoes-jogo input[role=switch]::before {content:'';display:block;margin:3px;width:16px;height:16px;border-radius:50%;background:white;transition:transform .15s}
+.opcoes-jogo input:checked {background:var(--azul)}
+.opcoes-jogo input:checked::before {transform:translateX(18px)}
+.tempo-jogo {display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:4px 0 10px}
+.tempo-jogo div {grid-column:1/-1;grid-template-columns:repeat(4,1fr)}
+.tempo-jogo label {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.tempo-jogo input {width:62px;background:var(--alto);border:none;border-radius:5px;padding:7px;color:white}
+.partida-nova .forte {font-size:17px;padding:13px;border-radius:6px}
+.partida-nova .forte svg {width:16px}
+.historico li button[data-partida] {min-width:0;font-size:15px}
+.historico li button[data-partida] span:first-of-type {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.historico li button[data-partida] span:last-child,.historico .pedrinha {flex:none}
+@container (max-width:380px) {
+  .partida-nova header {gap:6px}
+  .partida-nova header button {padding:6px 9px}
+  .partida-nova header svg {display:none}
+}
+@container (max-width:336px) {
+  .tempo-jogo label {flex-direction:column;align-items:stretch}
+  .tempo-jogo input {width:100%}
+}
+@media(max-height:800px) {
+  .partida-nova {--esp:12px}
+  .partida-nova section {gap:6px}
+  .partida-nova section button {min-height:34px}
+  .partida-nova .cores-jogo button {flex-direction:row;min-height:42px}
+  .cores-jogo button::before {width:18px}
+  .partida-nova .forte {padding:10px}
+  .opcoes-jogo>label {min-height:30px}
+}
+@media(max-height:700px) {
+  .partida-nova:has(#cronometro:checked) {row-gap:8px}
+  .partida-nova header {padding-bottom:5px}
+  .partida-nova .opcoes-jogo {grid-template-columns:1fr 1fr;column-gap:15px}
+  .opcoes-jogo>label {font-size:14px;gap:4px;grid-row:1}
+  .opcoes-jogo svg {display:none}
+  .opcoes-jogo input[role=switch] {width:34px}
+  .opcoes-jogo input:checked::before {transform:translateX(12px)}
+  .opcoes-jogo .linha,.tempo-jogo {grid-column:1/-1}
+  .tempo-jogo {padding:0;gap:6px 14px}
+  .tempo-jogo input {padding:5px}
+  .partida-nova .fraco {font-size:13px}
+}
 .preparar-jogo .forte {width:100%;font-size:16px;font-weight:600;padding:12px;margin-top:7px}
 .preparar-jogo input[type=checkbox] {accent-color:var(--azul)}
 .historico .lista {margin-top:10px}
@@ -498,3 +592,32 @@ body.sem-trilho { --trilho: 0px; } .sem-trilho .trilho { visibility: hidden; ove
 #origem .faixa-pontos { padding: 8px 0; }
 #origem .hist-puzzles button { display: grid; place-items: center; }
 #origem .hist-puzzles svg { width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+/* Linha da engine inteira: ao passar o mouse, ela se abre por cima das de baixo, sem empurrar o painel. */
+.pv { position: relative; }
+#linhas .pv:hover > div { position: absolute; z-index: 6; left: 86px; right: 0; top: 0; padding: 9px 12px 9px 0; white-space: normal; overflow: visible; line-height: 22px; background: var(--alto); box-shadow: 0 8px 18px rgba(0,0,0,.45); border-radius: 0 0 4px 4px; }
+#linhas .pv:hover > div a { display: inline-block; white-space: nowrap; }
+/* Abas no jeito do Chrome: a aba aberta tem a cor da página e se encaixa nela, com cantos arredondados em cima
+   e "pés" curvos embaixo; as outras ficam na faixa escura, separadas por traços finos. */
+#barra-menu, #abas { background: #121316; }
+#barra-menu { border-bottom: 0; }
+#abas { border-bottom: 0; padding: 5px 8px 0; }
+#abas .aba { position: relative; border: 0; border-radius: 8px 8px 0 0; margin-right: 1px; background: none; }
+#abas .aba:hover { background: #17181B; }
+#abas .aba::before { content: ''; position: absolute; left: -1px; top: 9px; bottom: 9px; width: 1px; background: var(--linha); }
+#abas .aba:first-child::before, #abas .aba:hover::before, #abas .aba:hover + .aba::before,
+#abas .aba[aria-selected=true] + .aba::before { display: none; }
+#abas .aba[aria-selected=true] { z-index: 1; background: var(--fundo); color: var(--forte); }
+#abas .aba[aria-selected=true]::before, #abas .aba[aria-selected=true]::after { content: ''; display: block; position: absolute; top: auto; bottom: 0; width: 8px; height: 8px; }
+#abas .aba[aria-selected=true]::before { left: -8px; background: radial-gradient(circle at 0 0, transparent 7.5px, var(--fundo) 8px); }
+#abas .aba[aria-selected=true]::after { right: -8px; background: radial-gradient(circle at 100% 0, transparent 7.5px, var(--fundo) 8px); }
+#abas .nova { border-radius: 50%; width: 28px; height: 28px; margin: 0 6px; align-self: center; }
+#abas .nova:hover { background: #26282C; }
+#abas .aba.arrastando { background: var(--fundo); box-shadow: none; }
+/* Abas maiores (pedido do usuário): faixa de 44 px, texto de 14 px. */
+body.com-abas { --topo: 74px; }
+.com-abas .trilho { margin-top: -44px; }
+#abas { height: 44px; padding-top: 6px; }
+#abas .aba { flex-basis: 240px; min-width: 128px; gap: 10px; padding: 0 8px 0 16px; font-size: 14px; }
+#abas .aba > svg.ic { width: 17px; height: 17px; }
+#abas .fecha { width: 26px; height: 26px; } #abas .fecha svg.ic { width: 15px; height: 15px; }
+#abas .nova { width: 32px; height: 32px; } #abas .nova svg.ic { width: 20px; height: 20px; }

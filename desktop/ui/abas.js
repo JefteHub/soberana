@@ -20,6 +20,7 @@ function nomeAuto(a) {
 function nomeDoc(d) {
   if (d.nome) return d.nome;
   if (d.tipo === 'analisar') return nomeAuto(d.a.arv);
+  if (d.tipo === 'jogar' && S.j?.dxp) return 'Duelo DXP';
   if (d.tipo === 'jogar') return S.j && !S.j.montando && S.j.eu ? `Você × Soberana${S.j.fim ? '' : ' (jogando)'}` : 'Jogar';
   if (d.tipo === 'puzzles') return S.temas || !S.p?.z ? 'Puzzles' : `Puzzles · ${TEMAS[cfg.tp]?.[1] || ''}`;
   return 'Nova aba';
@@ -118,7 +119,7 @@ const CARTOES = [
 function paginaInicio(P) {
   const g = (dado('partidas') || []).slice(0, 6);
   P.innerHTML = `<div class="inicio"><div class="cartoes-inicio">${CARTOES.map(([k, t, d, ic, b]) => `<div class="cartao-inicio"><svg class="ic" viewBox="0 0 24 24">${ic}</svg><h2>${t}</h2><p>${d}</p><button class="forte" data-inicio="${k}">${b}</button></div>`).join('')}</div>
-    <section class="recentes"><div class="linha"><h3>Partidas recentes</h3><button data-inicio="colar">Colar partida ou posição</button></div>${g.length ? `<ul class="lista">${g.map((x, i) => `<li><button data-partida="${i}"><i class="pedrinha ${x.eu === 1 ? 'clara' : ''}"></i><b>${esc(x.r)}</b><span>${x.n === 'Força total' ? x.n : 'Nível ' + esc(x.n)}</span><span>${esc(x.d)}</span></button></li>`).join('')}</ul>` : '<p class="fraco">As partidas que você jogar contra a Soberana aparecem aqui.</p>'}</section></div>`;
+    <section class="recentes"><div class="linha"><h3>Partidas recentes</h3><button data-inicio="colar">Colar partida ou posição</button></div>${g.length ? `<ul class="lista">${g.map((x, i) => `<li><button data-partida="${i}"><i class="pedrinha ${x.eu === 1 ? 'clara' : ''}"></i><b>${esc(x.r)}</b><span>${x.dxp ? esc(x.n) : x.n === 'Força total' ? x.n : 'Nível ' + esc(x.n)}</span><span>${esc(x.d)}</span></button></li>`).join('')}</ul>` : '<p class="fraco">As partidas que você jogar contra a Soberana aparecem aqui.</p>'}</section></div>`;
 }
 function renomeia(d) {
   const s = $(`#abas [data-doc="${d.id}"] span`); if (!s) return;
@@ -210,9 +211,10 @@ document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-
     }
     const { r, i0 } = ar, W = r[i0].w, fim = r.at(-1).l + r.at(-1).w;
     dx = Math.max(r[0].l - r[i0].l, Math.min(dx, fim - W - r[i0].l));
-    const centro = r[i0].l + dx + W / 2;
+    // Como no Chrome: troca quando a borda da aba arrastada passa do meio da vizinha (com duas abas, o centro nunca passava).
+    const esq = r[i0].l + dx, dir = esq + W;
     let k = i0;
-    r.forEach((q, j) => { const c = q.l + q.w / 2; if (j > i0 && centro > c) k = Math.max(k, j); if (j < i0 && centro < c) k = Math.min(k, j); });
+    r.forEach((q, j) => { const c = q.l + q.w / 2; if (j > i0 && dir > c) k = Math.max(k, j); if (j < i0 && esq < c) k = Math.min(k, j); });
     ar.k = k;
     ar.abas.forEach((x, j) => { if (j !== i0) x.style.transform = j > i0 && j <= k ? `translateX(${-W}px)` : j < i0 && j >= k ? `translateX(${W}px)` : ''; });
     ar.el.style.transform = `translateX(${dx}px)`;

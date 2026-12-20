@@ -1,10 +1,17 @@
 ﻿'use strict';
 function opcoesTempo() {
-  return `<label class="linha">Jogar com relógio<input id="cronometro" type="checkbox" ${cfg.cronometro ? 'checked' : ''}></label>
-    <div class="tempos" ${cfg.cronometro ? '' : 'hidden'}>
-      <label>Minutos <input id="minutos" type="number" min="1" max="180" value="${cfg.minutos}"></label>
-      <label>Incremento (s) <input id="incremento" type="number" min="0" max="120" value="${cfg.incremento}"></label>
+  const icone = IC('<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>');
+  return `<label>${icone}Jogar com relógio<input id="cronometro" role="switch" type="checkbox" ${cfg.cronometro ? 'checked' : ''}></label>
+    <div class="tempo-jogo" ${cfg.cronometro ? '' : 'hidden'}>
+      <div role="group" aria-label="Ritmos rápidos">${[[1,0],[3,2],[5,0],[10,5]].map(([m,s]) =>
+        `<button data-ritmo-jogo="${m},${s}" aria-pressed="${cfg.minutos === m && cfg.incremento === s}" title="${m} min e ${s} s de incremento">${m} + ${s}</button>`).join('')}</div>
+      <label>Minutos<input id="minutos" type="number" min="1" max="180" value="${cfg.minutos}"></label>
+      <label>Incremento (s)<input id="incremento" type="number" min="0" max="120" value="${cfg.incremento}"></label>
     </div>`;
+}
+function marcaRitmo() {
+  document.querySelectorAll('[data-ritmo-jogo]').forEach(b =>
+    b.setAttribute('aria-pressed', b.dataset.ritmoJogo === [cfg.minutos, cfg.incremento].join(',')));
 }
 function criaRelogio() {
   const ms = cfg.minutos * 60000;
@@ -23,6 +30,7 @@ function atualizaTempo() {
   if (!r || j.fim) return;
   const cor = j.ponta.pos.vez, ms = restante(j, cor);
   if (ms <= 0) {
+    if (j.dxp) return DXP.finalizar(j, { vence: -cor, motivo: 'Tempo esgotado.' });
     if (j.pensando || S.aba === 'jogar') motor.para();
     fecha(j, { vence: -cor, motivo: 'tempo esgotado' });
     if (S.aba === 'jogar') pinta(); else avisa('Tempo esgotado na partida.');

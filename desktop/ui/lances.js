@@ -134,22 +134,26 @@ for (const g of mini.svg.children) g.removeAttribute('id');
 function oculta() { menu.hidden = previa.hidden = true; }
 addEventListener('scroll', oculta, true);
 addEventListener('resize', oculta);
+// Miniatura das linhas da engine: fica parada ao lado do quadro das linhas enquanto o mouse anda por ele.
+// Ao passar para o lance seguinte, a peça anda na miniatura; ela só some quando o mouse sai do quadro.
 document.addEventListener('pointermove', e => {
-  const a = e.target.closest('[data-pv]');
-  if (!a) { previa.hidden = true; return; }
-  if (previa.hidden || previa.alvo !== a) {
-    const [i,k] = a.dataset.pv.split(',').map(Number), v = a.closest('#linhas').exibida;
-    let p = v.pos, m;
-    for (const t of v.linhas[i].pv.slice(0,k+1)) {
-      m = Regras.acha(p,t); if (!m) { previa.hidden = true; return; }
-      p = Regras.aplica(p,m);
-    }
-    mini.virado = tab.virado; mini.mostra(p,m); previa.alvo = a;
+  const l = e.target.closest('#linhas'), a = e.target.closest('[data-pv]');
+  if (!a) { if (!l) previa.hidden = true; return; }
+  const v = l.exibida, [i,k] = a.dataset.pv.split(',').map(Number), chave = i + ',' + k + ':' + v.linhas[i]?.pv.join(' ');
+  if (!previa.hidden && previa.chave === chave) return;
+  let p = v.pos, m, antes;
+  for (const t of v.linhas[i].pv.slice(0,k+1)) {
+    m = Regras.acha(p,t); if (!m) { previa.hidden = true; return; }
+    antes = p; p = Regras.aplica(p,m);
   }
-  posiciona(previa,e.clientX+15,e.clientY+20);
+  const seguinte = !previa.hidden && previa.linha === i + ':' + v.linhas[i].pv.join(' ') && previa.k === k - 1;
+  mini.virado = tab.virado;
+  if (seguinte) mini.anima(antes, m, p); else mini.mostra(p, m);
+  const abrindo = previa.hidden;
+  Object.assign(previa, { chave, linha: i + ':' + v.linhas[i].pv.join(' '), k });
+  if (abrindo) { previa.hidden = false; const r = l.getBoundingClientRect(); posiciona(previa, r.left - previa.offsetWidth - 12, r.top); }
 });
 document.addEventListener('pointerout', e => {
-  if (e.target.closest('[data-pv]')) previa.hidden = true;
   const l = e.target.closest('#linhas');
   if (l && !l.contains(e.relatedTarget)) requestAnimationFrame(() => { if (l.isConnected) pintaMotor(); });
 });

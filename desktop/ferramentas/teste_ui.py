@@ -92,6 +92,9 @@ with abre() as (g, er):
     ok(J('!!S.j.fim'), f'partida ate o fim ({n} lances): ' + str(J('S.j.fim && S.j.fim.motivo'))); g.wait_for_timeout(900); foto('b2')
     ok(J("dado('partidas').length") == 1, 'partida guardada')
     g.click('[data-acao=revisa-partida]'); foto('progresso'); ok(ate('S.a.resumo && !S.rev', 120), 'revisao termina')
+    if not g.is_visible('[data-acao=prox-erro]'):
+        print('Diagnóstico do relatório', er, J("[S.aba,cfg.guia,!!S.a.resumo,$('#painel').innerText.slice(0,120)]"), flush=True)
+        g.screenshot(path=f'{SC}/relatorio-falha.png')
     g.click('[data-acao=prox-erro]'); g.wait_for_timeout(1200); g.keyboard.press('ArrowRight'); g.wait_for_timeout(900); foto('b3')
     print('     resumo', J('JSON.stringify(S.a.resumo.cont)'), 'meus', J("(dado('meus')||[]).length"))
     ok(J("(()=>{const t=pdn(S.a.arv),a=lePdn(t);const c=x=>x.filhos.length+x.filhos.reduce((s,f)=>s+c(f),0);return c(a.raiz)===c(S.a.arv.raiz)&&pdn(a).replace(/[!?]/g,'')===t.replace(/[!?]/g,'')})()"), 'PDN vai e volta com variacoes')
@@ -325,7 +328,7 @@ with abre() as (g, er):
     J("""importaPartidas('[White "Eu"]\\n[Black "Voce"]\\n[Date "2020.01.02"]\\n[Result "1-0"]\\n\\n1. c3-d4 d6-c5 2. b2-c3 f6-g5 1-0')"""); g.wait_for_function("S.b.achadas.length===1")
     ok(J("S.b.achadas[0].c[5]==='1' && S.b.achadas[0].q===4"), 'importa PDN'); foto('importada'); g.click('[data-jogada="0"]')
     ok(J("S.aba==='analisar' && caminho(ultimo(S.a.arv.raiz)).length===5 && S.a.arv.cab.White==='Eu'"), 'abre na analise')
-    g.click('[data-aba=sobre]'); ok('Versão 0.6.1' in g.inner_text('.sobre'), 'informacoes'); foto('sobre')
+    g.click('[data-aba=sobre]'); ok('Versão 0.6.2' in g.inner_text('.sobre'), 'informacoes'); foto('sobre')
     for i in range(5): g.click(f'[data-sobre="{i}"]')
     ok(not er, 'telas novas sem erros ' + str(er))
 print('FALHAS', falhas)

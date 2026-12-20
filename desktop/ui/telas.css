@@ -290,3 +290,4 @@ body.estudando {--esp-p:clamp(12px,1vw,18px);grid-template-columns:52px clamp(20
 .finais-tabela tr.ganha td:nth-child(2) { color: var(--f-ganha); font-weight: 600; } .finais-tabela tr.perde td:nth-child(2) { color: var(--f-perde); font-weight: 600; }
 .finais-tabela tr.empata td:nth-child(2), .finais-tabela td:nth-child(3) { color: var(--texto); }
 .finais-rola { max-height: 26vh; overflow: auto; }
+.livro-lance { width: 1.05em; height: .9em; vertical-align: -.08em; margin-left: 2px; }

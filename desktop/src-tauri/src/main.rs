@@ -8,6 +8,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 mod atualiza;
+mod dxp;
 mod baixa_base;
 mod bases;
 
@@ -314,7 +315,8 @@ fn main() {
     atualiza::comeca();
     tauri::Builder::default()
         .manage(Motor::default())
-        .invoke_handler(tauri::generate_handler![verifica_processador, verifica_dados, escolhe_base, engine_liga, engine_envia, arquivo_abre, arquivo_salva, gif_salva, abre_jogo, abre_link, abre_versao, base_falta, base_baixa, base_para, base_destino, atualizacao_espaco, atualizacao_baixa, atualizacao_instala, lidraughts_nomes, lidraughts_melhores, tela_cheia, sair])
+        .manage(dxp::Canal::default())
+        .invoke_handler(tauri::generate_handler![dxp::dxp_abrir, dxp::dxp_enviar, dxp::dxp_fechar, verifica_processador, verifica_dados, escolhe_base, engine_liga, engine_envia, arquivo_abre, arquivo_salva, gif_salva, abre_jogo, abre_link, abre_versao, base_falta, base_baixa, base_para, base_destino, atualizacao_espaco, atualizacao_baixa, atualizacao_instala, lidraughts_nomes, lidraughts_melhores, tela_cheia, sair])
         .build(tauri::generate_context!())
         .expect("a janela nao abriu")
         .run(|app, ev| {

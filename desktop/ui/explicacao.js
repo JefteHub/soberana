@@ -1,7 +1,7 @@
 ﻿'use strict';
 
-function htmlNivel(b,p) {
-  const valor=c=>nivelPartida(c.decisoes);
+function htmlNivel(b,p,tc) {
+  const valor=c=>nivelPartida(c.decisoes,tc);
   const x=valor(b), y=valor(p);
   if(!x&&!y) return '';
   return `<div class="nivel-rev"><b>${x?'≈ '+x:'—'}</b><span>Desempenho estimado</span><b>${y?'≈ '+y:'—'}</b></div>

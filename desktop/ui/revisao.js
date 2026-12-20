@@ -10,7 +10,7 @@ const SELO = {
 const TIPO = { l: 'Teórico', b: 'Brilhante', u: 'Excelente', t: 'Melhor lance', o: 'Bom', f: 'Forçado', i: 'Imprecisão', m: 'Chance perdida', e: 'Erro', g: 'Erro grave' };
 const FRASE = { l: 'é teórico', b: 'é brilhante', u: 'é excelente', t: 'é o melhor lance', o: 'é um bom lance', f: 'era forçado', i: 'é uma imprecisão', m: 'perde uma chance', e: 'é um erro', g: 'é um erro grave' };
 function desenhoSelo(k) {
-  const simbolo=k==='l'
+  const simbolo=k==='l'||k==='m204' // m204: lance de livro marcado num estudo
     ? '<path class="livro" fill="white" d="M-14-10Q-7-12-1-8V12Q-7 8-14 10ZM14-10Q7-12 1-8V12Q7 8 14 10Z"/>'
     : `<text class="selo" y="9">${SELO[k][1]}</text>`;
   return `<circle r="21" fill="${SELO[k][0]}"/>${simbolo}`;
@@ -86,7 +86,7 @@ function resume(arv, L, q, eu) {
     const outra=alternativas.find(l=>l.pv[0]!==n.txt);
     n.rv = { tipo, A, B, prova, outra, abertura: teoria ? nomeAbertura(sequencia) : '', pessoas: teoria ? TEORIA[codigo] : 0, melhor: x.l[0].pv, linha: (x.l.find((l) => l.pv[0] === n.txt) || x.l[0]).pv, sozinho: sozinho(x.l.map((l) => pt(l.cp))), resposta: q[i].l?.[0]?.pv || [], ruim: 'imeg'.includes(tipo) };
     if (tipo === 'f') continue; // lance forcado nao conta na precisao
-    c.decisoes.push({topo,teoria,perda,abertura:i<=12,meio:i>12 && pecas(a.pos)>8});
+    c.decisoes.push({topo,teoria,perda,abertura:i<=12,meio:i>12 && pecas(a.pos)>8,folga:alternativas.length>1?A-alternativas[1].p:null});
     c.n++;
     c.ac.push(Math.min(100, Math.max(0, 103.1668 * Math.exp(-0.04354 * 100 * perda) - 2.1669))); // formula publica do Lichess
     if (n.rv.ruim) { let u = a; for (const s of n.rv.melhor.slice(0, 7)) { const m = Regras.acha(u.pos, s); if (!m) break; u = joga(u, m); } }
@@ -203,7 +203,7 @@ function htmlResumo(v) {
   return `<div class="area-grafico"><svg class="grafico" id="grafico" viewBox="0 0 400 88" preserveAspectRatio="none" role="img" aria-label="Vantagem das brancas ao longo da partida. Clique para ir ao lance."><polygon points="0,88 ${pt.join(' ')} 400,88" fill="#F1F3F5"/><line x1="0" x2="400" y1="44" y2="44" stroke="#8A9099" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>${marcas}${i >= 0 ? `<line x1="${400 * i / n}" x2="${400 * i / n}" y1="0" y2="88" stroke="#1C7ED6" stroke-width="2.5" vector-effect="non-scaling-stroke"/>` : ''}</svg>
     <div class="cursor-grafico" hidden><i></i></div><div class="dado-grafico" hidden></div></div>
     <div class="precisao"><div><span>${esc(nm[1])}</span><b class="branca">${pr(B)}</b></div><div class="meio">Precisão</div><div><span>${esc(nm[-1])}</span><b>${pr(P)}</b></div></div>
-    ${htmlNivel(B,P)}
+    ${htmlNivel(B,P,S.a.arv.cab?.TimeControl)}
     <table class="placar"><thead><tr><th><i class="disco"></i>Brancas</th><th></th><th>Pretas<i class="disco p"></i></th></tr></thead><tbody>${Object.keys(TIPO).filter((k) => (B[k] || P[k] || 'bieg'.includes(k))).map((k) => `<tr><td class="${B[k] ? '' : 'zero'}">${B[k]}</td><td>${selo(k)}${TIPO[k]}</td><td class="${P[k] ? '' : 'zero'}">${P[k]}</td></tr>`).join('')}</tbody></table>
     ${v.meus ? `<div class="botoes"><button data-acao="treina-meus">Treinar meus erros (${v.meus})</button></div>` : ''}`;
 }
@@ -257,8 +257,9 @@ function indiceGrafico(svg, x, lista) {
   return Math.round(Math.max(0, Math.min(1, (x - b.left) / b.width)) * (lista.length - 1));
 }
 document.addEventListener('pointermove', e => {
-  const svg = e.target.closest('#grafico'), v = S.a.resumo;
-  if (!svg || !v) return;
+  const svg = e.target.closest('#grafico');
+  if (!svg || !S.a.resumo) return;
+  const v = S.a.resumo;
   const i = indiceGrafico(svg, e.clientX, v.L), n = v.L[i], area = svg.parentElement;
   const cursor = $('.cursor-grafico', area), dica = $('.dado-grafico', area);
   if (!dica.hidden && dica.dataset.indice === String(i)) return;

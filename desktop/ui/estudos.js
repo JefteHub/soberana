@@ -9,9 +9,9 @@ const bancoLocal = {
   apaga(t, id) { return this.faz(t, 'readwrite', (o) => o.delete(id)); },
 };
 // ---------- símbolos ----------
-// Os números são os do padrão PGN (NAG). 201 a 203 são nossos: não existe código para eles.
+// Os números são os do padrão PGN (NAG). 201 a 204 são nossos: não existe código para eles.
 const MARCAS = [
-  ['Lance', 1, [[3, '!!', 'Brilhante', '#1098AD'], [1, '!', 'Excelente', '#476AB1'], [201, '★', 'Melhor lance', '#38834D'], [203, '✓', 'Bom lance', '#527254'], [5, '!?', 'Interessante', '#7A5CC2'], [6, '?!', 'Duvidoso', '#B58700'], [2, '?', 'Erro', '#D6520C'], [4, '??', 'Erro grave', '#CF3038'], [202, '×', 'Chance perdida', '#9950B3'], [22, '⊙', 'Zugzwang', '#6B7280']]],
+  ['Lance', 1, [[3, '!!', 'Brilhante', '#1098AD'], [1, '!', 'Excelente', '#476AB1'], [204, '', 'Lance de livro', '#93734F'], [201, '★', 'Melhor lance', '#38834D'], [203, '✓', 'Bom lance', '#527254'], [5, '!?', 'Interessante', '#7A5CC2'], [6, '?!', 'Duvidoso', '#B58700'], [2, '?', 'Erro', '#D6520C'], [4, '??', 'Erro grave', '#CF3038'], [202, '×', 'Chance perdida', '#9950B3'], [22, '⊙', 'Zugzwang', '#6B7280']]],
   ['Posição', 1, [[10, '=', 'Igual'], [13, '∞', 'Não está claro'], [14, '⩲', 'Brancas um pouco melhor'], [15, '⩱', 'Pretas um pouco melhor'], [16, '±', 'Brancas melhor'], [17, '∓', 'Pretas melhor'], [18, '+−', 'Brancas vencem'], [19, '−+', 'Pretas vencem']]],
   ['Observação', 0, [[146, 'N', 'Novidade'], [32, '↑↑', 'Desenvolvimento'], [36, '↑', 'Iniciativa'], [40, '→', 'Ataque'], [132, '⇆', 'Contrajogo'], [138, '⊕', 'Pouco tempo'], [44, '=∞', 'Compensação'], [140, '∆', 'Com a ideia']]]];
 const SUFIXO = { '!': 1, '?': 2, '!!': 3, '??': 4, '!?': 5, '?!': 6 };
@@ -23,7 +23,8 @@ function marcaNo(n, k, sopoe) {
   if (l.includes(k)) { if (!sopoe) l = l.filter((x) => x !== k); } else l = (m.um ? l.filter((x) => MARCA[x].grupo !== m.grupo) : l).concat(k);
   n.gl = l.length ? l : undefined;
 }
-const simbolos = (n) => (n.gl || []).map((k) => `<em title="${MARCA[k].n}" ${MARCA[k].cor ? `style="color:color-mix(in srgb, ${MARCA[k].cor} 62%, white)"` : ''}>${MARCA[k].s}</em>`).join('');
+const LIVRO = 204; // desenhado com o mesmo livro da revisão, não com texto
+const simbolos = (n) => (n.gl || []).map((k) => `<em title="${MARCA[k].n}" ${MARCA[k].cor ? `style="color:color-mix(in srgb, ${MARCA[k].cor} 62%, white)"` : ''}>${k === LIVRO ? '<svg class="livro-lance" viewBox="-15 -13 30 26" aria-hidden="true"><path fill="currentColor" d="M-14-10Q-7-12-1-8V12Q-7 8-14 10ZM14-10Q7-12 1-8V12Q7 8 14 10Z"/></svg>' : MARCA[k].s}</em>`).join('');
 const seloDe = (n) => { const k = (n.gl || []).find((x) => MARCA[x].cor); return k ? 'm' + k : null; };
 
 // ---------- guardar e abrir ----------

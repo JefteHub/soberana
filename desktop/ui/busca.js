@@ -189,7 +189,7 @@ function cliqueBusca(d, t) {
 document.addEventListener('contextmenu', (e) => { const j = e.target.closest('[data-jogada]'); if (j) { e.preventDefault(); menuJogada(S.b.achadas[+j.dataset.jogada], e.clientX, e.clientY); } });
 // Passar o mouse numa partida mostra como ela terminou.
 document.addEventListener('pointermove', (e) => {
-  const j = S.aba === 'busca' && e.target.closest('[data-jogada]'); if (!j) return;
+  const j = e.target.closest('[data-jogada]'); if (!j || S.aba !== 'busca') return;
   if (previa.alvo !== j || previa.hidden) { const x = S.b.achadas[+j.dataset.jogada], r = decodifica(x.c[11], x.c[12]); mini.virado = x.eu === -1; mini.mostra(r.pos, r.lances.at(-1)); previa.alvo = j; }
   posiciona(previa, e.clientX + 18, e.clientY + 22);
 });
