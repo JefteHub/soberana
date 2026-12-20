@@ -261,7 +261,7 @@ async function pensa(profunda = false) {
     }
   }
   const av = n.av;
-  if (!ameaca && av && av.multi >= quantidade && (av.linhas[0].d >= alvoDe(pos) || (T && av.salva !== 'pronta' && av.ms >= T))) {
+  if (!ameaca && av && av.multi >= quantidade && (av.linhas[0].d >= alvoDe(pos) || (T && av.ms >= T))) {
     motor.para(); S.vivo = null; pintaMotor(); return;
   }
   let ult = 0, completa = null; // a última profundidade com todas as linhas prontas
@@ -367,6 +367,7 @@ function desliza(t) {
   quadroBarra = exibida === barraP ? 0 : requestAnimationFrame(desliza);
 }
 function pintaMotor() {
+  pintaFinais();
   const n = agora(), f = n && !S.edit && acabou(n);
   const emJogo = S.aba === 'jogar' && !S.j.fim, ve = !S.tenta && !S.edit && !lendo() && (emJogo ? S.j.ajuda : S.aba === 'puzzles' ? S.p && S.p.estado === 'fim' : true);
   const alerta = cfg.ameaca && temAnalise() && cfg.motorOn && !f && !S.rev && !emRevisao();
@@ -424,8 +425,8 @@ function pintaMotor() {
   if (f) { e.innerHTML = `<p>${esc(textoFim(f))}</p>`; info.textContent = $('#motor-nota').textContent = ''; return; }
   $('#motor-nota').textContent = v ? fmt(v.linhas[0].cp,posNota) : '';
   const ritmo = v?.nps ? ((v.nps / 1e6).toFixed(1).replace('.', ',') + ' M posições/s') :
-    S.vivo?.n === n ? 'Calculando' + (S.vivo.d ? ' ' + S.vivo.d : '…') : v?.salva === 'pronta' ? 'Pronta' : 'Salva';
-  info.title = !v?.salva || v.nps ? '' : v.salva === 'pronta' ? 'Análise feita antes e incluída no programa' : 'Análise feita antes neste computador';
+    S.vivo?.n === n ? 'Calculando' + (S.vivo.d ? ' ' + S.vivo.d : '…') : 'Salva';
+  info.title = !v?.salva || v.nps ? '' : 'Análise feita antes neste computador';
   const progresso = longa && S.vivo.d ? `busca ${S.vivo.d}/${alvoDe(n?.pos)}` : 'até ' + alvoDe(n?.pos);
   info.textContent = v ? `Profundidade ${v.linhas[0].d} · ${longa ? progresso : ritmo}` : '';
   if (perigo?.semLance) { e.textContent = 'O adversário não teria lance.'; return; }
@@ -627,7 +628,7 @@ function painelAnalisar(P) {
   const r = S.rev, v = S.a.resumo, rel = cfg.guia === 'relatorio' || r, banco = !rel && cfg.guia === 'banco', liv = !rel && cfg.guia === 'livro', off = { desfaz: !a.atual.pai || r || S.tenta, apaga: !a.atual.pai || r, monta: r, estuda: r };
   const ferr = `<div class="ferr">${FERR.map(([k, t, d]) => `<button data-acao="${k}" title="${t}" aria-label="${t}" ${off[k] ? 'disabled' : ''}>${IC(d)}</button>`).join('')}</div>`;
   P.innerHTML = `<div class="guias" role="tablist"><button role="tab" data-guia="analise" aria-selected="${!rel && !banco && !liv}">Análise</button><button role="tab" data-guia="banco" aria-selected="${banco}">Partidas</button><button role="tab" data-guia="livro" aria-selected="${liv}">Livro</button><button role="tab" data-guia="relatorio" aria-selected="${!!rel}">Relatório</button></div>
-    ${banco ? htmlExplorador(a) : liv ? htmlLivro(a) : !rel ? htmlMotor() : htmlRelatorio(a)}
+    ${banco ? htmlExplorador(a) : liv ? htmlLivro(a) : !rel ? htmlMotor() + htmlFinais() : htmlRelatorio(a)}
     ${htmlPartida(a, 'Mova as peças para começar, ou abra uma partida em PDN.', ferr)}`;
 }
 function abreAnalise(a, como) { if (S.rev) { S.rev.para = true; S.rev = null; } colocaNaAba(a, como); S.tenta = S.edit = S.vivo = S.dica = null; S.aba = 'analisar'; dado('aba', S.aba); guardaAnalise(); pinta(); pensa(); }
@@ -935,7 +936,7 @@ document.addEventListener('click', (e) => {
     vai(n);
   } else if (d.guia) { if (!S.rev) { S.tenta = null; cfg.guia = d.guia; salvaCfg(); pinta(); pensa(); } }
   else if (d.revisao) { cfg.revisao = +d.revisao; salvaCfg(); pinta(false); }
-  else if (cliqueEstudos(d, t) || cliqueBusca(d, t) || cliqueExplorador(t) || (S.aba === 'analisar' && cliqueLivro(t))) return;
+  else if (cliqueEstudos(d, t) || cliqueBusca(d, t) || cliqueExplorador(t) || (S.aba === 'analisar' && (cliqueLivro(t) || cliqueFinais(t)))) return;
   else if (d.nivel) { cfg.nivel = +d.nivel; salvaCfg(); pinta(false); }
   else if (d.comeco) { cfg.comeco = d.comeco; salvaCfg(); pinta(); }
   else if (d.cor) { cfg.cor = d.cor; cfg.virado = d.cor === 'p'; salvaCfg(); pinta(); }

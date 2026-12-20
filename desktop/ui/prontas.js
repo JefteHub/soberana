@@ -1,10 +1,10 @@
 'use strict';
-// Análises guardadas por posição. Há dois conjuntos: as prontas, que vêm com o programa (analises.txt), e as daqui,
-// feitas pela engine neste computador. Uma posição já analisada aparece na hora, por qualquer caminho que se chegue a ela.
+// Análises guardadas por posição, feitas pela engine neste computador. Uma posição já analisada aparece na hora,
+// por qualquer caminho que se chegue a ela. (Até a 0.6.0 vinham também 5.000 análises curtas com o programa; saíram.)
 // Linha: chave, profundidade, tempo (ms), e para cada lance sugerido a nota e os lances (no formato de partidas.js).
 const ENGINE_ANALISE = 'p2'; // mude ao trocar a rede: as análises antigas deixam de valer
 const guardadas = {
-  prontas: new Map(), daqui: new Map(), limite: 20000,
+  daqui: new Map(), limite: 20000,
   // Sem damas não há como repetir uma posição anterior, e depois de captura ou lance de pedra a contagem recomeça.
   // Nesses casos a posição basta. Nos outros, o histórico muda a nota e a chave leva o caminho inteiro.
   chave(arv, n) {
@@ -30,7 +30,6 @@ const guardadas = {
   // A avaliação mais profunda fica visível enquanto a busca local calcula as alternativas.
   acha(arv, n, multi) {
     const k = this.chave(arv, n), l = [];
-    if (this.prontas.has(k)) l.push([this.prontas.get(k), true]);
     for (let m = 1; m <= 5; m++) if (this.daqui.has(k + '|' + m)) l.push([this.daqui.get(k + '|' + m), false]);
     // Profundidade antes da quantidade de sugestões. No empate, preferir o cálculo local.
     const nota = ([x, pronta]) => 100 * +x.split('\t')[1] + 2 * Math.min(multi, this.quantas(x)) + Number(!pronta);
@@ -60,8 +59,7 @@ const guardadas = {
     await this.faz('readwrite', (o) => { for (const [id, t] of l) o.put({ id, l: t, v: ENGINE_ANALISE, q: Date.now() }); }).catch(() => { for (const [id, t] of l) if (!this.pendentes.has(id)) this.pendentes.set(id, t); });
   },
   async abre() {
-    const [texto, todas] = await Promise.all([fetch('analises.txt').then((r) => (r.ok ? r.text() : '')).catch(() => ''), this.faz('readonly', (o) => o.getAll()).catch(() => [])]);
-    for (const l of texto.split('\n')) if (l) this.prontas.set(l.slice(0, l.indexOf('\t')), l);
+    const todas = await this.faz('readonly', (o) => o.getAll()).catch(() => []);
     const valem = todas.filter((x) => x.l && x.v === ENGINE_ANALISE).sort((a, b) => b.q - a.q), fora = [...todas.filter((x) => x.v !== ENGINE_ANALISE), ...valem.splice(this.limite)];
     for (const x of valem) this.daqui.set(x.id, x.l);
     if (fora.length) this.faz('readwrite', (o) => { for (const x of fora) o.delete(x.id); }).catch(() => {});

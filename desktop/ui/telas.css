@@ -274,3 +274,19 @@ body.estudando {--esp-p:clamp(12px,1vw,18px);grid-template-columns:52px clamp(20
 .peso-botoes button { width: 26px; height: 26px; padding: 0; } .peso-botoes .ic { width: 14px; height: 14px; }
 .livro-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
 .peso-botoes { display: flex; align-items: center; justify-content: flex-end; gap: 4px; } .peso-botoes button { display: grid; place-items: center; }
+/* base de finais na análise: tabela de lances que ganham, empatam e perdem com jogo perfeito */
+.finais { display: grid; gap: 10px; --f-ganha: #69C26B; --f-perde: var(--verm); --f-empata: var(--fraco); }
+.finais[hidden] { display: none; }
+.finais-topo strong { display: block; color: var(--forte); font-weight: 600; } .finais-topo small { color: var(--fraco); } .finais-topo small b { color: var(--forte); }
+.finais-topo .win { color: var(--f-ganha); } .finais-topo .loss { color: var(--f-perde); } .finais-topo .draw { color: var(--texto); }
+.finais-filtros { display: flex; flex-wrap: wrap; gap: 6px; }
+.finais-filtros button { padding: 4px 10px; } .finais-filtros button span { color: var(--fraco); margin-left: 3px; font-variant-numeric: tabular-nums; }
+.finais-filtros button[aria-pressed="true"] { background: var(--azul); color: var(--forte); } .finais-filtros button[aria-pressed="true"] span { color: var(--forte); }
+.finais-tabela { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.finais-tabela thead th { position: sticky; top: 0; background: var(--cartao); text-align: left; font-weight: 500; color: var(--fraco); font-size: 12.5px; padding: 0 6px 6px; }
+.finais-tabela td { padding: 4px 6px; border-top: 1px solid var(--linha); }
+.finais-tabela td:first-child button { background: none; padding: 2px 4px; color: var(--forte); font-weight: 600; } .finais-tabela td:first-child button:hover { color: var(--azul-c); }
+.finais-tabela td:first-child i { font-style: normal; color: var(--ambar); }
+.finais-tabela tr.ganha td:nth-child(2) { color: var(--f-ganha); font-weight: 600; } .finais-tabela tr.perde td:nth-child(2) { color: var(--f-perde); font-weight: 600; }
+.finais-tabela tr.empata td:nth-child(2), .finais-tabela td:nth-child(3) { color: var(--texto); }
+.finais-rola { max-height: 26vh; overflow: auto; }

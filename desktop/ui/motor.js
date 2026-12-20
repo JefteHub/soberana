@@ -1,6 +1,6 @@
 // Conversa com a engine (UCI). Uma busca por vez: pedir outra cancela a atual.
 class Motor {
-  constructor() { this.seq = 0; this.atual = null; this.ligado = false; this.ultimas = {}; }
+  constructor() { this.seq = 0; this.atual = null; this.ligado = false; this.ultimas = {}; this.sondas = []; this.filaSonda = Promise.resolve(); }
 
   async liga(aoCair, limite = 4) {
     const { invoke } = window.__TAURI__.core, { listen } = window.__TAURI__.event;
@@ -12,11 +12,13 @@ class Motor {
         if (!this.ligado || e.payload !== this.pid) return;
         this.ligado = false;
         if (this.atual) this.termina(null);
+        this.soltaSondas();
         aoCair();
       });
     }
     this.ligado = false;
     this.ultimas = {};
+    this.soltaSondas();
     this.avisoBase = '';
     // A engine pode carregar só parte da pasta. Nunca use essa cobertura parcial.
     for (;;) {
@@ -63,6 +65,7 @@ class Motor {
       return;
     }
     if (l.startsWith('uciok')) return this.uciok && this.uciok();
+    if (l.startsWith('{"result"')) { const ok = this.sondas.shift(); if (ok) ok(JSON.parse(l)); return; }
     const b = this.atual;
     if (!b) return;
     if (l.startsWith('bestmove')) return this.termina(l.split(/\s+/)[1]);
@@ -101,6 +104,28 @@ class Motor {
     await b.fim; clearTimeout(fim);
     return b.cancelada || id !== this.seq ? null : b;
   }
+
+  // Consulta direta à base de finais: só lê a base, sem busca, e funciona com a análise rodando.
+  // pos no formato de Regras. Devolve {result: 'win'|'loss'|'draw'|'none', dtw} para quem joga, ou null.
+  // Os pedidos saem em fila (o "kmoves" precisa ficar colado ao seu "tbprobe"), mas não esperam a resposta do anterior.
+  sonda(pos) {
+    let resposta = null;
+    const enviado = this.filaSonda.then(async () => { [resposta] = await this.pedeSonda(pos); });
+    this.filaSonda = enviado.catch(() => null);
+    return enviado.then(() => resposta, () => null); // resposta é a promessa da linha da engine
+  }
+  async pedeSonda(pos) {
+    if (!this.ligado) return [null];
+    const b = [0, 0, 0, 0];
+    pos.p.forEach((v, s) => { if (v) b[{ 1: 0, 2: 1, '-1': 2, '-2': 3 }[v]] += 2 ** s; });
+    const km = [pos.km?.[1] || 0, pos.km?.[-1] || 0];
+    // As respostas chegam na ordem dos pedidos. Uma resposta atrasada cai no pedido que já desistiu, sem bagunçar a fila.
+    const r = new Promise((ok) => { const t = setTimeout(() => ok(null), 5000); this.sondas.push((x) => { clearTimeout(t); ok(x); }); });
+    if (km[0] || km[1]) await this.envia(`kmoves ${km[0]} ${km[1]}`);
+    await this.envia(`tbprobe ${b.join(' ')} ${pos.vez === 1 ? 0 : 1} ${pos.rel || 0}`);
+    return [r]; // dentro de uma lista, para o await de quem envia não esperar a resposta
+  }
+  soltaSondas() { for (const ok of this.sondas.splice(0)) ok(null); }
 
   async para() { this.seq++; if (this.atual && !this.atual.cancelada) { this.atual.cancelada = true; this.envia('stop'); } }
 }

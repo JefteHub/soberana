@@ -12,7 +12,7 @@ const SOBRE = [
     ['Avaliação', 'Rede neural própria (NNUE), treinada com partidas da Soberana contra ela mesma. Além das peças, ela avalia padrões do tabuleiro.'],
     ['Busca', 'Alfa-beta com vários núcleos, no estilo das engines modernas.'],
     ['Finais', 'Base com todas as posições de até quatro peças resolvidas, com a contagem oficial de empate. Em Ajustes dá para baixar a de seis.'],
-    ['Aberturas', 'Ela não usa livro: pensa desde o primeiro lance. As análises prontas aparecem só no estudo e na análise, nunca nas partidas.'],
+    ['Aberturas', 'Ela não usa livro: pensa desde o primeiro lance.'],
     ['No Lidraughts', `Ela joga no site como ${LINK('bot', '@Soberana')}.`],
     ['Licença', `GNU GPL 3.0. Você pode usar, estudar, modificar e distribuir a engine, mantendo o código aberto. ${LINK('gpl', 'Ler a licença')}`]]],
   ['Puzzles e partidas', [

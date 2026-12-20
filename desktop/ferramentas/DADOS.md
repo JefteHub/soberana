@@ -4,7 +4,7 @@ O Tauri inclui a pasta `ui` no executável. O instalador distribui a engine, a r
 
 ## Avaliação da P2
 
-O programa guarda os valores originais da busca, inclusive nas análises prontas de `ui/analises.txt`. A revisão usa a expectativa de pontos da P2 (vitória mais meio empate). Se a jogada estiver entre as alternativas da mesma busca, a comparação usa essa avaliação, salvo resolução exata posterior. O relatório guarda suas notas separadas da análise ao vivo. A interface converte a nota da posição para a escala de `ui/escala.js`. O tempo das análises prontas não desconta segundos da busca local.
+O programa guarda os valores originais da busca. A revisão usa a expectativa de pontos da P2 (vitória mais meio empate). Se a jogada estiver entre as alternativas da mesma busca, a comparação usa essa avaliação, salvo resolução exata posterior. O relatório guarda suas notas separadas da análise ao vivo. A interface converte a nota da posição para a escala de `ui/escala.js`.
 
 ## Revisão de partidas
 
@@ -60,7 +60,7 @@ As referências de nomenclatura incluem [Damas Brasileiras](https://sites.google
 
 Cada posição analisada fica guardada e reaparece na hora, por qualquer ordem de lances que leve a ela. É a mesma ideia do Lichess, sem servidor. Há dois conjuntos:
 
-- **Prontas**, em `ui/analises.txt`, incluídas no programa. Gere com `node ferramentas/gera_analises.js <engine.exe> <rede> <pasta da base> [posições] [processos]`. O script usa as posições mais jogadas do banco de partidas: 300 s para as 50 primeiras, 90 s até a milésima e 35 s nas demais. Pode ser interrompido e retomado. Cada rede tem o seu arquivo em `~/SoberanaData/analises`.
+- **Prontas**: saíram na versão 0.6.1 (eram curtas demais: 35 a 300 s). O gerador antigo continua aqui se um dia voltarem com busca bem mais funda: `node ferramentas/gera_analises.js <engine.exe> <rede> <pasta da base> [posições] [processos]`. O script usa as posições mais jogadas do banco de partidas: 300 s para as 50 primeiras, 90 s até a milésima e 35 s nas demais. Pode ser interrompido e retomado. Cada rede tem o seu arquivo em `~/SoberanaData/analises`.
 - **Salvas**, feitas no computador da pessoa, no IndexedDB `soberana-analises`, até 20.000. Uma busca é guardada, mesmo interrompida, se chegou à profundidade 20 ou a 3 milhões de posições.
 
 A chave é a posição quando o histórico não pode mudar a nota: sem damas, ou logo depois de captura ou lance de pedra com a contagem zerada. Nos outros casos, a chave leva o caminho inteiro. Ao trocar a rede, gere as prontas de novo e mude `ENGINE_ANALISE` em `ui/prontas.js`.
