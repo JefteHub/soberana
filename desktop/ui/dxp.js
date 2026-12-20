@@ -135,6 +135,7 @@ const DXP = (() => {
     P.innerHTML = `<div class="cartao jogo-atual dxp"><div class="fraco">DXP · ${d.jogando ? d.minutos + ' min por lado' + (d.limite ? ' · ' + d.limite + ' lances' : '') : 'Porta ' + op.porta}</div>
       ${placar(d)}<h2>${titulo}</h2><p>${esc(j.fim ? j.fim.motivo : d.jogando ? 'Soberana × ' + d.rival : 'Confira a conexão e o convite no outro programa.')}</p>
       ${d.abertura?.nome ? `<p class="fraco">${esc(d.abertura.nome)}</p>` : ''}
+      ${d.jogando && !j.fim ? `<p class="fraco" id="dxp-nota">${textoNota(d.nota)}</p>` : ''}
       <div class="botoes">${j.fim ? `<button class="forte" data-acao="dxp">Novo duelo</button>${j.ponta.pai ? '<button data-acao="dxpAnalisa">Analisar</button>' : ''}${d.total > 1 && d.registros.length ? '<button data-acao="dxpSalvar">Salvar série</button>' : ''}<button data-acao="nova">Voltar</button>`
       : '<button data-acao="dxpPara">Encerrar conexão</button>'}</div></div>${d.jogando ? htmlPartida(j.arv, 'Aguardando o primeiro lance.') : ''}`;
   }
@@ -145,6 +146,21 @@ const DXP = (() => {
     pinta(); $('#painel').scrollTop = 0;
   }
   const ativo = j => S.j === j && !j.fim;
+  // Avaliação da própria Soberana: alimenta a barra (n.cp) e a linha do painel.
+  const textoNota = a => a ? `Avaliação da Soberana: ${fmt(a.cp, a.pos)} · profundidade ${a.d}` : 'Avaliação da Soberana: aguardando o primeiro cálculo';
+  let quadroNota = 0;
+  function anota(j, n, l) {
+    if (!l || !ativo(j)) return;
+    n.cp = l.cp;
+    j.dxp.nota = { cp: l.cp, d: l.d, pos: n.pos };
+    if (quadroNota || S.aba !== 'jogar' || S.j !== j) return;
+    quadroNota = requestAnimationFrame(() => {
+      quadroNota = 0;
+      const el = $('#dxp-nota');
+      if (el) el.textContent = textoNota(j.dxp.nota);
+      pintaMotor();
+    });
+  }
   function mostrar(j) {
     if (S.aba === 'jogar' && S.j === j) pinta();
     else if (j.fim) avisa('Duelo DXP encerrado. Veja a aba Jogar.');
@@ -213,8 +229,12 @@ const DXP = (() => {
       if (d.iniciar) await envia(j, convite(d));
       return;
     }
-    if (t.startsWith('C')) return;
+    if (t.startsWith('C')) { if (!d.jogando) d.chat = t.slice(1, 33); return; }
     if (d.aguarda) {
+      if (t.startsWith('R') && !d.iniciar) { // confirmou pulando direto para o próximo convite (Águia Draughts)
+        await concluir(j, d.aguarda, false);
+        return S.j !== j && S.j?.dxp === d && receber(S.j, tipo, t);
+      }
       if (!/^E[0-3][01]$/.test(t)) return parar(j, 'O adversário não confirmou o fim da partida.');
       if (t[1] !== '0' && d.aguarda.vence !== j.eu * (+t[1] - 2))
         return parar(j, 'Os programas discordaram do resultado. Série interrompida.');
@@ -224,7 +244,8 @@ const DXP = (() => {
     if (!d.jogando) {
       if (t.startsWith('R') && d.iniciar) return parar(j, 'Os dois programas enviaram convite. Escolha quem convida.', resposta(2));
       if (!d.iniciar) {
-        const pedido = /^R01(.{32})([WZ])(\d{3})(\d{3})(A|B([WZ][wWzZe]{32}))$/.exec(t);
+        // O Águia Draughts manda o diagrama com 50 casas também no 8x8: as 18 a mais vêm vazias.
+        const pedido = /^R01(.{32})([WZ])(\d{3})(\d{3})(A|B([WZ][wWzZe]{32})(?:e{18})?)$/.exec(t);
         d.abertura = pedido?.[6] ? { pos: lerTabuleiro(pedido[6]) } : null;
         if (!pedido || !+pedido[3] || (d.abertura && !d.abertura.pos)) return parar(j, 'Use DXP 01, posição inicial ou 32 casas e pelo menos um minuto por lado.', resposta(t.startsWith('R01') ? 3 : 1));
         d.cor = pedido[2] === 'W' ? 1 : -1;
@@ -233,8 +254,9 @@ const DXP = (() => {
         await envia(j, resposta(0));
         if (!ativo(j)) return;
       } else {
-        if (!/^A.{32}0$/.test(t)) return parar(j, 'O adversário não aceitou o convite. Confira o modo DXP e o tempo.');
-        d.rival = t.slice(1,33);
+        // O Águia Draughts responde "A0", sem o nome de 32 caracteres.
+        if (!/^A.{0,32}0$/.test(t)) return parar(j, 'O adversário não aceitou o convite. Confira o modo DXP e o tempo.');
+        d.rival = t.slice(1, -1) || d.chat || '';
       }
       d.rival = d.rival.replace(/[^a-zA-ZÀ-ÿ0-9 ._+-]/g, '').trim() || 'Adversário';
       if (d.adversario && d.rival !== d.adversario) return parar(j, 'O adversário mudou durante a série.', 'E00');
@@ -250,6 +272,8 @@ const DXP = (() => {
       j.nivel = NIVEIS.length - 1;
       const ms = d.minutos * 60000;
       j.relogio = { 1: ms, '-1': ms, inc: 0, desde: Date.now() };
+      d.real = 0;
+      d.nota = null;
       Object.assign(j.arv.cab, { Event: 'Duelo DXP', Round: String(d.rodada), White: j.eu === 1 ? d.rival : 'Soberana',
         Black: j.eu === -1 ? d.rival : 'Soberana', TimeControl: (ms / 1000) + '+0' });
       turno(j);
@@ -259,19 +283,34 @@ const DXP = (() => {
       if (t[1] === '0') return finalizar(j, { sem: true, motivo: 'O adversário encerrou sem informar resultado.' }, 'E0' + t[2]);
       return finalizar(j, { vence: j.eu * (+t[1] - 2), motivo: 'Resultado informado pelo adversário.' }, 'E0' + t[2]);
     }
+    // O Águia Draughts, quando o próprio relógio zera, pula o fim de partida e já manda o próximo convite.
+    // A partida atual fica sem resultado e o convite novo é tratado normalmente.
+    if (t.startsWith('R') && !d.iniciar) {
+      if (j.pensando) motor.para();
+      j.pensando = false;
+      j.relogio.desde = 0;
+      if (d.rodada >= d.total) return parar(j, 'O adversário encerrou a partida sem informar o resultado e pediu outra.', resposta(1));
+      d.jogando = false;
+      await concluir(j, { sem: true, motivo: 'O adversário passou para a próxima partida sem informar o resultado.' }, false);
+      return S.j !== j && S.j?.dxp === d && receber(S.j, tipo, t);
+    }
     const n = j.ponta, m = legal(n.pos, t, d.baixo);
     if (!m || n.pos.vez !== j.eu) return parar(j, 'Lance incompatível. Confira a variante brasileira e a casa 1 dos lances (b8 ou a1).', 'E00');
-    aplicar(j, m);
+    aplicar(j, m, +t.slice(1, 5) * 1000);
   }
 
-  function aplicar(j, m) {
+  function aplicar(j, m, informado) {
     const n = j.ponta, cor = n.pos.vez, r = j.relogio, agora = Date.now();
     const tempo = agora - r.desde;
+    // O relógio do adversário usa o tempo real, como o dele mesmo conta. O tempo que ele informa
+    // no lance não serve: o Águia Draughts informa 1 s mesmo quando gasta 12 s.
     r[cor] = restante(j, cor, agora);
-    if (!r[cor]) return finalizar(j, { vence: -cor, motivo: 'Tempo esgotado.' });
+    if (informado != null && r.desde) j.dxp.real = (j.dxp.real || 0) + tempo; // relogio.js: folga antes de declarar tempo
+    if (!r[cor] && (informado == null || j.dxp.real > j.dxp.minutos * 60000 + 3000)) return finalizar(j, { vence: -cor, motivo: 'Tempo esgotado.' });
     r.desde = agora;
     if (cor !== j.eu) envia(j, lance(m, tempo, j.dxp.baixo)).catch(() => parar(j, 'Falha ao transmitir o lance.'));
     j.ponta = joga(n, m);
+    if (cor !== j.eu && n.cp !== undefined) j.ponta.cp ??= n.cp; // a barra segue com a nota do lance escolhido
     if (j.arv.atual === n) {
       j.arv.atual = j.ponta;
       if (S.aba === 'jogar') som(m.cap.length);
@@ -292,7 +331,8 @@ const DXP = (() => {
       const ls = Regras.lances(n.pos);
       let m = ls[0];
       if (ls.length > 1) {
-        const b = await motor.busca(posUci(j.arv, n), { go: comandoTempo(j), multi: 1, base: 6 });
+        const b = await motor.busca(posUci(j.arv, n), { go: comandoTempo(j), multi: 1, base: 6,
+          aoInfo: x => anota(j, n, x.linhas[0]) });
         if (!ativo(j) || j.ponta !== n || j.dxp.aguarda) return;
         m = b && Regras.acha(n.pos, b.melhor || '');
       }

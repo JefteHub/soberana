@@ -370,12 +370,13 @@ function desliza(t) {
 function pintaMotor() {
   pintaFinais();
   const n = agora(), f = n && !S.edit && acabou(n);
-  const emJogo = S.aba === 'jogar' && !S.j.fim, ve = !S.tenta && !S.edit && !lendo() && (emJogo ? S.j.ajuda : S.aba === 'puzzles' ? S.p && S.p.estado === 'fim' : true);
+  const emJogo = S.aba === 'jogar' && !S.j.fim, duelo = emJogo && !!S.j.dxp; // no duelo DXP a barra mostra a avaliação da própria Soberana
+  const ve = !S.tenta && !S.edit && !lendo() && (emJogo ? S.j.ajuda || duelo : S.aba === 'puzzles' ? S.p && S.p.estado === 'fim' : true);
   const alerta = cfg.ameaca && temAnalise() && cfg.motorOn && !f && !S.rev && !emRevisao();
   const perigo = alerta && S.ameacaDe === n && S.ameaca;
   let v = ve && n && n.av && !f ? { ...n.av, linhas: n.av.linhas.concat(n.av.extras || []).slice(0, cfg.linhas) } : null;
   const cp = f ? f.vence * 21000 : n ? notaExibida(n) : undefined, tem = !!ve && cp !== undefined, mostra = tem || (!!ve && quer()), barra = $('#barra');
-  barra.classList.toggle('sumida', !!(emJogo || S.edit || lendo())); barra.classList.toggle('desligada', !mostra); barra.classList.toggle('virada', cfg.virado);
+  barra.classList.toggle('sumida', !!((emJogo && !duelo) || S.edit || lendo())); barra.classList.toggle('desligada', !mostra); barra.classList.toggle('virada', cfg.virado);
   // Sem nota ainda, manter a altura, sem atribuir o número antigo à posição nova.
   const madura = tem && (f || emRevisao() || !n.av || n.av.linhas[0].d >= 12 || Date.now() - n.av.t0 >= 700);
   if (madura) barraP = f ? (f.vence + 1) / 2 : chanceBarra(cp,n.pos);
@@ -386,7 +387,7 @@ function pintaMotor() {
   barra.setAttribute('aria-label', barra.title || 'Sem avaliação');
   nota.style.cssText = `${ganha === !cfg.virado ? 'bottom' : 'top'}:2px;color:${ganha ? '#23262B' : '#F7F4EA'}`;
 
-  const s = [], ligadas = ve && (emJogo || cfg.setas);
+  const s = [], ligadas = ve && !duelo && (emJogo || cfg.setas);
   if (S.dica && S.dica.n === n) s.push({ cam: S.dica.cam, motor: true, larg: 21, op: S.dica.cam.length === 1 ? .95 : .52 });
   else if ((ligadas || alerta) && v && !f) {
     const vistas = new Set();

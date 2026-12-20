@@ -1,7 +1,7 @@
 """Monta o ZIP que funciona sem instalar. Rode depois do build. uso: python ferramentas/empacota.py <pasta de saída>"""
 import os, shutil, subprocess, sys, zipfile
 from pathlib import Path
-D = Path(__file__).resolve().parents[1]; V = '0.6.2'
+D = Path(__file__).resolve().parents[1]; V = '0.6.3'
 release = Path(os.environ.get('CARGO_TARGET_DIR', D / 'src-tauri/target')) / 'release'
 LEIA = """SOBERANA - DAMAS BRASILEIRAS
 

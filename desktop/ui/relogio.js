@@ -29,6 +29,12 @@ function atualizaTempo() {
   const j = S.j, r = j?.relogio;
   if (!r || j.fim) return;
   const cor = j.ponta.pos.vez, ms = restante(j, cor);
+  // No DXP, o relógio do adversário corre em tempo real; 3 s de folga cobrem o atraso da rede.
+  if (j.dxp && cor === j.eu) { // no DXP, j.eu é o lado do adversário
+    const d = j.dxp, real = (d.real || 0) + (r.desde ? Date.now() - r.desde : 0);
+    if (real > d.minutos * 60000 + 3000) return DXP.finalizar(j, { vence: -cor, motivo: 'Tempo esgotado.' });
+    if (ms <= 0) return;
+  }
   if (ms <= 0) {
     if (j.dxp) return DXP.finalizar(j, { vence: -cor, motivo: 'Tempo esgotado.' });
     if (j.pensando || S.aba === 'jogar') motor.para();
