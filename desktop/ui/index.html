@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="estilo.css">
 <link rel="stylesheet" href="telas.css">
 <link rel="stylesheet" href="perfil.css">
+<link rel="stylesheet" href="reacao.css">
+<link rel="stylesheet" href="inicio.css">
 </head>
 <body class="iniciando">
 <header id="barra-menu" role="menubar" aria-label="Menu"></header>
@@ -16,14 +18,14 @@
 <nav class="trilho" role="tablist" aria-label="Áreas do programa">
   <img class="logo" src="soberana.png" alt="Soberana">
   <button role="tab" data-aba="jogar" title="Jogar" aria-label="Jogar"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5.5"/><circle cx="15" cy="15" r="5.5"/></svg></button>
-  <button role="tab" data-aba="analisar" title="Analisar" aria-label="Analisar"><svg class="ic" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 12l2-3 2 2 2-3"/></svg></button>
+  <button role="tab" data-aba="analisar" title="Analisar" aria-label="Analisar"><svg class="ic" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path class="risco" pathLength="1" d="M8 12l2-3 2 2 2-3"/></svg></button>
   <button role="tab" data-aba="puzzles" title="Puzzles" aria-label="Puzzles"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8h4.2a2.3 2.3 0 1 1 4.4 0H17v4.2a2.3 2.3 0 1 1 0 4.4V21H4z"/></svg></button>
   <button role="tab" data-aba="estudos" title="Estudos" aria-label="Estudos"><svg class="ic" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 4.5v14C7 18.5 10 19 12 20.5c2-1.5 5-2 8.5-2v-14C17 4.5 14 5 12 6.5zM12 6.5v14"/></svg></button>
-  <button role="tab" data-aba="busca" title="Busca avançada" aria-label="Busca avançada"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 11h7M4 16h5"/><circle cx="15.5" cy="14.5" r="4"/><path d="M18.5 17.5L21 20"/></svg></button>
-  <button role="tab" data-aba="perfil" title="Perfil de jogo" aria-label="Perfil de jogo"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2 20v-2a7 6 0 0 1 11-5M14 20v-3m4 3v-6m4 6v-9"/></svg></button>
+  <button role="tab" data-aba="busca" title="Busca avançada" aria-label="Busca avançada"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 11h7M4 16h5"/><g class="lente"><circle cx="15.5" cy="14.5" r="4"/><path d="M18.5 17.5L21 20"/></g></svg></button>
+  <button role="tab" data-aba="perfil" title="Perfil de jogo" aria-label="Perfil de jogo"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2 20v-2a7 6 0 0 1 11-5"/><path class="barra-ic" pathLength="1" d="M14 20v-3"/><path class="barra-ic" pathLength="1" d="M18 20v-6"/><path class="barra-ic" pathLength="1" d="M22 20v-9"/></svg></button>
   <span class="vao"></span>
-  <button role="tab" data-aba="sobre" title="Informações" aria-label="Informações"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.5v.2"/></svg></button>
-  <button id="abre-ajustes" title="Ajustes" aria-label="Ajustes"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+  <button role="tab" data-aba="sobre" title="Informações" aria-label="Informações"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path class="pingo" d="M12 7.5v.2"/></svg></button>
+  <button id="abre-ajustes" title="Ajustes" aria-label="Ajustes"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle class="botao-a" cx="16" cy="7" r="2.6"/><circle class="botao-b" cx="8" cy="17" r="2.6"/></svg></button>
 </nav>
 
 <section class="pagina" id="temas" aria-label="Temas de puzzles" hidden></section>
@@ -61,7 +63,7 @@
   <button id="pula">Pular</button>
   <svg viewBox="0 0 800 800" id="amostra" role="img" aria-label="Prévia do tabuleiro"></svg>
   <section>
-    <h1 id="boas-titulo" tabindex="-1" autofocus>Soberana</h1>
+    <div class="marca-boas"><img src="soberana.png" alt=""><h1 id="boas-titulo" tabindex="-1" autofocus>Soberana</h1></div>
     <div id="checagem">
       <progress id="andamento" max="5" value="0" aria-label="Preparação"></progress>
       <p id="etapa" role="status"></p>
@@ -69,11 +71,11 @@
     </div>
     <div id="escolhas">
       <fieldset><legend>Tabuleiro</legend><div id="tema-inicial"></div></fieldset>
-      <fieldset><legend>Nível da Soberana</legend><div id="nivel-inicial"></div></fieldset>
+      <fieldset><legend>Nível da Soberana</legend><div id="nivel-inicial"></div><p id="nivel-frase" aria-live="polite"></p></fieldset>
       <div class="atalhos">
-        <button data-destino="jogar">Jogar</button>
-        <button data-destino="analisar">Analisar</button>
-        <button data-destino="puzzles">Resolver puzzles</button>
+        <button data-destino="jogar"><svg class="ic" viewBox="0 0 24 24"><path d="M6 4v16l14-8Z" fill="currentColor"/></svg>Jogar</button>
+        <button data-destino="analisar"><svg class="ic" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 12l2-3 2 2 2-3"/></svg>Analisar</button>
+        <button data-destino="puzzles"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8h4.2a2.3 2.3 0 1 1 4.4 0H17v4.2a2.3 2.3 0 1 1 0 4.4V21H4z"/></svg>Puzzles</button>
       </div>
     </div>
   </section>
@@ -120,6 +122,7 @@
     </section>
     <section id="aj-s-sistema"><h3>Programa</h3><p class="aj-sub">Versões novas e primeira configuração</p>
       <div class="aj-linha"><div><strong>Atualizações</strong><small>Buscar e instalar versões novas da Soberana.</small></div><button type="button" id="abre-atualizacoes">Abrir</button></div>
+      <div class="aj-linha"><div><strong>Confirmar antes de fechar</strong><small>Pergunta antes de sair do programa.</small></div><input id="aj-sair" type="checkbox" role="switch"></div>
       <div class="aj-linha"><div><strong>Tela de boas-vindas</strong><small>Escolher de novo o tabuleiro e o nível.</small></div><button type="submit" value="boas">Abrir</button></div>
       <div class="aj-linha"><div><strong>Ajustes de fábrica</strong><small>Volta aparência, sons, lances e engine ao padrão. Processadores, memória e base de finais ficam como estão. Partidas, puzzles e estudos não são apagados.</small></div><button type="button" id="aj-fabrica">Restaurar</button></div>
     </section>
@@ -134,10 +137,18 @@
     <label class="linha">Avisar quando houver versão nova <input id="at-buscar" type="checkbox"></label>
     <label class="linha">Atualizar automaticamente <input id="at-auto" type="checkbox"></label>
     <p>No modo automático, a nova versão é baixada em segundo plano e instalada na próxima vez que você abrir o programa. Suas partidas, estudos e ajustes não mudam.</p>
-    <div class="botoes"><button type="button" id="at-agora">Buscar agora</button><button class="forte">Pronto</button></div>
+    <div class="botoes"><button type="button" id="at-agora">Buscar agora</button><button type="button" id="at-novidades">Ver novidades</button><button class="forte">Pronto</button></div>
   </form>
 </dialog>
 <dialog id="nova-versao" aria-labelledby="at-titulo"></dialog>
+<dialog id="sair" aria-labelledby="sair-titulo" aria-describedby="sair-texto">
+  <form method="dialog">
+    <h2 id="sair-titulo">Fechar a Soberana?</h2>
+    <p id="sair-texto"></p>
+    <label class="linha"><input id="sair-nao" type="checkbox"> Não perguntar de novo</label>
+    <div class="botoes"><button id="sair-fica" value="">Continuar aqui</button><button class="forte" value="sair">Fechar</button></div>
+  </form>
+</dialog>
 
 <dialog id="colar">
   <form method="dialog">
@@ -168,7 +179,7 @@
 <script src="escala.js"></script>
 <script src="aberturas.js"></script>
 <script src="partidas.js"></script>
-<script src="motor.js"></script>
+<script src="motor.js"></script><script src="fundo.js"></script>
 <script src="aparencia.js"></script>
 <script src="tabuleiro.js"></script>
 <script src="tatica.js"></script>
@@ -177,8 +188,9 @@
 <script src="nivel_partida.js"></script>
 <script src="explicacao.js"></script>
 <script src="revisao.js"></script>
+<script src="variante.js"></script>
 <script src="lances.js"></script>
-<script src="relogio.js"></script>
+<script src="icones_jogo.js"></script><script src="relogio.js"></script>
 <script src="boas.js"></script>
 <script src="estudos.js"></script>
 <script src="prontas.js"></script>
@@ -194,6 +206,7 @@
 <script src="perfil.js"></script>
 <script src="desempenho.js"></script>
 <script src="baixador.js"></script>
+<script src="novidades.js"></script>
 <script src="atualizacoes.js"></script>
 <script src="base.js"></script>
 <script src="sobre.js"></script>
@@ -202,5 +215,6 @@
 <script src="abas.js"></script>
 <script src="dxp.js"></script>
 <script src="app.js"></script>
+<script src="fechar.js"></script><script src="reacao.js"></script>
 </body>
 </html>

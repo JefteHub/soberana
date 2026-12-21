@@ -1,0 +1,11 @@
+{
+  "versao": "0.6.4",
+  "itens": [
+    {"img": "calculando.webp", "titulo": "Teste qualquer lance na revisão", "texto": "Mova uma peça e veja a Soberana calcular na hora: profundidade, melhor resposta e avaliação. No fim, ela diz se o lance é bom, erro ou o melhor."},
+    {"img": "reacao.webp", "titulo": "A tela responde", "texto": "A barra lateral, a tela inicial e as boas-vindas ganharam movimento. As dicas mostram o atalho de cada função, e a fonte é nova."},
+    {"img": "jogar.webp", "titulo": "Ícones para jogar", "texto": "Bala, blitz, rápida e clássica têm símbolos próprios. Suas partidas mostram o ritmo, o resultado e a sua cor."},
+    {"img": "icones.webp", "titulo": "Ícones no mesmo instante", "texto": "Ao passar os lances, o símbolo aparece junto com a jogada. Ele também está na lista, que agora fica sempre à vista."},
+    {"img": "resumo.webp", "titulo": "Resumo mais claro", "texto": "A revisão abre com os momentos que valem rever, o erro que mais pesou e a precisão dos dois lados. Ela continua mesmo se você sair da aba."},
+    {"img": "engine.webp", "titulo": "Qual Soberana está analisando", "texto": "O quadro da análise mostra a versão da engine em uso."}
+  ]
+}

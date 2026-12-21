@@ -48,6 +48,29 @@ with tempfile.TemporaryDirectory(dir=base / 'fotos', ignore_cleanup_errors=True)
             espera('S.vivo?.profunda && !!motor.atual')
             pagina.click('#aprofundar')
             espera('!motor.atual && !S.vivo')
+            if '--primeiro-lance' in sys.argv or '--medir-anterior' in sys.argv:
+                pagina.evaluate("""() => {
+                    window.contextoInicial = audio;
+                    const soltar = tab.sobe;
+                    tab.sobe = function(e) {
+                        const t = performance.now();
+                        soltar.call(this,e);
+                        window.custoSoltar = performance.now() - t;
+                    };
+                }""")
+                def centro(casa):
+                    return pagina.evaluate("""n => {
+                        const b=tab.svg.getBoundingClientRect(), [x,y]=tab.xy(Regras.casa(n));
+                        return [b.left+x*b.width/800,b.top+y*b.height/800];
+                    }""",casa)
+                pagina.mouse.move(*centro('c3'))
+                pagina.mouse.down()
+                pagina.mouse.move(*centro('d4'),steps=4)
+                pagina.mouse.up()
+                espera("agora().txt==='c3-d4' && audio?.state==='running'")
+                print('Primeiro lance (ms), contexto reutilizado',pagina.evaluate('[custoSoltar,contextoInicial===audio]'),flush=True)
+                if '--primeiro-lance' in sys.argv:
+                    assert pagina.evaluate('contextoInicial===audio')
             pagina.click('[data-aba=puzzles]')
             assert pagina.locator('.pares [data-tema]').count()>=48
             n = pagina.locator('.nomes-abertura [data-tema]').count(); print(n, 'aberturas,', pagina.evaluate('S.banco.length'), 'puzzles'); assert n >= 73

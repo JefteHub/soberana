@@ -24,10 +24,10 @@ const erros = {
   },
   // null = interrompida. n: lances com escolha por cor e fase. e: erros. m: melhor chance que cada cor teve.
   async partida(x, passo) {
-    const arv = arvoreDe(x), L = caminho(ultimo(arv.raiz)), q = [], r = { n: { 1: [0, 0, 0], '-1': [0, 0, 0] }, e: [], m: { 1: 0, '-1': 0 } };
+    const eu = this.rodando, arv = arvoreDe(x), L = caminho(ultimo(arv.raiz)), q = [], r = { n: { 1: [0, 0, 0], '-1': [0, 0, 0] }, e: [], m: { 1: 0, '-1': 0 } };
     const ve = async (n, ms) => {
       if (!Regras.lances(n.pos).length || (n === L.at(-1) && acabou(n))) return { cp: acabou(n).vence * 21000, pv: [], fixa: true };
-      const a = guardadas.acha(arv, n, 1) || await motor.busca(posUci(arv, n), { ms, multi: 1 });
+      const a = guardadas.acha(arv, n, 1) || await fundo.busca(eu, posUci(arv, n), { ms });
       return a?.linhas[0] ? { cp: a.linhas[0].cp, pv: a.linhas[0].pv } : null;
     };
     for (const n of L) { const v = this.rodando?.para ? null : await ve(n, this.ms); if (!v) return null; q.push(v); passo?.(.7 * q.length / L.length); }
@@ -53,9 +53,10 @@ const erros = {
       guardadas.faz('readwrite', (o) => { o.put({ id, r, v: ENGINE_ANALISE, q: Date.now() }); }).catch(() => {});
     }
     if (this.rodando === eu) this.rodando = null;
+    fundo.descansa();
     return ok;
   },
-  para() { if (this.rodando) { this.rodando.para = true; motor.para(); } },
+  para() { fundo.para(this.rodando); },
 };
 
 // el: quadro da tela. lista: [{x, lado}] com lado 1 = brancas, 2 = pretas. abre(i, ply) mostra a partida i no lance.
@@ -99,13 +100,13 @@ function quadroErros(el, lista, nome, abre) {
     if ($('#er-para')) $('#er-para').onclick = () => erros.para();
     if ($('#er-vai')) $('#er-vai').onclick = async () => {
       if (!motor.ligado) return avisa('Espere a engine ligar.');
-      if (S.j?.pensando || S.rev) return avisa('A Soberana está ocupada com uma partida. Termine antes de analisar.');
-      erros.rodando = { para: false }; desenha(); await daVezDaPartida();
-      const ok = await erros.analisa(alvo.map((j) => j.x), (i, t, ms) => {
+      erros.rodando = { para: false }; desenha();
+      let ok, falha = ''; try { ok = await erros.analisa(alvo.map((j) => j.x), (i, t, ms) => {
         const p = $('#er-anda'); if (!p) return;
         p.textContent = `Analisando a partida ${Math.min(t, Math.floor(i) + 1)} de ${t}${ms ? `, faltam cerca de ${duracao(ms, 1)}` : ''}`; $('#er-barra').value = i / t;
-      });
-      if (!ok) avisa('Análise interrompida. As partidas já conferidas ficaram guardadas.');
+      }); } catch (e) { erros.rodando = null; falha = String(e.message || e); }
+      if (!ok) avisa(falha || 'Análise interrompida. As partidas já conferidas ficaram guardadas.');
+      else if (S.aba !== 'perfil') avisa('Análise dos erros pronta no Perfil.');
       erros.redesenha?.();
     };
   }

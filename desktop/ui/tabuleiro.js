@@ -27,7 +27,7 @@ class Tabuleiro {
   // O desenho depende do estilo escolhido nos ajustes (aparencia.js).
   static peca(v) { return desenhaPeca(v); }
 
-  mostra(pos, ultimo = null, animando = false, cl = null) { this.cl = ultimo && cl; this.anim++; this.animando = animando; this.pos = pos; this.ultimo = ultimo; this.sel = null; this.arrasta = null; this.minhas = []; this.rascunho = null; this.pinta(); }
+  mostra(pos, ultimo = null, animando = false, cl = null) { this.seloNovo = animando; this.cl = ultimo && cl; this.anim++; this.animando = animando; this.pos = pos; this.ultimo = ultimo; this.sel = null; this.arrasta = null; this.minhas = []; this.rascunho = null; this.pinta(); }
 
   // Mostra o lance saindo de "antes" e termina em "depois".
   async anima(antes, m, depois, cl = null) {
@@ -65,13 +65,25 @@ class Tabuleiro {
       const [x, y] = this.xy(sel && sel.cam[0] === s ? sel.cam[sel.cam.length - 1] : s);
       h += `<g class="peca" opacity="${sel?.cap?.includes(s) ? .32 : 1}" data-s="${s}" style="transform:translate(${x}px,${y}px)">${Tabuleiro.peca(v)}</g>`;
     });
-    this.g.pecas.innerHTML = h; h = '';
-    if (this.cl && !this.animando) { // simbolo da revisao no canto da casa de chegada
+    this.g.pecas.innerHTML = h;
+    this.pintaSelo();
+    this.pintaSetas();
+  }
+  // Símbolo da revisão no canto da casa de chegada. Aparece junto com o lance, antes de a peça terminar de andar.
+  pintaSelo() {
+    let h = '';
+    if (this.cl && this.ultimo) {
       const [x, y] = this.xy(this.ultimo.cam.at(-1));
-      h += `<g pointer-events="none" transform="translate(${Math.min(x+40,778)} ${Math.max(y-40,22)})">${desenhoSelo(this.cl)}</g>`;
+      h = `<g pointer-events="none" transform="translate(${Math.min(x+40,778)} ${Math.max(y-40,22)})"><g class="${this.seloNovo ? 'selo-novo' : ''}">${desenhoSelo(this.cl)}</g></g>`;
     }
     this.g.selos.innerHTML = h;
-    this.pintaSetas();
+  }
+  // O veredito chegou depois do lance: troca só o símbolo e a cor das casas, sem mexer nas peças.
+  marcaLance(cl) {
+    if (!this.ultimo) return;
+    this.cl = cl; this.seloNovo = true;
+    for (const e of this.g.marcas.querySelectorAll('.ult')) e.setAttribute('class', 'ult ' + (cl || ''));
+    this.pintaSelo();
   }
 
   // cam: casas do caminho; larg e cor definem a importancia.

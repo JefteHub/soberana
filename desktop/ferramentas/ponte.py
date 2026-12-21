@@ -7,49 +7,51 @@ from playwright.sync_api import sync_playwright
 D = Path(__file__).resolve().parents[1]
 JS = """(() => { const ouv = {}, fila = []; window.__fila = fila;
 window.__TAURI__ = { core: { invoke: (c, a) => window.__falha?.[c] ? Promise.reject(window.__falha[c]) : window.__invoca(c, a || {}) }, event: { listen: async (n, f) => { ouv[n] = f; } } };
-setInterval(async () => { if (!ouv.engine) return; for (const l of await window.__linhas()) ouv.engine({ payload: l }); }, 15); })()"""
+setInterval(async () => { if (!ouv.engine) return; for (const [c, l] of await window.__linhas()) ouv[c ? 'engine-fundo' : 'engine']?.({ payload: l }); }, 15); })()"""
 
 
 @contextlib.contextmanager
 def abre(w=1280, h=820, inicio="", candidata=None, base=None):
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
-    s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, directory=str(D / 'ui')))
+    s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, directory=os.environ.get('SOB_UI') or str(D / 'ui')))
     threading.Thread(target=s.serve_forever, daemon=True).start()
     E = D / 'engine'
-    p = None
-    linhas, trava, erros, enviado = [], threading.Lock(), [], []
+    ps = [None, None]  # engine principal e a do trabalho em segundo plano
+    linhas, trava, erros, enviado, fundo = [], threading.Lock(), [], [], []
 
-    def le(filho):
+    def le(filho, canal):
         for l in filho.stdout:
-            with trava: linhas.append(l.rstrip('\n'))
+            with trava: linhas.append((canal, l.rstrip('\n')))
+
+    def fecha(canal):
+        if ps[canal]: ps[canal].kill(); ps[canal].wait(); ps[canal] = None
 
     def pega():
         with trava: r = linhas[:]; linhas.clear()
         return r
 
     def invoca(c, a):
-        nonlocal p
+        canal = a.get('canal', 0)
         if c == 'verifica_dados':
             arquivos = [E / 'soberana.snn3'] if a['rede'] else list((E / 'tb').glob('*.bin'))
             assert len(arquivos) == (1 if a['rede'] else 82) and all(x.stat().st_size for x in arquivos)
         if c == 'escolhe_base' and base:
             return base(6)[1]
         if c == 'engine_liga':
-            if p:
-                p.kill()
-                p.wait()
+            fecha(canal)
             n = a['limite']
             pasta, aviso = E / ('tb' if n else 'sem-base'), ''
             if n > 4 and base:
                 pasta, n, aviso = base(n)
-            p = subprocess.Popen([candidata or E / 'soberana.exe'], cwd=E, stdin=subprocess.PIPE,
+            p = ps[canal] = subprocess.Popen([candidata or E / 'soberana.exe'], cwd=E, stdin=subprocess.PIPE,
                                  stdout=subprocess.PIPE, text=True, bufsize=1,
                                  env={**os.environ, 'SOBERANA_NNUE_FILE': str(E / 'soberana.snn3'),
                                       'SOBERANA_TB_DIR': str(pasta), 'SOBERANA_TB_PIECES': str(n)})
-            threading.Thread(target=le, args=(p,), daemon=True).start()
+            threading.Thread(target=le, args=(p, canal), daemon=True).start()
             return [24, p.pid, n, aviso]
-        if c == 'engine_envia': enviado.append(a['texto']); p.stdin.write(a['texto'] + '\n'); p.stdin.flush()
+        if c == 'engine_desliga': fecha(canal)
+        if c == 'engine_envia': p = ps[canal]; (enviado if canal == 0 else fundo).append(a['texto']); p.stdin.write(a['texto'] + '\n'); p.stdin.flush()
         return None
     try:
         with sync_playwright() as pw:
@@ -57,12 +59,10 @@ def abre(w=1280, h=820, inicio="", candidata=None, base=None):
             g.on('pageerror', lambda e: erros.append(str(e))); g.on('console', lambda m: m.type == 'error' and '404' not in m.text and erros.append(m.text))
             g.expose_function('__invoca', invoca); g.expose_function('__linhas', pega); g.add_init_script(JS)
             if inicio: g.add_init_script(inicio)
-            g.enviado = enviado
+            g.enviado = enviado; g.fundo = fundo
             g.goto(f'http://127.0.0.1:{s.server_port}/')
             yield g, erros
             b.close()
     finally:
-        if p:
-            p.kill()
-            p.wait()
+        fecha(0); fecha(1)
         s.shutdown()

@@ -38,7 +38,7 @@ function iniciaExplicacao() {
     }
   }
   const pv=v.prova?.linha || (v.tipo==='l'||v.tipo==='f'?[]:v.resposta.slice(0,4));
-  inclui(n.pai.pos,[n.txt,...pv],'Lance da partida',v.tipo);
+  inclui(n.pai.pos,[n.txt,...pv],S.a.resumo.L.includes(n)?'Lance da partida':'Sua variação',v.tipo);
   if(v.ruim) inclui(n.pai.pos,v.melhor.slice(0,5),'Alternativa da Soberana','t');
   if (!passos.length) return;
   const e=S.explicando={n,passos,i:0,auto:!matchMedia('(prefers-reduced-motion: reduce)').matches};

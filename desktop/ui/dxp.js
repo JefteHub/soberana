@@ -327,6 +327,7 @@ const DXP = (() => {
     j.pensando = n.pos.vez !== j.eu;
     mostrar(j);
     if (!j.pensando) return;
+    fundo.cede();
     try {
       const ls = Regras.lances(n.pos);
       let m = ls[0];

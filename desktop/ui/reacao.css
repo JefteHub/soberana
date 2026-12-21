@@ -1,0 +1,68 @@
+/* Fonte do programa (OFL, licenças em fontes/). Os algarismos são da Nunito, que têm a mesma largura e não tremem na avaliação. */
+@font-face {font-family:"Soberana Num";src:url(fontes/Nunito.ttf);font-weight:200 1000;unicode-range:U+0030-0039,U+002B,U+2212}
+@font-face {font-family:"Soberana Texto";src:url(fontes/Quicksand.ttf);font-weight:300 700}
+:root {--fonte:"Soberana Num","Soberana Texto","Segoe UI",system-ui,sans-serif;--mola:cubic-bezier(.3,1.7,.5,1)}
+body {font-family:var(--fonte);font-weight:500}
+.barra b,.coord,#lista-menu kbd {font-family:var(--fonte)}
+b,strong,h1,h2,h3 {font-weight:700}
+
+@media (max-width:1100px) and (min-height:801px) {
+  .partida-nova {--esp:12px} .partida-nova section {gap:7px} .partida-nova section button {min-height:36px}
+  .partida-nova .cores-jogo button {min-height:60px} .partida-nova .forte {padding:11px} .opcoes-jogo>label {min-height:32px}
+}
+
+/* Barra lateral */
+body.leve *,body.leve *::before,body.leve ::backdrop {transition:none!important}
+body.leve :not(.gira,.prog *) {animation:none!important}
+.trilho {position:relative}
+.trilho button {border-left:0;padding:0;position:relative;z-index:1}
+#abre-ajustes circle {fill:var(--fundo)}
+.marca-area,.realce-area {position:absolute;top:0;pointer-events:none}
+.marca-area {left:0;width:3px;height:24px;border-radius:0 3px 3px 0;background:var(--azul);transform-origin:0 0;z-index:2}
+.realce-area {left:calc(50% - 20px);width:40px;height:40px;border-radius:10px;background:#ffffff12;opacity:0}
+
+/* Dica com o atalho */
+#dica-ui {position:fixed;inset:auto;margin:0;border:0;padding:7px 11px;border-radius:6px;max-width:300px;background:#f1f3f5;color:#17181b;font:600 13px/1.35 var(--fonte);pointer-events:none;box-shadow:0 5px 18px #0007;contain:layout style}
+#dica-ui kbd {margin-left:9px;padding:1px 7px;border-radius:4px;background:#17181b;color:#fff;font:700 12px/1.5 var(--fonte)}
+
+@media (prefers-reduced-motion:no-preference) {
+  button {transition:background-color .14s,color .14s,opacity .14s}
+  .trilho button svg.ic {transition:scale .3s var(--mola)}
+  .trilho button:hover:not(:disabled) svg.ic {scale:1.06}
+  .trilho button:active svg.ic {scale:.86!important}
+  .realce-area {transition:translate .26s cubic-bezier(.2,1.2,.3,1),opacity .16s,scale .24s var(--mola)}
+  .marca-area {transition:opacity .18s}
+  .trilho svg * {transform-box:fill-box}
+  .mexe[data-aba=jogar] svg {animation:ic-troca .62s cubic-bezier(.5,0,.2,1)}
+  .mexe[data-aba=analisar] svg {animation:ic-olha .62s ease-in-out}
+  .mexe .risco {stroke-dasharray:1;animation:ic-risca .5s .1s ease-out backwards}
+  .mexe[data-aba=puzzles] svg {animation:ic-encaixa .58s cubic-bezier(.3,.7,.3,1)}
+  .mexe[data-aba=estudos] svg {animation:ic-abre .58s cubic-bezier(.3,.7,.3,1)}
+  .mexe .lente {animation:ic-procura .68s ease-in-out}
+  .mexe .barra-ic {stroke-dasharray:1;animation:ic-risca .34s cubic-bezier(.2,.8,.3,1) backwards}
+  .mexe .barra-ic:nth-of-type(3) {animation-delay:.09s} .mexe .barra-ic:nth-of-type(4) {animation-delay:.18s}
+  .mexe .pingo {animation:ic-pula .55s ease-out}
+  .mexe .botao-a {animation:ic-esq .62s ease-in-out} .mexe .botao-b {animation:ic-dir .62s ease-in-out}
+  dialog[open] {animation:surge .24s cubic-bezier(.2,1.25,.4,1)}
+  dialog[open]::backdrop {animation:escurece .2s ease-out}
+  #dica-ui:popover-open {animation:dica .13s ease-out}
+  @keyframes ic-troca {to {transform:rotate(180deg)}}
+  @keyframes ic-olha {30% {transform:translate(2px,-2px) rotate(-7deg)} 65% {transform:translate(-1.5px,1px) rotate(5deg)}}
+  @keyframes ic-risca {from {stroke-dashoffset:1}}
+  @keyframes ic-encaixa {25% {transform:rotate(-16deg) translateY(-2px)} 60% {transform:rotate(7deg)} 80% {transform:rotate(-2deg) scale(1.05)}}
+  @keyframes ic-abre {35% {transform:scaleX(.45)} 72% {transform:scaleX(1.1)}}
+  @keyframes ic-procura {30% {transform:translate(-5px,-3px)} 62% {transform:translate(1px,-5px)}}
+  @keyframes ic-pula {30% {transform:translateY(-2.5px)} 55% {transform:translateY(.8px)} 75% {transform:translateY(-.8px)}}
+  @keyframes ic-esq {45% {transform:translateX(-8px)}} @keyframes ic-dir {45% {transform:translateX(8px)}}
+  @keyframes surge {from {opacity:0;scale:.95;translate:0 10px}}
+  @keyframes escurece {from {opacity:0}}
+  @keyframes dica {from {opacity:0;scale:.94}}
+}
+
+/* Trabalho em segundo plano: anel na aba da partida e na barra lateral. */
+#abas .anel circle { stroke-width: 3; fill: none; stroke: var(--linha); }
+#abas .anel circle + circle { stroke: var(--azul); stroke-dasharray: 100; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset .3s; }
+#abas .aba > svg.anel, #abas .aba > svg.pronta { opacity: 1; }
+#abas .aba > svg.pronta { color: var(--azul); }
+.trilho [data-fundo]::before { content: ''; position: absolute; right: 7px; top: 7px; width: 11px; height: 11px; border-radius: 50%; background: conic-gradient(var(--azul) var(--feito, 0%), var(--linha) 0); box-shadow: 0 0 0 2px var(--fundo); z-index: 2; pointer-events: none; }
+.trilho [data-fundo=pronta]::before { background: var(--azul); }

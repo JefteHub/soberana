@@ -5,6 +5,12 @@ from pathlib import Path
 D = Path(__file__).resolve().parents[1]
 DONO, REPO = 'JefteHub', 'JefteHub/soberana'
 BASE = '/repos/' + REPO
+# Fotos dos cartões de novidades: só WebP pequeno, sem metadados.
+FOTO = re.compile(r'desktop/ui/novidades/[\w-]+\.webp')
+# Fontes livres do programa: só estes arquivos, conferidos pelo conteúdo.
+FONTES = {'desktop/ui/fontes/Quicksand.ttf':'39c9b64223561f56aaff6062a6f04063c4fc86809ad6768722c06614d977e1cc',
+          'desktop/ui/fontes/Nunito.ttf':'bb55a5ca5c2042335b3991af27c4d0705d0ef41cac6164ac737fd8f2a1e85207'}
+LICENCAS = ('desktop/ui/fontes/Quicksand-OFL.txt','desktop/ui/fontes/Nunito-OFL.txt')
 
 def exige(ok, mensagem):
     if not ok:
@@ -82,7 +88,7 @@ def pacote(v):
             continue
         nome=p.relative_to(src).as_posix()
         exige(p.resolve().is_relative_to(src.resolve()) and
-              (nome in ('README.md','docs/GUIA.md') or re.fullmatch(
+              (nome in ('README.md','docs/GUIA.md','desktop/ui/novidades/novidades.json') or FOTO.fullmatch(nome) or nome in FONTES or nome in LICENCAS or re.fullmatch(
               r'desktop/(?:ui/[\w.-]+\.(?:js|css|html|txt)|src-tauri/(?:Cargo\.toml|Cargo\.lock|tauri\.conf\.json|src/[\w-]+\.rs)|ferramentas/[\w.-]+\.(?:py|md|js|rs)|PUBLICAR\.md|(?:PUBLICAR|ENTRAR-GITHUB)\.bat)',nome)),
               'Arquivo fora da lista de envio: '+nome)
         data=p.read_bytes()
@@ -90,7 +96,11 @@ def pacote(v):
             exige(data==(D.parent/nome).read_bytes(), 'Arquivo mudou após preparar: '+nome)
         arquivos[nome]=data
     exige(arquivos and len(arquivos)<=100,'Confira a pasta de código.')
-    for data in [*arquivos.values(),notas.encode()]:
+    for nome,data in arquivos.items():
+        exige(nome not in FONTES or sha(data)==FONTES[nome],'Fonte diferente da conferida: '+nome)
+        if FOTO.fullmatch(nome):
+            exige(data[:4]==b'RIFF' and data[8:12]==b'WEBP' and len(data)<=400_000 and b'EXIF' not in data and b'XMP ' not in data,'Foto inválida: '+nome)
+    for data in [*(b for n,b in arquivos.items() if not FOTO.fullmatch(n) and n not in FONTES),notas.encode()]:
         s=data.decode('utf-8-sig')
         exige(not re.search(r'(?i)([A-Z]:[\\/]Users[\\/]|github_pat_[a-z0-9_]{10}|gh[pousr]_[\w]{20}|BEGIN [A-Z ]*PRIVATE KEY|[\w.+-]+@[\w.-]+\.[a-z]{2,})',s),
               'Possível dado privado no texto. Verifique o pacote.')

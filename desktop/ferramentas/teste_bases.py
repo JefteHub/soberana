@@ -9,7 +9,7 @@ saida = D / 'fotos/tb'
 saida.mkdir(parents=True, exist_ok=True)
 stb = D.parent / 'soberana/build/stb4'
 exe = saida / 'candidata.exe'
-shutil.copyfile(stb.parent / 'soberana_stb4_test.exe', exe)
+shutil.copyfile(next((D / 'engine').glob('soberana*.exe')), exe)
 inicio = """if (!localStorage.getItem('sob.cfg'))
 localStorage.setItem('sob.cfg', JSON.stringify({motorOn:false, threads:1, hash:16}));"""
 
@@ -62,7 +62,6 @@ with tempfile.TemporaryDirectory(dir=saida) as tmp:
         g.click('#abre-ajustes')
         estado(4)
         g.click('#base-pasta')
-        estado(4, True)
-        assert 'STB4' in g.inner_text('#base-aviso')
+        estado(6)  # a engine do programa lê a base STB4
         g.uncheck('#base-ligada')
         estado(0)

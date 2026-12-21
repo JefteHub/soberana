@@ -10,6 +10,16 @@ with abre(1262,838,inicio) as (g,erros):
     g.keyboard.press('ArrowDown')
     g.wait_for_function("agora()?.txt==='e3-f4' && !!agora().av")
     g.wait_for_function("!motor.atual && !S.vivo")
+    assert g.evaluate("motor.nome.startsWith('Soberana ') && $('.motor-topo strong').textContent===motor.nome")
+    assert g.evaluate("""() => {
+        const m = new Motor();
+        m.uciok = () => {};
+        return [['2.0','2'],['3.0','3'],['2.1','2.1'],['3.1.0','3.1.0']].every(([a,b]) => {
+            m.recebe('id name Soberana ' + a);
+            return m.nome === 'Soberana ' + b;
+        });
+    }""")
+    g.locator('.motor-topo').screenshot(path=D/'fotos/wdl/topo.png')
     print(g.inner_text('#motor-nota'),g.get_attribute('#barra','title'))
     assert g.evaluate("agora().av.linhas[0].d>=1 && $('#motor-nota').textContent === $('#linhas b').textContent")
     g.screenshot(path=D/'fotos/wdl/abertura.png')

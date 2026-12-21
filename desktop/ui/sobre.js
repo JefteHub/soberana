@@ -24,6 +24,7 @@ const SOBRE = [
     ['Stockfish', 'Pelas técnicas de busca e de rede neural, estudadas e reescritas do zero.'],
     ['Scan, de Fabien Letouzey', 'Pelo conhecimento público sobre engines de damas.'],
     ['Lichess, En Croissant e Lucas Chess', 'Pelas ideias de interface. Nenhum código foi copiado.'],
+    ['Quicksand e Nunito', 'Fontes do programa, livres sob a licença OFL.'],
     ['Tauri', 'Base da janela do programa.']]],
   ['Atalhos', [
     ['← e →', 'Lance anterior e próximo lance.'], ['↑ e ↓', 'Começo e fim da partida.'], ['Espaço', 'Liga e pausa a engine.'],

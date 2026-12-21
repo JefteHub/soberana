@@ -1,13 +1,14 @@
 // Conversa com a engine (UCI). Uma busca por vez: pedir outra cancela a atual.
 class Motor {
-  constructor() { this.seq = 0; this.atual = null; this.ligado = false; this.ultimas = {}; this.sondas = []; this.filaSonda = Promise.resolve(); }
+  // canal 0: a engine principal. canal 1: a do trabalho em segundo plano (fundo.js).
+  constructor(canal = 0) { this.canal = canal; this.seq = 0; this.atual = null; this.ligado = false; this.ultimas = {}; this.sondas = []; this.filaSonda = Promise.resolve(); }
 
   async liga(aoCair, limite = 4) {
     const { invoke } = window.__TAURI__.core, { listen } = window.__TAURI__.event;
     this.invoke = invoke;
     if (!this.ouvindo) {
       this.ouvindo = true;
-      await listen('engine', (e) => this.recebe(e.payload));
+      await listen(this.canal ? 'engine-fundo' : 'engine', (e) => this.recebe(e.payload));
       await listen('engine-fim', (e) => {
         if (!this.ligado || e.payload !== this.pid) return;
         this.ligado = false;
@@ -22,8 +23,9 @@ class Motor {
     this.avisoBase = '';
     // A engine pode carregar só parte da pasta. Nunca use essa cobertura parcial.
     for (;;) {
-      const [cpus, pid, previsto, aviso] = await invoke('engine_liga', { limite });
+      const [cpus, pid, previsto, aviso] = await invoke('engine_liga', { limite, canal: this.canal });
       this.cpus = cpus; this.pid = pid; this.base = null;
+      this.nome = 'Soberana';
       if (aviso) this.avisoBase = aviso;
       let prazo;
       const pronto = new Promise((ok, ruim) => {
@@ -55,10 +57,14 @@ class Motor {
   instalaVersao() { return window.__TAURI__.core.invoke('atualizacao_instala'); }
   abreVersao(versao) { return window.__TAURI__.core.invoke('abre_versao', { versao }); }
   abreLink(nome) { return window.__TAURI__.core.invoke('abre_link', { nome }); }
-  envia(t) { return this.invoke('engine_envia', { texto: t }); }
+  envia(t) { return this.invoke('engine_envia', { texto: t, canal: this.canal }); }
   async opcao(n, v) { if (this.ultimas[n] !== v) { this.ultimas[n] = v; await this.envia(`setoption name ${n} value ${v}`); } }
 
   recebe(l) {
+    if (this.uciok && l.startsWith('id name ')) {
+      this.nome = l.slice(8).trim().replace(/^(Soberana \d+)\.0$/, '$1') || 'Soberana';
+      return;
+    }
     if (this.uciok && l.startsWith('{')) {
       const info = JSON.parse(l);
       if ('pieces' in info) this.base = info;
@@ -96,6 +102,7 @@ class Motor {
     b.fim = new Promise((r) => { b.resolve = r; });
     await this.opcao('MultiPV', multi);
     await this.opcao('TablebaseProbeLimit', base); // os níveis mais fracos não usam a base grande
+    await this.antes?.();
     if (limpa) await this.envia('ucinewgame');
     await this.envia(`position ${pos.base ? 'fen ' + pos.base : 'startpos'}${pos.lances.length ? ' moves ' + pos.lances.join(' ') : ''}`);
     await this.envia(('go ' + go).trim());
@@ -127,6 +134,7 @@ class Motor {
   }
   soltaSondas() { for (const ok of this.sondas.splice(0)) ok(null); }
 
+  async desliga() { this.ligado = false; this.seq++; if (this.atual) this.termina(null); this.soltaSondas(); await this.invoke('engine_desliga', { canal: this.canal }); }
   async para() { this.seq++; if (this.atual && !this.atual.cancelada) { this.atual.cancelada = true; this.envia('stop'); } }
 }
 

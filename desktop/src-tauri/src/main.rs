@@ -5,6 +5,7 @@ use base64::Engine as _;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 mod atualiza;
@@ -13,7 +14,23 @@ mod baixa_base;
 mod bases;
 
 #[derive(Default)]
-struct Motor(Mutex<Option<Child>>);
+struct Motor([Mutex<Option<Child>>; 2]); // 0: principal. 1: trabalho em segundo plano
+
+impl Motor {
+    fn vaga(&self, canal: u8) -> std::sync::MutexGuard<'_, Option<Child>> {
+        self.0[usize::from(canal.min(1))].lock().unwrap_or_else(|e| e.into_inner())
+    }
+    fn fecha(&self, canal: u8) {
+        if let Some(mut c) = self.vaga(canal).take() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    }
+}
+
+// Fechar pelo X: a interface pergunta antes. Se ela não responder (travada), o segundo clique fecha.
+#[derive(Default)]
+struct Fechar { pedido: AtomicBool, visto: AtomicBool }
 
 fn pasta_engine(app: &AppHandle) -> Option<PathBuf> {
     let mut l = vec![];
@@ -95,7 +112,7 @@ fn pasta_base(app: &AppHandle, limite: u8) -> Result<PathBuf, &'static str> {
 }
 
 #[tauri::command]
-async fn engine_liga(app: AppHandle, motor: State<'_, Motor>, limite: u8) -> Result<(usize, u32, u8, String), String> {
+async fn engine_liga(app: AppHandle, motor: State<'_, Motor>, limite: u8, canal: u8) -> Result<(usize, u32, u8, String), String> {
     verifica_processador()?;
     let (externa, pecas, aviso) = match limite {
         0 => (None, 0, ""),
@@ -105,7 +122,7 @@ async fn engine_liga(app: AppHandle, motor: State<'_, Motor>, limite: u8) -> Res
         },
         _ => (None, 4, ""),
     };
-    let mut m = motor.0.lock().map_err(|e| e.to_string())?;
+    let mut m = motor.vaga(canal);
     if let Some(mut velho) = m.take() {
         let _ = velho.kill();
         let _ = velho.wait();
@@ -128,9 +145,10 @@ async fn engine_liga(app: AppHandle, motor: State<'_, Motor>, limite: u8) -> Res
     let mut filho = c.spawn().map_err(|e| format!("Não foi possível abrir a engine. Confira as permissões e o histórico do antivírus, depois tente novamente. ({e})"))?;
     let saida = filho.stdout.take().ok_or("A engine abriu sem saída.")?;
     let id = filho.id();
+    let evento = if canal == 0 { "engine" } else { "engine-fundo" };
     std::thread::spawn(move || {
         for l in BufReader::new(saida).lines().map_while(Result::ok) {
-            let _ = app.emit("engine", l);
+            let _ = app.emit(evento, l);
         }
         let _ = app.emit("engine-fim", id);
     });
@@ -139,11 +157,14 @@ async fn engine_liga(app: AppHandle, motor: State<'_, Motor>, limite: u8) -> Res
 }
 
 #[tauri::command]
-fn engine_envia(motor: State<Motor>, texto: String) -> Result<(), String> {
-    let mut m = motor.0.lock().map_err(|e| e.to_string())?;
+fn engine_envia(motor: State<Motor>, texto: String, canal: u8) -> Result<(), String> {
+    let mut m = motor.vaga(canal);
     let e = m.as_mut().and_then(|c| c.stdin.as_mut()).ok_or("A engine está desligada.")?;
     e.write_all(texto.as_bytes()).and_then(|_| e.write_all(b"\n")).and_then(|_| e.flush()).map_err(|e| e.to_string())
 }
+
+#[tauri::command(async)]
+fn engine_desliga(motor: State<Motor>, canal: u8) { motor.fecha(canal); }
 
 #[tauri::command]
 async fn arquivo_abre() -> Result<Option<String>, String> {
@@ -268,6 +289,9 @@ fn tela_cheia(janela: tauri::WebviewWindow) -> Result<bool, String> {
 #[tauri::command]
 fn sair(app: AppHandle) { app.exit(0); }
 
+#[tauri::command]
+fn fechar_visto(f: State<Fechar>) { f.visto.store(true, Ordering::SeqCst); }
+
 #[tauri::command(async)]
 fn atualizacao_espaco() -> Result<(u64, String, bool, u64), String> { atualiza::espaco().ok_or("Sem dados do disco.".into()) }
 
@@ -297,13 +321,11 @@ fn atualizacao_baixa(app: AppHandle, versao: String) -> Result<(), String> {
     atualiza::baixa(&versao, |feito, total| { let _ = app.emit("atualizacao", (feito, total)); })
 }
 
-// Fecha a engine antes, para o arquivo dela poder ser trocado.
+// Fecha as engines antes, para o arquivo delas poder ser trocado.
 #[tauri::command(async)]
 fn atualizacao_instala(app: AppHandle, motor: State<Motor>) -> Result<(), String> {
-    if let Some(mut c) = motor.0.lock().map_err(|e| e.to_string())?.take() {
-        let _ = c.kill();
-        let _ = c.wait();
-    }
+    motor.fecha(0);
+    motor.fecha(1);
     if !atualiza::instala()? { return Err("A atualização não está mais disponível. Busque de novo.".into()); }
     app.exit(0);
     Ok(())
@@ -315,17 +337,23 @@ fn main() {
     atualiza::comeca();
     tauri::Builder::default()
         .manage(Motor::default())
+        .manage(Fechar::default())
+        .on_window_event(|janela, ev| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = ev {
+                let f = janela.state::<Fechar>();
+                let travada = f.pedido.swap(true, Ordering::SeqCst) && !f.visto.swap(false, Ordering::SeqCst);
+                if !travada && janela.emit("fechar", ()).is_ok() { api.prevent_close(); }
+            }
+        })
         .manage(dxp::Canal::default())
-        .invoke_handler(tauri::generate_handler![dxp::dxp_abrir, dxp::dxp_enviar, dxp::dxp_fechar, verifica_processador, verifica_dados, escolhe_base, engine_liga, engine_envia, arquivo_abre, arquivo_salva, gif_salva, abre_jogo, abre_link, abre_versao, base_falta, base_baixa, base_para, base_destino, atualizacao_espaco, atualizacao_baixa, atualizacao_instala, lidraughts_nomes, lidraughts_melhores, tela_cheia, sair])
+        .invoke_handler(tauri::generate_handler![dxp::dxp_abrir, dxp::dxp_enviar, dxp::dxp_fechar, verifica_processador, verifica_dados, escolhe_base, engine_liga, engine_envia, engine_desliga, arquivo_abre, arquivo_salva, gif_salva, abre_jogo, abre_link, abre_versao, base_falta, base_baixa, base_para, base_destino, atualizacao_espaco, atualizacao_baixa, atualizacao_instala, lidraughts_nomes, lidraughts_melhores, tela_cheia, sair, fechar_visto])
         .build(tauri::generate_context!())
         .expect("a janela nao abriu")
         .run(|app, ev| {
             if let tauri::RunEvent::Exit = ev {
-                if let Ok(mut m) = app.state::<Motor>().0.lock() {
-                    if let Some(mut c) = m.take() {
-                        let _ = c.kill();
-                    }
-                }
+                let m = app.state::<Motor>();
+                m.fecha(0);
+                m.fecha(1);
             }
         });
 }

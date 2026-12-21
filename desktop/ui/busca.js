@@ -8,15 +8,25 @@ const SENTIDO = { data: ['Mais novas', 'Mais antigas'], pontos: ['Mais fortes', 
 const lePartida = (l) => { const c = l.split('\t'); return { c, q: c[12].length, d: parseInt(c[9], 36) || 0, b: c[1].toLowerCase(), p: c[2].toLowerCase() }; };
 const num = (n) => n.toLocaleString('pt-BR');
 
+// Percorre listas grandes em fatias de 6 ms, para a tela continuar respondendo em computador lento.
+async function aosPoucos(lista, faz) {
+  let t = performance.now();
+  for (let i = 0; i < lista.length; i++) {
+    faz(lista[i], i);
+    if (i % 32 === 31 && performance.now() - t > 6) { await new Promise((ok) => setTimeout(ok)); t = performance.now(); }
+  }
+}
 async function carregaBusca() {
   const b = S.b = { f: { ...VAZIA }, todas: null, achadas: [], mostra: 50 };
   const texto = await fetch('partidas/banco.txt').then((r) => { if (!r.ok) throw Error('Não achei o arquivo de partidas.'); return r.text(); });
   const guardadas = await bancoLocal.todos('partidas').catch(() => []);
-  b.banco = texto.split('\n').filter(Boolean).map(lePartida); b.idsL = new Set(b.banco.map((x) => x.c[0]));
+  const banco = []; b.idsL = new Set();
+  await aosPoucos(texto.split('\n'), (l) => { if (l) { const x = lePartida(l); banco.push(x); b.idsL.add(x.c[0]); } });
+  b.banco = banco;
   // Uma versão nova do programa pode trazer partidas que já tinham sido recebidas do Lidraughts.
   b.minhas = guardadas.map((x) => lePartida(x.l)).filter((x) => !b.idsL.has(x.c[0]));
   for (const x of b.minhas) if (x.c[0][0] === 'L') b.idsL.add(x.c[0]);
-  const vezes = new Map(); for (const x of [...b.banco, ...b.minhas]) for (const n of [x.c[1], x.c[2]]) vezes.set(n, (vezes.get(n) || 0) + 1);
+  const vezes = new Map(); await aosPoucos([...b.banco, ...b.minhas], (x) => { for (const n of [x.c[1], x.c[2]]) vezes.set(n, (vezes.get(n) || 0) + 1); });
   b.nomes = new Set([...vezes.keys()].map((n) => n.toLowerCase()));
   b.frequentes = [...vezes].sort((a, c) => c[1] - a[1]).slice(0, 300).map(([n]) => n);
   b.puzzles = new Set(S.banco.map((z) => z.g)); juntaPartidas();

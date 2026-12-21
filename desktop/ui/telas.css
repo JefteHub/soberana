@@ -291,3 +291,102 @@ body.estudando {--esp-p:clamp(12px,1vw,18px);grid-template-columns:52px clamp(20
 .finais-tabela tr.empata td:nth-child(2), .finais-tabela td:nth-child(3) { color: var(--texto); }
 .finais-rola { max-height: 26vh; overflow: auto; }
 .livro-lance { width: 1.05em; height: .9em; vertical-align: -.08em; margin-left: 2px; }
+
+/* Novidades da versão */
+#nova-versao:has(.novidades) {width:min(680px,94vw);padding:26px}
+.nv-fotos {display:grid}
+.nv-fotos figure {grid-area:1/1;margin:0}
+.nv-fotos figure[hidden] {display:block;visibility:hidden}
+.nv-fotos img {display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:top;border-radius:6px;background:var(--fundo)}
+.nv-fotos figcaption {margin-top:14px}
+.nv-fotos strong {color:var(--forte);font-size:18px}
+#nova-versao .nv-fotos p {margin-top:3px;color:var(--texto);line-height:1.5}
+.nv-passos {display:flex;align-items:center;justify-content:center;gap:14px;margin-top:10px}
+.nv-passos button {padding:5px;background:none}
+.nv-passos span {display:flex;gap:7px}
+.nv-passos i {width:7px;height:7px;border-radius:50%;background:#ffffff33}
+.nv-passos i.aqui {background:var(--azul-c)}
+#nova-versao:has(.novidades) .botoes {justify-content:flex-end}
+
+/* Confirmação ao fechar */
+#sair,#nova-versao {border:0;border-radius:10px}
+#sair {width:420px;padding:26px}
+#sair p {color:var(--texto);line-height:1.5}
+#sair p.perde {color:#ffcd73}
+#sair .linha {justify-content:flex-start;gap:9px;color:var(--fraco)}
+#sair .linha[hidden] {display:none}
+#sair .botoes {justify-content:flex-end;margin-top:6px}
+
+/* Relatório: um painel só, sem contornos. Veredito, gráfico e lista encostam um no outro. */
+.painel .cartao {border:0;border-radius:8px}
+.relatando .painel {gap:0;border-radius:10px;background:var(--cartao);overflow:hidden auto}
+.relatando .painel .cartao {border-radius:0;background:none}
+.relatando .guias {border:0;background:var(--fundo)}
+.relatando .ferr {border:0}
+.relatando .partida {padding-top:6px}
+.t-l {--cor:#B08D66} .t-b {--cor:#14B3CC} .t-u {--cor:#5B8AE0} .t-t {--cor:#3FA35F} .t-o {--cor:#6F9A72} .t-f {--cor:#7C8593}
+.t-i {--cor:#D9A514} .t-m {--cor:#B266CC} .t-e {--cor:#EE6F1F} .t-g {--cor:#E5484D}
+.relatando .painel .treino {position:relative;padding:18px 20px 16px;background:color-mix(in srgb,var(--cor,#8b94a1) 17%,#1f2024);transition:background .25s}
+.veredito {display:flex;align-items:center;gap:14px}
+.veredito>.selinho,.gira {flex:none;width:40px;height:40px;margin:0}
+.veredito>div {flex:1;min-width:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 11px}
+.veredito b {font-size:25px;line-height:1.2;font-weight:700;letter-spacing:-.3px;color:#fff;overflow-wrap:anywhere}
+.veredito span {font-size:25px;line-height:1.2;font-weight:700;letter-spacing:-.3px;color:color-mix(in srgb,var(--cor,#8b94a1) 78%,#fff)}
+.veredito output {flex:none;font-size:25px;font-weight:700;letter-spacing:-.3px;color:#fff;font-variant-numeric:tabular-nums}
+.treino>p {margin-top:10px;font-size:15px;line-height:1.5;color:#dfe2e6}
+.relatando .treino .botoes {display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.relatando .treino .botoes button {flex:0 1 auto;padding:9px 15px;border-radius:6px;font-size:14px;font-weight:600;white-space:nowrap;background:#ffffff17;color:#fff}
+.relatando .treino .botoes button:hover:not(:disabled) {background:#ffffff2b}
+.relatando .treino .botoes .forte {background:#fff;color:#1a1b1e}
+.relatando .treino .botoes .forte:hover:not(:disabled) {background:#e3e6ea}
+.gira {border-radius:50%;border:4px solid #ffffff1c;border-top-color:#fff;animation:gira .75s linear infinite}
+@keyframes gira {to {transform:rotate(1turn)}}
+.linha-viva {display:flex;gap:12px;overflow:hidden;white-space:nowrap;font-variant-numeric:tabular-nums}
+.linha-viva span {opacity:.62} .linha-viva span:first-child {opacity:1;font-weight:600}
+.calculando .veredito span {font-size:15px;letter-spacing:0;font-weight:400;color:#b9c0c9;font-variant-numeric:tabular-nums}
+.andamento {position:absolute;left:0;right:0;bottom:0;height:3px;background:#63b4ff;transform-origin:left;transition:transform .1s linear}
+.selo-novo {animation:selo .2s cubic-bezier(.2,1.4,.5,1)} @keyframes selo {from {transform:scale(.4);opacity:0}}
+.lances a .selinho {width:17px;height:17px;margin:0 0 0 5px;vertical-align:-3px}
+.relatando .faixa-grafico {padding:0}
+.relatando .grafico {border-radius:0;background:#2b2d33}
+.relatando .faixa-grafico .grafico {height:62px}
+
+/* Resumo na posição inicial */
+.relatando .resumo {padding:0 0 18px}
+.relatando .resumo>* {margin:0}
+.abre-revisao {display:flex;align-items:center;justify-content:space-between;gap:20px;padding:20px}
+.abre-revisao h2 {font-size:23px;letter-spacing:-.3px}
+.abre-revisao p {margin-top:3px;font-size:15px;color:var(--texto)}
+.abre-revisao button {flex:none;padding:12px 26px;font-size:16px;border-radius:6px}
+.frente {display:grid;grid-template-columns:1fr auto 1fr;align-items:end;padding:18px 20px 8px}
+.relatando .resumo>.frente {margin:0}
+.frente>div {min-width:0} .frente>div:last-child {text-align:right}
+.frente span {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--texto);font-size:15px}
+.frente .disco {width:13px;height:13px;margin:0 7px 2px 1px} .frente>div:last-child .disco {margin:0 1px 2px 7px}
+.frente b {display:block;font-size:34px;line-height:1.15;letter-spacing:-.8px;color:#fff;font-variant-numeric:tabular-nums}
+.frente small {color:var(--fraco);font-size:14px;padding-bottom:7px}
+.relatando .resumo>.nivel-rev,.relatando .resumo>small {margin:0 20px} .relatando .resumo>.nivel-rev {display:flex}
+.relatando .placar {width:calc(100% - 40px);margin:8px 20px 0}
+.relatando .placar td {border:0;padding:5px 0;font-size:15px}
+.relatando .placar td:first-child {text-align:left} .relatando .placar td:last-child {text-align:right}
+.relatando .resumo>.botoes {margin:14px 20px 0}
+@media (max-width:1100px) {
+  .relatando .painel .treino {padding:14px 16px}
+  .relatando .treino .botoes button {padding:8px 10px;font-size:13px}
+  .veredito b,.veredito span,.veredito output {font-size:21px}
+}
+/* Ícones da parte de jogar */
+.ic-ritmo {display:inline-flex;flex:none} .ic-ritmo svg.ic {width:19px;height:19px}
+.partida-nova section button .ic-ritmo svg.ic {width:17px;height:17px}
+.partida-nova .tempo-jogo button,.partida-nova .inicio-jogo button {gap:7px}
+.partida-nova .tempo-jogo div svg.ic,.partida-nova .inicio-jogo svg.ic {display:block;color:inherit}
+.partida-nova .inicio-jogo svg.ic {width:18px;height:18px;flex:none;opacity:.8}
+.jogo-atual .botoes button {display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.jogo-atual .botoes svg.ic {width:17px;height:17px;flex:none}
+.lista li button.linha-partida {display:grid;grid-template-columns:46px 20px 62px minmax(0,1fr) auto;align-items:center;gap:0 10px;flex:1;min-width:0;padding:9px 8px;text-align:left}
+.lp-ritmo {display:grid;justify-items:center;gap:2px} .lp-ritmo small {font-size:11.5px;line-height:1.2;color:var(--fraco);white-space:nowrap}
+.lp-fim {display:grid;place-items:center;width:18px;height:18px;border-radius:4px;background:#737b86;color:#fff} .lp-fim svg.ic {width:17px;height:17px;stroke-width:3}
+.lp-fim.ganhou {background:#4E9A48} .lp-fim.perdeu {background:#D8453F}
+.linha-partida .lp-rival {display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.linha-partida .lp-rival .pedrinha {flex:none;width:12px;height:12px;margin:0}
+.linha-partida .lp-data {color:var(--fraco);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}

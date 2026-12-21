@@ -4,7 +4,7 @@ function opcoesTempo() {
   return `<label>${icone}Jogar com relógio<input id="cronometro" role="switch" type="checkbox" ${cfg.cronometro ? 'checked' : ''}></label>
     <div class="tempo-jogo" ${cfg.cronometro ? '' : 'hidden'}>
       <div role="group" aria-label="Ritmos rápidos">${[[1,0],[3,2],[5,0],[10,5]].map(([m,s]) =>
-        `<button data-ritmo-jogo="${m},${s}" aria-pressed="${cfg.minutos === m && cfg.incremento === s}" title="${m} min e ${s} s de incremento">${m} + ${s}</button>`).join('')}</div>
+        `<button data-ritmo-jogo="${m},${s}" aria-pressed="${cfg.minutos === m && cfg.incremento === s}" title="${m} min e ${s} s de incremento">${icRitmo(tipoRitmo(m * 60, s))}${m} + ${s}</button>`).join('')}</div>
       <label>Minutos<input id="minutos" type="number" min="1" max="180" value="${cfg.minutos}"></label>
       <label>Incremento (s)<input id="incremento" type="number" min="0" max="120" value="${cfg.incremento}"></label>
     </div>`;

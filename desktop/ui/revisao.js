@@ -18,7 +18,7 @@ function desenhoSelo(k) {
 const selo = (k) => SELO[k] ? `<svg class="selinho" viewBox="-22 -22 44 44" aria-hidden="true">${desenhoSelo(k)}</svg>` : '<i class="selinho"></i>';
 const quantas = (n) => (n === 1 ? 'uma peça' : n === 2 ? 'duas peças' : n === 3 ? 'três peças' : n + ' peças');
 const ASCOR = { 1: 'as brancas', '-1': 'as pretas' };
-const emRevisao = () => S.aba === 'analisar' && cfg.guia === 'relatorio' && !!S.a.resumo && !S.rev && S.a.resumo.L.includes(S.a.arv.atual);
+const emRevisao = () => S.aba === 'analisar' && cfg.guia === 'relatorio' && !!S.a.resumo && !S.rev && !S.edit;
 
 function notaExibida(n) {
   if (S.aba==='analisar' && cfg.guia==='relatorio' && !S.tenta && !S.rev)
@@ -26,28 +26,39 @@ function notaExibida(n) {
   return n.cp;
 }
 async function revisa(arv, eu = 0) {
-  cfg.guia = 'relatorio'; S.tenta = null; abreAnalise(arv); arv.atual = arv.raiz;
-  const L = caminho(ultimo(arv.raiz)), r = S.rev = { i: 0, total: L.length, para: false, v: [] }, q = [];
-  pinta(); await daVezDaPartida();
-  for (const n of L) {
-    if (r.para || S.rev !== r) break;
+  cfg.guia = 'relatorio'; S.tenta = null; abreAnalise(arv);
+  const a = S.a; if (a.rev) return; // já está em andamento: só mostra
+  a.resumo = null; a.pronta = false; arv.atual = arv.raiz;
+  // A revisão pertence à aba da partida, não à tela: segue mesmo com outra aba ou outra área aberta.
+  const L = caminho(ultimo(arv.raiz)), r = a.rev = { i: 0, total: L.length, para: false, v: [] }, q = [], naTela = () => S.aba === 'analisar' && S.a === a;
+  const mostra = r.aoEsperar = () => { const pg = naTela() && $('#andou'); if (pg) pg.innerHTML = htmlAndou(r); marcaFundo(); };
+  let falha = '';
+  fundo.revisoes.add(r); S.vivo = null; pinta(); pensa();
+  try { for (const n of L) {
+    if (r.para) break;
     if (!Regras.lances(n.pos).length || (n === L[L.length - 1] && acabou(n))) q.push({ cp: acabou(n).vence * 21000 });
     else {
-      const b = await motor.busca(posUci(arv, n), { ms: cfg.revisao, multi: 3 });
-      if (S.rev !== r || !b || !b.linhas[0]) { r.para = true; break; }
+      const b = await fundo.busca(r, posUci(arv, n), { ms: cfg.revisao, multi: 3 });
+      if (!b) { if (!r.para) falha = 'A revisão parou porque a engine não respondeu. Tente de novo.'; r.para = true; break; }
       const pronta = guardadas.acha(arv,n,3);
       const linhas = pronta && pronta.linhas[0].d > b.linhas[0].d ? pronta.linhas : b.linhas;
       q.push({ cp: linhas[0].cp, l: linhas.filter(x=>x?.d===linhas[0].d) });
     }
     n.cp = q[q.length - 1].cp; r.i++;
-    r.v.push(chanceBarra(n.cp, n.pos)); const pg = $('#andou'); if (pg) pg.innerHTML = htmlAndou(r);
+    r.v.push(chanceBarra(n.cp, n.pos)); mostra();
+  } } catch (e) { r.para = true; falha = String(e.message || e); }
+  a.rev = null; fundo.revisoes.delete(r); fundo.descansa();
+  const d = docs.l.find((x) => x.a === a);
+  if (d) {
+    if (!r.para) { resume(a, L, q, eu); d.t = textoDoc(d); guardaDocs(); if (S.a === a) guardaAnalise(); }
+    if (naTela()) { pinta(); pensa(); }
+    else {
+      if (!r.para) { a.pronta = true; avisa(`Revisão pronta: ${nomeDoc(d)}`); }
+      pintaDocs();
+    }
   }
-  if (S.rev !== r) return;
-  S.rev = null;
-  if (S.a.arv !== arv) return;
-  if (!r.para) resume(arv, L, q, eu);
-  if (S.aba === 'analisar') pinta();
-  pensa();
+  marcaFundo();
+  if (falha) avisa(falha);
 }
 const duracao = (n, ms) => { const s = Math.ceil(n * ms / 1000); return s > 90 ? Math.round(s / 60) + ' min' : s + ' s'; };
 const RITMOS = [[300, 'Rápida'], [1000, 'Normal'], [2000, 'Cuidadosa'], [3000, 'Profunda'], [5000, 'Muito profunda'], [10000, 'Máxima']];
@@ -58,33 +69,47 @@ function valorRevisao(cp, pos) {
   const p = WDL.posicao(cp,pos);
   return p.vitoria + p.empate / 2;
 }
-function resume(arv, L, q, eu) {
+// Código do lance no livro de teoria, ou null quando a sequência já saiu dele.
+function livroDe(arv, n) {
+  const l = caminho(n); if (arv.base || l.length > 25) return null;
+  let codigo = '';
+  for (let i = 1; i < l.length; i++) {
+    const k = Regras.lances(l[i - 1].pos).findIndex((m) => Regras.nota(m) === l[i].txt);
+    if (k < 0) return null;
+    codigo += String.fromCharCode(40 + k);
+  }
+  return Object.hasOwn(TEORIA, codigo) ? { codigo, sequencia: l.slice(1).map((x) => x.txt).join(' ') } : null;
+}
+// Classifica um lance. x e y são as análises antes e depois dele; antes é o que o adversário tinha acabado de perder.
+function julga(n, x, y, antes, livro) {
+  const a = n.pai, k = a.pos.vez, ls = Regras.lances(a.pos), teoria = !!livro; n.cl = null; n.rv = null;
+  if (!x.l?.[0]) return null;
+  const pt = cp => valorRevisao(cp*k,a.pos), jogada = x.l.find(l=>l.pv[0]===n.txt);
+  const topo = jogada===x.l[0], A = pt(x.cp);
+  // Compare alternativas da mesma busca. Uma resolução exata posterior tem precedência.
+  const B = topo ? A : jogada && !decisivo(y.cp) && !acabou(n)
+    ? pt(jogada.cp) : valorRevisao(y.cp*k,n.pos);
+  const perda = Math.max(0,A-B);
+  const alternativas=x.l.map(l=>({...l,p:pt(l.cp)}));
+  const prova=ls.length>1 && !acabou(n) ? tatica.brilhante(a.pos,n.m,alternativas,y.l || [],A,B) : null;
+  const especial=excelente(n,alternativas,A,B,perda,antes);
+  const tipo = ls.length < 2 ? 'f' : prova ? 'b' : perda >= .1 && antes >= .1 && B >= .45 ? 'm' : perda > .2 ? 'g' : perda > .1 ? 'e' : perda > .05 ? 'i'
+    : teoria ? 'l' : especial || (topo ? 't' : 'o');
+  n.cl = tipo;
+  const outra=alternativas.find(l=>l.pv[0]!==n.txt);
+  n.rv = { tipo, A, B, prova, outra, abertura: teoria ? nomeAbertura(livro.sequencia) : '', pessoas: teoria ? TEORIA[livro.codigo] : 0, melhor: x.l[0].pv, linha: (jogada || x.l[0]).pv, sozinho: sozinho(x.l.map((l) => pt(l.cp))), resposta: y.l?.[0]?.pv || [], ruim: 'imeg'.includes(tipo) };
+  return { tipo, topo, teoria, perda, A, alternativas };
+}
+function resume(doc, L, q, eu) {
+  const arv = doc.arv;
   const zero = () => ({ ...Object.fromEntries(Object.keys(TIPO).map((k) => [k, 0])), n: 0, ac: [], decisoes: [] }), cont = { 1: zero(), '-1': zero() }, meus = [];
-  let codigo = arv.base ? null : '', sequencia = '';
   let antes = 0; // perda do lance anterior (do adversario)
   for (let i = 1; i < L.length; i++) {
-    const n = L[i], a = L[i - 1], x = q[i - 1], k = a.pos.vez, c = cont[k], ls = Regras.lances(a.pos); n.cl = null; n.rv = null;
-    const indice = ls.findIndex(m=>Regras.nota(m)===n.txt);
-    codigo = codigo!==null && indice>=0 && i<=24 ? codigo+String.fromCharCode(40+indice) : null;
-    sequencia += (i===1?'':' ')+n.txt;
-    const teoria = codigo!==null && Object.hasOwn(TEORIA,codigo);
-    if (!x.l?.[0]) { antes = 0; continue; }
-    const pt = cp => valorRevisao(cp*k,a.pos), jogada = x.l.find(l=>l.pv[0]===n.txt);
-    const topo = jogada===x.l[0], A = pt(x.cp);
-    // Compare alternativas da mesma busca. Uma resolução exata posterior tem precedência.
-    const B = topo ? A : jogada && !decisivo(q[i].cp) && !acabou(n)
-      ? pt(jogada.cp) : valorRevisao(q[i].cp*k,n.pos);
-    const perda = Math.max(0,A-B);
-    const alternativas=x.l.map(l=>({...l,p:pt(l.cp)}));
-    const respostas=q[i].l || [];
-    const prova=ls.length>1 && !acabou(n) ? tatica.brilhante(a.pos,n.m,alternativas,respostas,A,B) : null;
-    const especial=excelente(n,alternativas,A,B,perda,antes);
-    const tipo = ls.length < 2 ? 'f' : prova ? 'b' : perda >= .1 && antes >= .1 && B >= .45 ? 'm' : perda > .2 ? 'g' : perda > .1 ? 'e' : perda > .05 ? 'i'
-      : teoria ? 'l' : especial || (topo ? 't' : 'o');
+    const n = L[i], a = L[i - 1], x = q[i - 1], k = a.pos.vez, c = cont[k];
+    const r = julga(n, x, q[i], antes, livroDe(arv, n));
+    if (!r) { antes = 0; continue; }
+    const { tipo, topo, teoria, perda, A, alternativas } = r;
     c[tipo]++; antes = perda;
-    n.cl = tipo;
-    const outra=alternativas.find(l=>l.pv[0]!==n.txt);
-    n.rv = { tipo, A, B, prova, outra, abertura: teoria ? nomeAbertura(sequencia) : '', pessoas: teoria ? TEORIA[codigo] : 0, melhor: x.l[0].pv, linha: (x.l.find((l) => l.pv[0] === n.txt) || x.l[0]).pv, sozinho: sozinho(x.l.map((l) => pt(l.cp))), resposta: q[i].l?.[0]?.pv || [], ruim: 'imeg'.includes(tipo) };
     if (tipo === 'f') continue; // lance forcado nao conta na precisao
     c.decisoes.push({topo,teoria,perda,abertura:i<=12,meio:i>12 && pecas(a.pos)>8,folga:alternativas.length>1?A-alternativas[1].p:null});
     c.n++;
@@ -96,8 +121,7 @@ function resume(arv, L, q, eu) {
     const v = cont[k].ac; cont[k].precisao = v.length ? (v.reduce((s, x) => s + x, 0) / v.length + v.length / v.reduce((s, x) => s + 1 / Math.max(1, x), 0)) / 2 : null;
   }
   if (meus.length) { const v = dado('meus') || [], ja = new Set(v.map(idP)); dado('meus', meus.filter((x) => !ja.has(idP(x))).concat(v).slice(0, 300)); }
-  S.a.resumo = { L, cont, porNo: new Map(L.map((n,i)=>[n,q[i].cp])), notas: q.map(x => x.cp), v: q.map((x,i) => chanceBarra(x.cp, L[i].pos)), meus: meus.length };
-  guardaAnalise();
+  doc.resumo = { L, cont, an: new Map(L.map((n, i) => [n, q[i]])), porNo: new Map(L.map((n,i)=>[n,q[i].cp])), notas: q.map(x => x.cp), v: q.map((x,i) => chanceBarra(x.cp, L[i].pos)), meus: meus.length };
 }
 const sozinho = p => p.filter(v=>p[0]-v<=.05).length===1;
 function excelente(n,l,A,B,perda,antes) {
@@ -187,37 +211,50 @@ async function continuacao() {
 }
 
 // ---------- telas ----------
+// Veredito: o lance em destaque, a classificação ao lado e a nota à direita. O fundo leva a cor da classificação.
+const htmlFala = (n) => `<div class="veredito">${selo(n.rv.tipo)}<div><b>${verLance(n.txt)}</b><span>${TIPO[n.rv.tipo]}</span></div><output>${fmt(notaExibida(n), n.pos)}</output></div><p>${esc(explica(n))}</p>`;
 function htmlTreinador() {
   const n = agora(), R = S.a.resumo, T = S.tenta;
   if (T) return `<div class="cartao treino"><div class="fala"><i class="disco ${T.de.pos.vez === 1 ? '' : 'p'}"></i><div><strong>${T.feito ? 'Isso!' : `Ache um lance melhor que ${T.ruim}`}</strong><p class="${T.msg ? T.msg[0] : ''}">${T.msg ? esc(T.msg[1]) : `É a vez ${T.de.pos.vez === 1 ? 'das brancas' : 'das pretas'}.`}</p></div></div>
     <div class="botoes">${T.feito ? '<button class="forte" data-acao="prox-erro">Próximo momento</button>' : '<button data-acao="rv-mostra">Mostrar o melhor</button>'}<button data-acao="rv-sai">Voltar à partida</button></div></div>`;
-  if (!R.L.includes(n)) return '<div class="cartao treino"><p>Você está numa variação.</p><div class="botoes"><button data-acao="rv-volta">Voltar à partida</button></div></div>';
-  if (!n.rv) return `<div class="cartao treino"><div class="fala"><div><strong>${n.pai ? 'Fim da partida' : 'Partida revisada'}</strong><p>Use as setas do teclado, ou vá direto aos lances que decidiram.</p></div></div><div class="botoes"><button class="forte" data-acao="prox-erro">${n.pai ? 'Próximo momento' : 'Começar'}</button></div></div>`;
-  return `<div class="cartao treino"><div class="fala">${selo(n.rv.tipo)}<div><strong>${n.txt} ${FRASE[n.rv.tipo]}</strong><p>${esc(explica(n))}</p></div><output>${fmt(notaExibida(n), n.pos)}</output></div>
-    <div class="botoes"><button class="forte" data-acao="prox-erro">Próximo momento</button><button data-acao="rv-explica">Explicar</button>${n.rv.ruim ? `<button data-acao="rv-tenta">Tentar de novo</button>${n.rv.resposta.length ? '<button data-acao="rv-segue">Ver continuação</button>' : ''}` : ''}</div></div>`;
+  if (!R.L.includes(n)) return htmlVariante(n);
+  if (!n.pai) return ''; // a posição inicial mostra o resumo inteiro num cartão só
+  if (!n.rv) return `<div class="cartao treino"><div class="fala"><div><strong>${n.txt}</strong><p>Este lance ficou sem avaliação.</p></div></div><div class="botoes"><button class="forte" data-acao="prox-erro">Próximo momento</button></div></div>`;
+  return `<div class="cartao treino t-${n.rv.tipo}">${htmlFala(n)}
+    <div class="botoes"><button class="forte" data-acao="prox-erro">Próximo momento</button><button data-acao="rv-explica">Explicar</button>${n.rv.ruim ? `<button data-acao="rv-tenta">Tentar de novo</button>${n.rv.resposta.length ? '<button data-acao="rv-segue">Continuação</button>' : ''}` : ''}</div></div>`;
 }
+// Topo do resumo: o que mais pesou na partida e o botão para ir direto aos momentos.
+function htmlAbertura(v) {
+  const L = v.L.slice(1), momentos = L.filter((n) => n.cl && 'buimeg'.includes(n.cl)).length;
+  const pior = L.filter((n) => n.rv && 'eg'.includes(n.rv.tipo)).sort((a, b) => (b.rv.A - b.rv.B) - (a.rv.A - a.rv.B))[0];
+  const k = pior && v.L.indexOf(pior) - 1 + Number(v.L[0].pos.vez < 0);
+  const frase = pior ? `O erro que mais pesou foi ${1 + (k >> 1)}${k % 2 ? '…' : '.'} ${verLance(pior.txt)}, das ${pior.pai.pos.vez === 1 ? 'brancas' : 'pretas'}.` : 'Nenhum dos lados cometeu um erro que mudasse a partida.';
+  return `<div class="abre-revisao"><div><h2>${momentos ? `${momentos} ${momentos === 1 ? 'momento' : 'momentos'} para rever` : 'Partida sem erros'}</h2><p>${esc(frase)}</p></div>
+    ${momentos ? '<button class="forte" data-acao="prox-erro">Começar</button>' : ''}</div>`;
+}
+// Na posição inicial aparece o resumo completo. Durante os lances ficam o gráfico e a lista, sem precisar rolar.
 function htmlResumo(v) {
-  const n = v.L.length - 1, i = v.L.indexOf(agora()), B = v.cont[1], P = v.cont[-1], pt = v.v.map((y, k) => `${(400 * k / n).toFixed(1)},${(86 - 84 * y).toFixed(1)}`);
+  const noGrafico = caminho(agora()).filter((x) => v.L.includes(x)).pop(), n = v.L.length - 1, i = v.L.indexOf(noGrafico), B = v.cont[1], P = v.cont[-1], pt = v.v.map((y, k) => `${(400 * k / n).toFixed(1)},${(86 - 84 * y).toFixed(1)}`);
   const pr = (c) => (c.precisao === null ? '–' : c.precisao.toFixed(1).replace('.', ',')), nm = nomes();
-  const marcas = v.L.map((x, k) => (x.cl && 'buimeg'.includes(x.cl) ? `<circle cx="${400 * k / n}" cy="${86 - 84 * v.v[k]}" r="3.4" fill="${SELO[x.cl][0]}"/>` : '')).join('');
-  return `<div class="area-grafico"><svg class="grafico" id="grafico" viewBox="0 0 400 88" preserveAspectRatio="none" role="img" aria-label="Vantagem das brancas ao longo da partida. Clique para ir ao lance."><polygon points="0,88 ${pt.join(' ')} 400,88" fill="#F1F3F5"/><line x1="0" x2="400" y1="44" y2="44" stroke="#8A9099" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>${marcas}${i >= 0 ? `<line x1="${400 * i / n}" x2="${400 * i / n}" y1="0" y2="88" stroke="#1C7ED6" stroke-width="2.5" vector-effect="non-scaling-stroke"/>` : ''}</svg>
+  const marcas = v.L.map((x, k) => (x.cl && 'buimeg'.includes(x.cl) ? `<path d="M${400 * k / n} ${86 - 84 * v.v[k]}h0" stroke="${SELO[x.cl][0]}" stroke-width="9" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : '')).join('');
+  return `${agora().pai ? '' : htmlAbertura(v)}<div class="area-grafico"><svg class="grafico" id="grafico" viewBox="0 0 400 88" preserveAspectRatio="none" role="img" aria-label="Vantagem das brancas ao longo da partida. Clique para ir ao lance."><polygon points="0,88 ${pt.join(' ')} 400,88" fill="#F1F3F5"/><line x1="0" x2="400" y1="44" y2="44" stroke="#8A9099" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>${marcas}${i >= 0 ? `<line x1="${400 * i / n}" x2="${400 * i / n}" y1="0" y2="88" stroke="#1C7ED6" stroke-width="2.5" vector-effect="non-scaling-stroke"/>` : ''}</svg>
     <div class="cursor-grafico" hidden><i></i></div><div class="dado-grafico" hidden></div></div>
-    <div class="precisao"><div><span>${esc(nm[1])}</span><b class="branca">${pr(B)}</b></div><div class="meio">Precisão</div><div><span>${esc(nm[-1])}</span><b>${pr(P)}</b></div></div>
+    ${agora().pai ? '' : `<div class="frente"><div><span><i class="disco"></i>${esc(nm[1])}</span><b>${pr(B)}</b></div><small>Precisão</small><div><span>${esc(nm[-1])}<i class="disco p"></i></span><b>${pr(P)}</b></div></div>
     ${htmlNivel(B,P,S.a.arv.cab?.TimeControl)}
-    <table class="placar"><thead><tr><th><i class="disco"></i>Brancas</th><th></th><th>Pretas<i class="disco p"></i></th></tr></thead><tbody>${Object.keys(TIPO).filter((k) => (B[k] || P[k] || 'bieg'.includes(k))).map((k) => `<tr><td class="${B[k] ? '' : 'zero'}">${B[k]}</td><td>${selo(k)}${TIPO[k]}</td><td class="${P[k] ? '' : 'zero'}">${P[k]}</td></tr>`).join('')}</tbody></table>
-    ${v.meus ? `<div class="botoes"><button data-acao="treina-meus">Treinar meus erros (${v.meus})</button></div>` : ''}`;
+    <table class="placar"><tbody>${Object.keys(TIPO).filter((k) => (B[k] || P[k] || 'bieg'.includes(k))).map((k) => `<tr><td class="${B[k] ? '' : 'zero'}">${B[k]}</td><td>${selo(k)}${TIPO[k]}</td><td class="${P[k] ? '' : 'zero'}">${P[k]}</td></tr>`).join('')}</tbody></table>
+    ${v.meus ? `<div class="botoes"><button data-acao="treina-meus">Treinar meus erros (${v.meus})</button></div>` : ''}`}`;
 }
 // Curva de exemplo no topo do cartão: mostra o que a revisão vai entregar.
 const CENA = `<div class="cena" aria-hidden="true"><svg viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M0 56C28 54 38 48 62 47S104 66 128 64S164 33 192 32S226 22 248 26S282 78 306 76S344 46 362 36S386 18 400 16V100H0Z"/></svg>${[['t', 15.5, 47], ['i', 32, 64], ['b', 48, 32], ['g', 76.5, 76], ['u', 90.5, 36]].map(([k, x, y]) => `<i style="left:${x}%;top:${y}%">${selo(k)}</i>`).join('')}</div>`;
 function htmlAndou(r) {
   const n = Math.max(1, r.total - 1), x = (k) => (400 * k / n).toFixed(1), y = (v) => (100 - 96 * v - 2).toFixed(1), u = r.v.length - 1;
   return `<div class="cena viva"><svg viewBox="0 0 400 100" preserveAspectRatio="none">${u > 0 ? `<path d="M0 100L${r.v.map((v, k) => x(k) + ' ' + y(v)).join('L')}L${x(u)} 100Z"/>` : ''}</svg>${u > 0 ? `<b style="left:${100 * u / n}%;top:${y(r.v[u])}%"></b>` : ''}</div>
-    <div class="andou"><output>${Math.round(100 * r.i / r.total)}%</output><div><h2>Revisando a partida</h2><p id="falta">Lance ${Math.min(r.i, n)} de ${n}, faltam cerca de ${duracao(r.total - r.i, cfg.revisao)}</p></div></div><progress max="${r.total}" value="${r.i}" aria-label="Andamento da revisão"></progress>`;
+    <div class="andou"><output>${Math.round(100 * r.i / r.total)}%</output><div><h2>Revisando a partida</h2><p id="falta">Lance ${Math.min(r.i, n)} de ${n}, ${r.espera ? (fundo.partida() ? 'esperando a Soberana jogar' : 'na fila') : `faltam cerca de ${duracao(r.total - r.i, cfg.revisao)}`}</p></div></div><progress max="${r.total}" value="${r.i}" aria-label="Andamento da revisão"></progress>`;
 }
 function htmlRelatorio(a) {
   const r = S.rev, v = S.a.resumo, c = a.cab;
   if (r) return `<div class="cartao revisar"><div id="andou">${htmlAndou(r)}</div><button class="grande" data-acao="rev-para">Parar</button></div>`;
-  if (v) return htmlTreinador() + `<div class="cartao">${htmlResumo(v)}</div>`;
+  if (v) return htmlTreinador() + `<div class="cartao ${agora().pai ? 'faixa-grafico' : 'resumo'}">${htmlResumo(v)}</div>`;
   const n = caminho(ultimo(a.raiz)).length, tem = n > 1, lado = (k, nome) => `<span><i class="disco ${k}"></i><b>${esc(nome)}</b></span>`;
   return `<div class="cartao revisar">${CENA}<h2>Revisar a partida inteira</h2>
     <p>A Soberana confere cada lance, marca os erros e os grandes momentos e explica o que era melhor.</p>
@@ -226,7 +263,10 @@ function htmlRelatorio(a) {
     <button class="forte grande" data-acao="revisa">Revisar partida</button>` : '<p class="falta-partida">Abra uma partida ou faça alguns lances para começar.</p><div class="botoes"><button data-acao="abre">Abrir PDN</button><button data-acao="cola">Colar partida</button><button data-aba="busca">Buscar partida</button></div>'}</div>`;
 }
 function setasRevisao(n) {
-  if (S.tenta || !n.rv || !n.rv.ruim) return [];
+  if (S.tenta) return [];
+  const t = testando(n), viva = t?.pv && Regras.acha(n.pos, t.pv[0]);
+  if (viva) return [{ cam: viva.cam, motor: true, cor: '#1C5FC4', larg: 20, op: .46 }];
+  if (!n.rv || !n.rv.ruim) return [];
   const s = [], m = Regras.acha(n.pai.pos, n.rv.melhor[0]), r = n.rv.resposta[0] && Regras.acha(n.pos, n.rv.resposta[0]);
   if (m) s.push({ cam: m.cam, cor: '#4E9A35', larg: 18, op: .85 });
   if (r) s.push({ cam: r.cam, cor: '#D6383D', larg: 16, op: .8 });
@@ -239,7 +279,7 @@ const ACAO_REVISAO = {
   'rv-anterior': () => passoExplicacao(-1),
   'rv-play': tocaExplicacao,
   revisa() { const a = S.a.arv; revisa(a, a.cab.White === 'Você' ? 1 : a.cab.Black === 'Você' ? -1 : 0); },
-  'rev-para'() { if (S.rev) S.rev.para = true; motor.para(); },
+  'rev-para'() { fundo.para(S.rev); },
   'prox-erro'() {
     const L = S.a.resumo.L, aqui = S.tenta ? S.tenta.de.filhos[0] : caminho(agora()).filter((x) => L.includes(x)).pop(), e = L.findIndex((n, k) => 'buimeg'.includes(n.cl) && k > L.indexOf(aqui));
     S.tenta = null; if (e < 1) { pinta(); return avisa('Não há mais momentos adiante.'); }
@@ -249,6 +289,7 @@ const ACAO_REVISAO = {
   'rv-mostra'() { const T = S.tenta, m = Regras.acha(T.de.pos, T.certo); T.feito = true; T.msg = ['', `O melhor era ${T.certo}.`]; T.confere = true; vai(joga(T.de, m)).then(() => { T.confere = false; }); },
   'rv-sai'() { const d = S.tenta.de; S.tenta = null; vai(d.filhos[0]); },
   'rv-volta'() { const L = S.a.resumo.L; S.tenta = null; vai(caminho(agora()).filter((x) => L.includes(x)).pop()); },
+  'rv-melhor'() { const n = agora(), m = Regras.acha(n.pai.pos, n.rv.melhor[0]), p = n.pai; if (!m) return; S.a.arv.atual = p; vai(joga(p, m)); },
   'treina-meus'() { troca('puzzles'); abreTema('meus'); },
 };
 

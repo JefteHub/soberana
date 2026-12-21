@@ -1,7 +1,7 @@
 'use strict';
 // Aviso de versão nova. Só consulta a lista pública de versões no GitHub; não envia nada.
 // O download só começa com um clique, ou sozinho se a pessoa ligar "Atualizar automaticamente".
-const VERSAO = '0.6.3';
+const VERSAO = '0.6.4';
 // A tela de preparar a partida também usa S.j, mas ainda não é uma partida.
 const emPartida = () => S.aba === 'jogar' && !!S.j && !S.j.fim && !S.j.montando;
 const atualiza = {
@@ -33,9 +33,11 @@ const atualiza = {
     } catch { return null; }
   },
   async mostra(n) {
-    const e = await this.espaco(n);
+    const antes = this.ocupado(); // quem procurou a versão pelos Ajustes já está numa tela e espera a resposta na hora
+    const [e, fotos] = await Promise.all([this.espaco(n), novidades.daVersao(n.v)]);
+    if (!antes && this.ocupado()) return void setTimeout(() => this.mostra(n), 5000); // outra tela foi aberta enquanto as fotos vinham
     const itens = n.texto.split(/\r?\n/).map((l) => /^\s*[-*] (?!\*\*`)(.+)/.exec(l)?.[1].replace(/[*`]|\[([^\]]*)\]\([^)]*\)/g, '$1')).filter(Boolean).slice(0, 6);
-    this.tela(`Soberana ${n.v} disponível`, `${itens.length ? `<ul>${itens.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+    this.tela(`Soberana ${n.v} disponível`, `${fotos.length ? novidades.html(fotos) : itens.length ? `<ul>${itens.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       <p>A nova versão entra no lugar da atual. Suas partidas, estudos e ajustes continuam aqui.</p>${e ? htmlEspaco(e) : ''}`,
     [['Mais tarde', () => { cfg.adiada = { v: n.v, ate: Date.now() + 3 * 864e5 }; salvaCfg(); }], ['Atualizar agora', () => this.agora(n), true]]);
   },
@@ -85,6 +87,7 @@ document.getElementById('abre-atualizacoes').onclick = () => {
   a.onchange = () => { cfg.atualizarAutomaticamente = a.checked; salvaCfg(); };
   d.showModal();
 };
+document.getElementById('at-novidades').onclick = () => { $('#atualizacoes').close(); novidades.mostra(); };
 document.getElementById('at-agora').onclick = async () => {
   const b = $('#at-agora'); b.disabled = true; $('#at-versao').textContent = 'Buscando atualizações…';
   try {
@@ -93,4 +96,4 @@ document.getElementById('at-agora').onclick = async () => {
   } catch { $('#at-versao').textContent = 'Não foi possível buscar atualizações. Confira a conexão.'; }
   b.disabled = false;
 };
-addEventListener('load', () => setTimeout(() => { atualiza.inicio(); baseFinais.oferece(); }, 4000));
+addEventListener('load', () => setTimeout(() => { novidades.inicio(); atualiza.inicio(); baseFinais.oferece(); }, 4000));

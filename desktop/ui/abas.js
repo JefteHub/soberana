@@ -60,34 +60,34 @@ function colocaNaAba(arv, { aqui = false } = {}) {
   if (!d) { const c = docAtual(); if (c && S.aba === c.tipo && (c.tipo === 'inicio' || (c.tipo === 'analisar' && (aqui || semNada(c.a.arv))))) d = c; }
   if (!d) { d = novoDoc('analisar', arv); docs.l.push(d); }
   else if (d.a?.arv !== arv) d.nome = '';
-  d.tipo = 'analisar'; d.a = S.a = { arv }; docs.atual = d.id;
+  d.tipo = 'analisar'; if (d.a?.arv !== arv || !d.a.rev) d.a = { arv };
+  S.a = d.a; docs.atual = d.id; paraOrfas();
 }
+// Uma revisão só para quando a aba dela deixa de existir ou recebe outra partida.
+function paraOrfas() { for (const r of fundo.revisoes) if (!docs.l.some((d) => d.a?.rev === r)) fundo.para(r); }
 function ativaDoc(d) {
   if (!d) return;
   if (d.id === docs.atual && S.aba === d.tipo && (!d.a || d.a === S.a)) return; // clicar na aba aberta não redesenha (o duplo clique renomeia)
   if (d.a && d.a !== S.a) {
-    if (S.rev) { S.rev.para = true; S.rev = null; avisa('Revisão interrompida.'); }
     S.tenta = S.edit = S.vivo = S.dica = null; S.a = d.a;
   }
   docs.atual = d.id; guardaDocs();
   if (S.aba !== d.tipo) return troca(d.tipo);
-  pinta(); pensa();
+  abrePronta(); pinta(); pensa();
 }
 function novaAba() { const d = novoDoc('inicio'); docs.l.push(d); ativaDoc(d); return d; }
 function fechaDoc(d) {
   const i = docs.l.indexOf(d); if (i < 0) return;
   const aberta = d.id === docs.atual;
   if (d.a && d.a === S.a) {
-    if (S.rev) { S.rev.para = true; S.rev = null; }
     S.a = docs.l.findLast?.((x) => x.a && x !== d)?.a || { arv: arvore() };
   }
-  docs.l.splice(i, 1);
+  docs.l.splice(i, 1); paraOrfas();
   if (!docs.l.length) docs.l.push(novoDoc('inicio'));
   if (aberta) { docs.atual = null; ativaDoc(docs.l[Math.min(i, docs.l.length - 1)]); } else { guardaDocs(); pintaDocs(); }
 }
 function fechaOutras(d) {
-  if (d.a !== S.a && S.rev) { S.rev.para = true; S.rev = null; }
-  docs.l = [d]; if (!d.a) S.a = { arv: arvore() };
+  docs.l = [d]; paraOrfas(); if (!d.a) S.a = { arv: arvore() };
   docs.atual = null; ativaDoc(d); guardaDocs(); pintaDocs();
 }
 function duplicaDoc(d) {
@@ -110,16 +110,25 @@ function usaInicio(k) {
   if (ja) { docs.l.splice(docs.l.indexOf(d), 1); return ativaDoc(ja); }
   d.tipo = k; docs.atual = null; ativaDoc(d);
 }
-const CARTOES = [
-  ['jogar', 'Jogar', 'Enfrente a Soberana, do nível 1 à força total.', '<circle cx="9" cy="9" r="5.5"/><circle cx="15" cy="15" r="5.5"/>', 'Jogar'],
-  ['analisar', 'Tabuleiro de análise', 'Mova as peças e veja o que a Soberana pensa de cada lance.', '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 12l2-3 2 2 2-3"/>', 'Analisar'],
-  ['puzzles', 'Puzzles', 'Golpes tirados de partidas de verdade, por tema e dificuldade.', '<path d="M4 8h4.2a2.3 2.3 0 1 1 4.4 0H17v4.2a2.3 2.3 0 1 1 0 4.4V21H4z"/>', 'Resolver'],
-  ['abrir', 'Abrir partida', 'Um arquivo PDN do computador abre aqui, pronto para analisar.', '<path d="M3 18V6h6l2 2h10v10z"/>', 'Abrir arquivo'],
+const CAMINHOS = [
+  ['analisar', 'Analisar', () => 'Mova as peças e veja o que a Soberana pensa.', '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 12l2-3 2 2 2-3"/>'],
+  ['puzzles', 'Puzzles', () => (prog.certos ? `${prog.certos.toLocaleString('pt-BR')} resolvidos de primeira.` : 'Golpes tirados de partidas de verdade.'), '<path d="M4 8h4.2a2.3 2.3 0 1 1 4.4 0H17v4.2a2.3 2.3 0 1 1 0 4.4V21H4z"/>'],
+  ['abrir', 'Abrir partida', () => 'Um arquivo PDN do computador.', '<path d="M3 18V6h6l2 2h10v10z"/>'],
+  ['colar', 'Colar partida ou posição', () => 'PDN ou FEN que você copiou.', '<path d="M9 4h6v3H9zM8 5H5v16h14V5h-3"/>'],
 ];
+// Um canto do tabuleiro. Ao passar o mouse, as brancas jogam e as pretas respondem.
+function recorteTabuleiro() {
+  const casa = (x, y) => (x + y) % 2 ? `<rect x="${x * 100}" y="${y * 100}" width="100" height="100"/>` : '';
+  const peca = (x, y, v, c = '') => `<g class="${c}"><g transform="translate(${x * 100 + 50} ${y * 100 + 50})">${Tabuleiro.peca(v)}</g></g>`;
+  let s = ''; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) s += casa(x, y);
+  return `<svg viewBox="0 0 400 400" preserveAspectRatio="xMinYMid slice" aria-hidden="true">${s}${peca(1, 0, -1)}${peca(3, 0, -1, 'responde')}${peca(0, 3, 1, 'anda')}${peca(2, 3, 1)}</svg>`;
+}
 function paginaInicio(P) {
-  const g = (dado('partidas') || []).slice(0, 6);
-  P.innerHTML = `<div class="inicio"><div class="cartoes-inicio">${CARTOES.map(([k, t, d, ic, b]) => `<div class="cartao-inicio"><svg class="ic" viewBox="0 0 24 24">${ic}</svg><h2>${t}</h2><p>${d}</p><button class="forte" data-inicio="${k}">${b}</button></div>`).join('')}</div>
-    <section class="recentes"><div class="linha"><h3>Partidas recentes</h3><button data-inicio="colar">Colar partida ou posição</button></div>${g.length ? `<ul class="lista">${g.map((x, i) => `<li><button data-partida="${i}"><i class="pedrinha ${x.eu === 1 ? 'clara' : ''}"></i><b>${esc(x.r)}</b><span>${x.dxp ? esc(x.n) : x.n === 'Força total' ? x.n : 'Nível ' + esc(x.n)}</span><span>${esc(x.d)}</span></button></li>`).join('')}</ul>` : '<p class="fraco">As partidas que você jogar contra a Soberana aparecem aqui.</p>'}</section></div>`;
+  const g = (dado('partidas') || []).slice(0, 6), N = NIVEIS[cfg.nivel];
+  P.innerHTML = `<div class="inicio"><div class="comeco">
+      <button class="convite" data-inicio="jogar"><span class="convite-texto"><strong>Jogar com a Soberana</strong><span>${N.go ? 'Nível ' + N.n : N.n}. ${N.d}</span><em><svg viewBox="0 0 24 24"><path d="M5 3v18l16-9Z"/></svg>Jogar</em></span>${recorteTabuleiro()}</button>
+      <div class="caminhos">${CAMINHOS.map(([k, t, d, ic]) => `<button data-inicio="${k}">${IC(ic)}<strong>${t}</strong><small>${d()}</small></button>`).join('')}</div>
+    </div>${g.length ? `<section class="recentes"><h3>Partidas recentes</h3><ul class="lista">${g.map((x, k) => `<li>${linhaPartida(x, k)}</li>`).join('')}</ul></section>` : ''}</div>`;
 }
 function renomeia(d) {
   const s = $(`#abas [data-doc="${d.id}"] span`); if (!s) return;
@@ -145,13 +154,19 @@ const IC_TIPO = {
 const IC_X = '<svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const abasVisiveis = () => !cfg.semAbas;
 const emAbas = () => AREAS_ABA.includes(S.aba);
+// Durante a revisão o ícone da aba vira um anel que se completa; terminada longe da vista, fica um ponto.
+const icDoc = (d) => {
+  const r = d.a?.rev;
+  if (r) return `<svg class="ic anel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="8" pathLength="100" style="stroke-dashoffset:${100 - 100 * r.i / r.total}"/></svg>`;
+  return `<svg class="ic${d.a?.pronta ? ' pronta' : ''}" viewBox="0 0 24 24">${IC_TIPO[d.tipo]}</svg>`;
+};
 function pintaDocs() {
   const b = document.body, mostra = emAbas() && abasVisiveis();
   b.classList.toggle('com-abas', mostra);
   b.classList.toggle('sem-trilho', !!cfg.semTrilho);
   const e = $('#abas'); e.hidden = !mostra;
   if (!mostra || e.querySelector('input')) return;
-  e.innerHTML = docs.l.map((d) => { const on = d.id === docs.atual && S.aba === d.tipo, n = esc(nomeDoc(d)); return `<div class="aba" role="tab" tabindex="${on ? 0 : -1}" data-doc="${d.id}" aria-selected="${on}" title="${n}"><svg class="ic" viewBox="0 0 24 24">${IC_TIPO[d.tipo]}</svg><span>${n}</span><button class="fecha" data-fecha-doc="${d.id}" tabindex="-1" title="Fechar aba (Ctrl+W)" aria-label="Fechar aba ${n}">${IC_X}</button></div>`; }).join('')
+  e.innerHTML = docs.l.map((d) => { const on = d.id === docs.atual && S.aba === d.tipo, n = esc(nomeDoc(d)); return `<div class="aba" role="tab" tabindex="${on ? 0 : -1}" data-doc="${d.id}" aria-selected="${on}" title="${n}">${icDoc(d)}<span>${n}</span><button class="fecha" data-fecha-doc="${d.id}" tabindex="-1" title="Fechar aba (Ctrl+W)" aria-label="Fechar aba ${n}">${IC_X}</button></div>`; }).join('')
     + '<button class="nova" data-nova-doc title="Nova aba (Ctrl+T)" aria-label="Nova aba"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>';
   e.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
@@ -252,7 +267,7 @@ const MENUS = [
     ['Fechar aba', 'Ctrl+W', () => fechaDoc(docAtual()), emAbas],
     '-',
     ['Ajustes', '', () => $('#abre-ajustes').click()],
-    ['Sair', '', () => motor.invoke('sair')],
+    ['Sair', '', () => fechar.pede()],
   ]],
   ['Exibir', [
     ['Barra lateral', 'Ctrl+Shift+B', () => alternaVisao('semTrilho'), null, () => !cfg.semTrilho],
