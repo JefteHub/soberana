@@ -390,3 +390,21 @@ body.estudando {--esp-p:clamp(12px,1vw,18px);grid-template-columns:52px clamp(20
 .linha-partida .lp-rival {display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .linha-partida .lp-rival .pedrinha {flex:none;width:12px;height:12px;margin:0}
 .linha-partida .lp-data {color:var(--fraco);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Resumo da revisão: classificação à esquerda e uma coluna para cada jogador. */
+.relatando .resumo>.rv-tabela {width:calc(100% - 40px);margin:14px 20px 0;table-layout:fixed;border-collapse:collapse;text-align:center;font-size:16px}
+.rv-tabela th,.rv-tabela td {padding:5px 2px;border:0;width:28%} .rv-tabela tr>:nth-child(3) {width:12%} .rv-tabela tr>:first-child {width:32%;padding-left:0;text-align:left;font-weight:500;color:var(--texto)}
+.rv-tabela thead th[scope=col] {color:#fff;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rv-tabela .rv-precisao>* {padding-bottom:12px}
+.rv-tabela .rv-precisao b {display:inline-block;min-width:78px;padding:6px 10px;border-radius:5px;background:#f1f3f5;color:#17181a;font-size:21px;line-height:1.1;font-variant-numeric:tabular-nums} .rv-tabela .rv-precisao b.p {background:#000;color:#fff}
+.rv-tabela tbody td {font-weight:700;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--cor,#fff) 62%,#fff)} .rv-tabela td.zero {color:#6f7681;font-weight:400}
+.rv-tabela .selinho {display:block;width:23px;height:23px;margin:0 auto}
+.disco.p {background:#000;box-shadow:none} .jogador:not(.ativo) .disco.p {opacity:1}
+
+/* Em janela larga o painel não estica: tabuleiro e painel ficam juntos no centro, com a mesma cara da janela menor. */
+body:not(.resolvendo,.estudando) {
+  --folga:max(0px,(100vw - var(--trilho) - var(--lado) - 52px - 480px)/2);
+  grid-template-columns:var(--trilho) calc(var(--lado) + 52px + var(--folga)) minmax(0,1fr);
+}
+body:not(.resolvendo,.estudando)>.palco {margin-left:var(--folga)}
+body:not(.resolvendo,.estudando)>.direita {margin-right:var(--folga)}

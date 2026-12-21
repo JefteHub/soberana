@@ -47,7 +47,7 @@ with abre(1262,838,inicio) as (g,erros):
         j("""g=>{const a=lePdn(g.l),L=caminho(ultimo(a.raiz));abreAnalise(a);
         const q=g.q.map((v,i)=>{const l=v.filter(Boolean).map(([cp,d,t])=>({cp:cp*L[i].pos.vez,d,pv:t.split(' ')}));return {cp:l[0]?.cp||0,l}});
         resume(S.a,L,q,0);return vai(L[0],{livre:true})}""",{'l':a['l'],'q':a['q']})
-        assert bool(g.locator('.nivel-rev').count())==j('!!MODELO_PARTIDA?.tabelas?.todos')
+        assert bool(g.locator('.rv-tabela').count()) and bool(g.locator('.rv-nivel').count())==j('!!MODELO_PARTIDA?.tabelas?.todos')
         g.set_viewport_size({'width':960,'height':640})
         g.screenshot(path=pasta/'nivel.png')
     assert not erros,erros

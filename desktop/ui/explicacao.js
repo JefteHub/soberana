@@ -1,13 +1,5 @@
 ﻿'use strict';
 
-function htmlNivel(b,p,tc) {
-  const valor=c=>nivelPartida(c.decisoes,tc);
-  const x=valor(b), y=valor(p);
-  if(!x&&!y) return '';
-  return `<div class="nivel-rev"><b>${x?'≈ '+x:'—'}</b><span>Desempenho estimado</span><b>${y?'≈ '+y:'—'}</b></div>
-    <small class="fraco">Escala do Lidraughts · erro médio de ${MODELO_PARTIDA.mae} pontos</small>`;
-}
-
 // Reprodução independente da árvore de análise. Não cria variações nem muda o PDN.
 function iniciaExplicacao() {
   const n=agora(), v=n?.rv;

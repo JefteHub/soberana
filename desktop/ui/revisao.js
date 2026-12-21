@@ -237,11 +237,15 @@ function htmlResumo(v) {
   const noGrafico = caminho(agora()).filter((x) => v.L.includes(x)).pop(), n = v.L.length - 1, i = v.L.indexOf(noGrafico), B = v.cont[1], P = v.cont[-1], pt = v.v.map((y, k) => `${(400 * k / n).toFixed(1)},${(86 - 84 * y).toFixed(1)}`);
   const pr = (c) => (c.precisao === null ? '–' : c.precisao.toFixed(1).replace('.', ',')), nm = nomes();
   const marcas = v.L.map((x, k) => (x.cl && 'buimeg'.includes(x.cl) ? `<path d="M${400 * k / n} ${86 - 84 * v.v[k]}h0" stroke="${SELO[x.cl][0]}" stroke-width="9" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : '')).join('');
+  const tipos = Object.keys(TIPO).filter((k) => B[k] || P[k] || 'bieg'.includes(k)), tc = S.a.arv.cab?.TimeControl;
+  const nv = [B, P].map((q) => nivelPartida(q.decisoes, tc)), conta = (k, q) => `<td class="${q[k] ? '' : 'zero'}" style="--cor:${SELO[k][0]}">${q[k]}</td>`;
   return `${agora().pai ? '' : htmlAbertura(v)}<div class="area-grafico"><svg class="grafico" id="grafico" viewBox="0 0 400 88" preserveAspectRatio="none" role="img" aria-label="Vantagem das brancas ao longo da partida. Clique para ir ao lance."><polygon points="0,88 ${pt.join(' ')} 400,88" fill="#F1F3F5"/><line x1="0" x2="400" y1="44" y2="44" stroke="#8A9099" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>${marcas}${i >= 0 ? `<line x1="${400 * i / n}" x2="${400 * i / n}" y1="0" y2="88" stroke="#1C7ED6" stroke-width="2.5" vector-effect="non-scaling-stroke"/>` : ''}</svg>
     <div class="cursor-grafico" hidden><i></i></div><div class="dado-grafico" hidden></div></div>
-    ${agora().pai ? '' : `<div class="frente"><div><span><i class="disco"></i>${esc(nm[1])}</span><b>${pr(B)}</b></div><small>Precisão</small><div><span>${esc(nm[-1])}<i class="disco p"></i></span><b>${pr(P)}</b></div></div>
-    ${htmlNivel(B,P,S.a.arv.cab?.TimeControl)}
-    <table class="placar"><tbody>${Object.keys(TIPO).filter((k) => (B[k] || P[k] || 'bieg'.includes(k))).map((k) => `<tr><td class="${B[k] ? '' : 'zero'}">${B[k]}</td><td>${selo(k)}${TIPO[k]}</td><td class="${P[k] ? '' : 'zero'}">${P[k]}</td></tr>`).join('')}</tbody></table>
+    ${agora().pai ? '' : `<table class="rv-tabela">
+      <thead><tr><td></td><th scope="col">${esc(nm[1])}</th><td></td><th scope="col">${esc(nm[-1])}</th></tr>
+      <tr class="rv-precisao"><th scope="row">Precisão</th><td><b>${pr(B)}</b></td><td></td><td><b class="p">${pr(P)}</b></td></tr>
+      ${nv[0] || nv[1] ? `<tr class="rv-nivel" title="Escala do Lidraughts. Erro médio de ${MODELO_PARTIDA.mae} pontos."><th scope="row">Desempenho</th><td>${nv[0] ? '≈ ' + nv[0] : '–'}</td><td></td><td>${nv[1] ? '≈ ' + nv[1] : '–'}</td></tr>` : ''}</thead>
+      <tbody>${tipos.map((k) => `<tr><th scope="row">${TIPO[k]}</th>${conta(k, B)}<td>${selo(k)}</td>${conta(k, P)}</tr>`).join('')}</tbody></table>
     ${v.meus ? `<div class="botoes"><button data-acao="treina-meus">Treinar meus erros (${v.meus})</button></div>` : ''}`}`;
 }
 // Curva de exemplo no topo do cartão: mostra o que a revisão vai entregar.

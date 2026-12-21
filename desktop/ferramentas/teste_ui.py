@@ -328,7 +328,7 @@ with abre() as (g, er):
     J("""importaPartidas('[White "Eu"]\\n[Black "Voce"]\\n[Date "2020.01.02"]\\n[Result "1-0"]\\n\\n1. c3-d4 d6-c5 2. b2-c3 f6-g5 1-0')"""); g.wait_for_function("S.b.achadas.length===1")
     ok(J("S.b.achadas[0].c[5]==='1' && S.b.achadas[0].q===4"), 'importa PDN'); foto('importada'); g.click('[data-jogada="0"]')
     ok(J("S.aba==='analisar' && caminho(ultimo(S.a.arv.raiz)).length===5 && S.a.arv.cab.White==='Eu'"), 'abre na analise')
-    g.click('[data-aba=sobre]'); ok('Versão 0.6.5' in g.inner_text('.sobre'), 'informacoes'); foto('sobre')
+    g.click('[data-aba=sobre]'); ok('Versão 0.6.6' in g.inner_text('.sobre'), 'informacoes'); foto('sobre')
     for i in range(5): g.click(f'[data-sobre="{i}"]')
     ok(not er, 'telas novas sem erros ' + str(er))
 print('FALHAS', falhas)

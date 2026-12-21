@@ -10,7 +10,7 @@ const nativa=window.fetch;window.__pedidos=[];
 window.fetch=(u,o)=>{u=String(u);if(!u.startsWith('https:'))return nativa(u,o);__pedidos.push(u);
  const m=/soberana\\/v(.*)-windows\\/desktop\\/ui\\/novidades\\/([\\w-]+\\.(?:json|webp))$/.exec(u);if(m)[m[1],m[2]]=[m[2],m[1]];
  if(!m||window.__semFotos)return Promise.reject(Error('offline'));
- return m[1].endsWith('json')?nativa('novidades/'+m[1]).then(r=>r.text()).then(t=>new Response(t.replace('0.6.5',m[2]))):nativa('novidades/'+m[1])};"""
+ return m[1].endsWith('json')?nativa('novidades/'+m[1]).then(r=>r.text()).then(t=>new Response(t.replace('0.6.6',m[2]))):nativa('novidades/'+m[1])};"""
 with abre(1280, 820, INICIO) as (g, erros):
     j = g.evaluate
     def ate(c, s=20): g.wait_for_function(c, timeout=s * 1000)
