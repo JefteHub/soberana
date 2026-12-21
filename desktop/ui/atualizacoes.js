@@ -1,14 +1,30 @@
 'use strict';
 // Aviso de versão nova. Só consulta a lista pública de versões no GitHub; não envia nada.
 // O download só começa com um clique, ou sozinho se a pessoa ligar "Atualizar automaticamente".
-const VERSAO = '0.6.4';
+const VERSAO = '0.6.5';
 // A tela de preparar a partida também usa S.j, mas ainda não é uma partida.
 const emPartida = () => S.aba === 'jogar' && !!S.j && !S.j.fim && !S.j.montando;
 const atualiza = {
   maior(a, b) { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; },
+  // A versão atual vem de um arquivo público do projeto, sem o limite de consultas por conexão do GitHub.
+  // A lista de versões só é consultada quando há versão nova (textos e tamanhos) ou se o arquivo não vier.
   async consulta() {
+    let v = null;
+    try {
+      const r = await fetch('https://raw.githubusercontent.com/JefteHub/soberana/main/desktop/ui/novidades/novidades.json', { signal: AbortSignal.timeout(10000) });
+      if (r.ok) v = String((await r.json()).versao || '');
+      if (!/^\d+(\.\d+){1,2}$/.test(v)) v = null;
+    } catch { v = null; }
+    if (v && !this.maior(v, VERSAO)) return null;
+    try { return await this.lista(); } catch (e) { if (v) return { v, texto: '', arquivos: [] }; throw e; }
+  },
+  async lista() {
     const r = await fetch('https://api.github.com/repos/JefteHub/soberana/releases?per_page=20', { signal: AbortSignal.timeout(10000) });
-    if (!r.ok) throw Error('sem resposta');
+    if (!r.ok) {
+      const hora = +r.headers.get('x-ratelimit-reset'), limite = r.status === 429 || (r.status === 403 && r.headers.get('x-ratelimit-remaining') === '0');
+      throw Object.assign(Error('sem resposta'), { aviso: limite && hora ? `O GitHub limitou as consultas da sua rede. Tente de novo às ${new Date(hora * 1000 + 6e4).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`
+        : 'O GitHub não respondeu agora. Tente de novo em alguns minutos.' });
+    }
     // O mesmo endereço também guarda as versões só da engine, sem "-windows" no nome.
     let melhor = null;
     for (const x of await r.json()) {
@@ -93,7 +109,7 @@ document.getElementById('at-agora').onclick = async () => {
   try {
     const n = await atualiza.consulta();
     if (n) { $('#atualizacoes').close(); atualiza.mostra(n); } else $('#at-versao').textContent = `A Soberana está atualizada (versão ${VERSAO}).`;
-  } catch { $('#at-versao').textContent = 'Não foi possível buscar atualizações. Confira a conexão.'; }
+  } catch (e) { $('#at-versao').textContent = e.aviso || 'Não foi possível buscar atualizações. Confira a conexão.'; }
   b.disabled = false;
 };
 addEventListener('load', () => setTimeout(() => { novidades.inicio(); atualiza.inicio(); baseFinais.oferece(); }, 4000));

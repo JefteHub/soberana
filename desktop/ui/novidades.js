@@ -8,8 +8,8 @@ const novidades = {
   // Da versão nova, antes de instalar: lê os mesmos arquivos no endereço público do projeto. Sem eles, fica a lista de texto.
   async daVersao(v) {
     const le = async (nome) => {
-      const r = await fetch(`https://api.github.com/repos/JefteHub/soberana/contents/desktop/ui/novidades/${nome}?ref=v${v}-windows`,
-        { headers: { Accept: 'application/vnd.github.raw+json' }, signal: AbortSignal.timeout(8000) });
+      const r = await fetch(`https://raw.githubusercontent.com/JefteHub/soberana/v${v}-windows/desktop/ui/novidades/${nome}`,
+        { signal: AbortSignal.timeout(8000) });
       if (!r.ok) throw Error('sem novidades');
       return r;
     };
@@ -45,7 +45,8 @@ const novidades = {
   // Uma vez por versão. Nunca para quem acabou de instalar pela primeira vez, nem por cima de uma partida.
   inicio() {
     if (cfg.vista === VERSAO) return;
-    cfg.vista = VERSAO; salvaCfg();
+    const jaViu = cfg.vista === '0.6.4'; // a 0.6.5 só corrige a busca de versão: os cartões são os mesmos
+    cfg.vista = VERSAO; salvaCfg(); if (jaViu) return;
     if (primeiraVez) return;
     const tenta = () => { if (atualiza.ocupado()) setTimeout(tenta, 5000); else this.mostra(); };
     tenta();

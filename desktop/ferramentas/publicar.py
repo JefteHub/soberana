@@ -117,7 +117,8 @@ def preparar(gh,v):
     head=gh.head()
     tree=gh.arvore(head)
     exige(tomllib.loads((D/'src-tauri/Cargo.toml').read_text('utf8'))['package']['version']==v
-          and "const VERSAO = '"+v+"';" in (D/'ui/atualizacoes.js').read_text('utf8'),'Versões divergentes.')
+          and "const VERSAO = '"+v+"';" in (D/'ui/atualizacoes.js').read_text('utf8')
+          and json.loads((D/'ui/novidades/novidades.json').read_text('utf8'))['versao']==v,'Versões divergentes.')
     for pasta in ('ui','src-tauri/src'):
         for p in (D/pasta).rglob('*'):
             if not p.is_file():

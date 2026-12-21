@@ -1,5 +1,5 @@
 {
-  "versao": "0.6.4",
+  "versao": "0.6.5",
   "itens": [
     {"img": "calculando.webp", "titulo": "Teste qualquer lance na revisão", "texto": "Mova uma peça e veja a Soberana calcular na hora: profundidade, melhor resposta e avaliação. No fim, ela diz se o lance é bom, erro ou o melhor."},
     {"img": "reacao.webp", "titulo": "A tela responde", "texto": "A barra lateral, a tela inicial e as boas-vindas ganharam movimento. As dicas mostram o atalho de cada função, e a fonte é nova."},

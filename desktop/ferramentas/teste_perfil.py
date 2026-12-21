@@ -86,6 +86,7 @@ with sync_playwright() as pw:
     g.click('#abre-ajustes')
     g.click('#abre-atualizacoes')
     assert g.is_checked('#at-buscar')
+    g.route('https://raw.githubusercontent.com/**', lambda r: r.abort())
     versoes = [[{'tag_name': 'v9.0', 'body': ''}, {'tag_name': 'v0.4-windows', 'body': ''}]]
     g.route('https://api.github.com/**', lambda r: r.fulfill(json=versoes[0], headers={'Access-Control-Allow-Origin': '*'}) if versoes[0] else r.abort())
     g.click('#at-agora')

@@ -86,6 +86,8 @@ with tempfile.TemporaryDirectory(dir=base / 'fotos', ignore_cleanup_errors=True)
             pagina.click('[data-acao=p-dica]')
             pagina.click('[data-acao=p-dica]')
             assert pagina.evaluate("tab.setas[0].cam.length === 2 && tab.setas[0].motor")
+            # usa a internet: a política de segurança do programa precisa liberar o arquivo da versão atual
+            assert pagina.evaluate("fetch('https://raw.githubusercontent.com/JefteHub/soberana/main/desktop/ui/novidades/novidades.json').then(r=>r.json()).then(d=>!!d.versao)")
             pagina.evaluate("cfg.revisao=300; revisa(lePdn('1. c3-b4'))")
             espera('S.a.resumo && !S.rev')
             pagina.evaluate('vai(S.a.resumo.L[1],{livre:true})')

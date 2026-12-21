@@ -8,9 +8,9 @@ INICIO = """localStorage.setItem('sob.boas','true');
 if(!localStorage.getItem('sob.cfg'))localStorage.setItem('sob.cfg',JSON.stringify({versao:3,threads:2,hash:32,revisao:300,som:false,baseLimite:4,buscaAtualizacoes:false}));
 const nativa=window.fetch;window.__pedidos=[];
 window.fetch=(u,o)=>{u=String(u);if(!u.startsWith('https:'))return nativa(u,o);__pedidos.push(u);
- const m=/novidades\\/([\\w-]+\\.(?:json|webp))\\?ref=v(.*)-windows$/.exec(u);
+ const m=/soberana\\/v(.*)-windows\\/desktop\\/ui\\/novidades\\/([\\w-]+\\.(?:json|webp))$/.exec(u);if(m)[m[1],m[2]]=[m[2],m[1]];
  if(!m||window.__semFotos)return Promise.reject(Error('offline'));
- return m[1].endsWith('json')?nativa('novidades/'+m[1]).then(r=>r.text()).then(t=>new Response(t.replace('0.6.4',m[2]))):nativa('novidades/'+m[1])};"""
+ return m[1].endsWith('json')?nativa('novidades/'+m[1]).then(r=>r.text()).then(t=>new Response(t.replace('0.6.5',m[2]))):nativa('novidades/'+m[1])};"""
 with abre(1280, 820, INICIO) as (g, erros):
     j = g.evaluate
     def ate(c, s=20): g.wait_for_function(c, timeout=s * 1000)
