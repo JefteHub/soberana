@@ -19,19 +19,23 @@ def foto(g, nome, x, y, w):  # recorte 16:9 da tela, em WebP sem metadados
     print(nome, (SAI / f'{nome}.webp').stat().st_size, flush=True)
 
 
-with abre(960, 640, CFG) as (g, erros):
+# Progresso de exemplo para o Meu treino: 220 puzzles em 60 dias.
+TREINO = """()=>{let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+ const l=S.banco.filter((z,i)=>i%37===0).slice(0,220),datas={},hist=[];let elo=1420;const agora=Date.now();
+ l.forEach((z,i)=>{const t=agora-(220-i)*86400000*60/220,ok=r()<(z.t.includes('final')?.45:.72)?1:0;
+  prog.feitos[idP(z)]=ok?1:2;datas[idP(z)]=t;elo+=ok?9:-12;hist.push([t,ok,elo]);});
+ prog.elo=elo;prog.recorde=14;prog.seq=3;dado('puzzles',prog);dado('datasPuzzles',datas);dado('histTreino',hist);}"""
+
+with abre(1280, 800, CFG) as (g, erros):
     j = g.evaluate
-    j("cfg.zoom=0;mede()")
-    g.wait_for_function('motor.ligado', timeout=30000)
-    j("$('#temas')&&document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
-    j(MONTA)
-    g.wait_for_function('S.a.resumo&&!S.rev', timeout=90000)
-    g.wait_for_timeout(600); foto(g, 'resumo', 52, 74, 908)
-    j("vai(S.a.resumo.L[5])"); g.wait_for_timeout(900); foto(g, 'icones', 52, 74, 908)
-    j("vai(agora().pai)"); g.wait_for_timeout(500); j('cfg.revisao=3000')
-    j("lanceHumano(Regras.acha(agora().pos,'b4-c5'))"); g.wait_for_timeout(1700); foto(g, 'calculando', 52, 74, 908)
-    g.wait_for_function('!!agora().rv', timeout=15000)
-    j("cfg.guia='analise';pinta();pensa()"); g.wait_for_timeout(2500); foto(g, 'engine', 52, 74, 908)
-    j("cfg.guia='relatorio';novidades.mostra=async()=>{}"); g.hover('.navega [data-acao=setas]'); g.wait_for_timeout(700); foto(g, 'reacao', 52, 74, 908)
-    j("Object.assign(cfg,{cronometro:true,minutos:3,incremento:2,cor:'b'});troca('jogar')"); g.mouse.move(300, 20); g.wait_for_timeout(700); foto(g, 'jogar', 52, 74, 908)
+    j("baseFinais.oferece=()=>{};novidades.inicio=()=>{};document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
+    g.wait_for_timeout(1500)
+    j(TREINO); j("troca('treino')"); g.wait_for_timeout(1200); foto(g, 'treino', 52, 30, 1228)
+    j("troca('busca')"); g.wait_for_selector('[data-jogada]', timeout=60000)
+    g.click('[data-grupo-busca=res] summary'); g.fill('#bu-j1', 'furacao'); g.select_option('#bu-cor', 'b'); g.select_option('#bu-res', 'ganhou')
+    g.wait_for_timeout(1200); foto(g, 'busca', 52, 30, 1228)
+    j("S.b.f={...VAZIA};procura();desenhaBusca($('#pagina'))"); g.wait_for_timeout(500)
+    g.fill('#bu-j1', 'furacao'); g.fill('#bu-j2', 'caiosantos'); g.wait_for_timeout(400)
+    g.click('#bu-lid'); g.wait_for_function('S.b.achadas.length>=40 && !lidBusca.nome', timeout=60000)
+    g.wait_for_timeout(800); foto(g, 'online', 52, 30, 1228)
     assert not erros, erros

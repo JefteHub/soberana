@@ -20,7 +20,7 @@ async function paginaPerfil(P) {
   if (S.aba !== 'perfil') return;
   juntaPartidas();
   P.innerHTML = `<div class="perfil">
-    <header><h1>Perfil de jogo</h1><button id="pf-treino">Meu treino</button></header>
+    <header><h1>Perfil de jogo</h1></header>
     <form id="pf-form">
       <label>Origem<select id="pf-fonte">${['L','I','M'].map(k=>`<option value="${k}">${esc(k==='M'?'Minhas partidas':FONTE[k])}</option>`).join('')}</select></label>
       <label>Jogador<input id="pf-nome" list="pf-nomes" autocomplete="off" spellcheck="false" maxlength="60" placeholder="Apelido" required></label>
@@ -33,7 +33,6 @@ async function paginaPerfil(P) {
     <div id="pf-saida" aria-live="polite"></div>
   </div>`;
   const fonte = $('#pf-fonte'), nome = $('#pf-nome'), limite = $('#pf-limite'), cor = $('#pf-cor'), saida = $('#pf-saida');
-  $('#pf-treino').onclick = ()=>painelTreino(P);
   fonte.value = perfil.fonte; nome.value = perfil.nome; limite.value = perfil.limite; cor.value = perfil.cor;
   let jogos, aberta = '';
   const dica = t=>{ $('#pf-dica').textContent = t; };

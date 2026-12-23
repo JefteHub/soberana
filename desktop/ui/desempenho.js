@@ -90,3 +90,78 @@ function painelTreino(P, amostra, jogador) {
   periodo.onchange = desenha;
   desenha();
 }
+
+// ---------- aba Meu treino ----------
+// Ponto de partida: a página de estatísticas de puzzles do chess.com. Números no alto, evolução,
+// o que treinar agora, todos os temas e os últimos puzzles.
+const TEMAS_FORA = new Set(['todos', 'meus', 'batido', 'fortes']);
+const treinoVista = { dias: 30, lista: 'todos', quantos: 18 };
+function amostraTreino() {
+  const datas = dado('datasPuzzles') || {}, hist = dado('histTreino') || [];
+  return { itens: S.banco.filter(z=>prog.feitos[idP(z)]).map(z=>({z,ok:prog.feitos[idP(z)]===1,data:datas[idP(z)]||0})).sort((a,b)=>b.data-a.data), hist };
+}
+function graficoTreino(hist, inicio) {
+  const h = hist.filter(x=>x[0]>=inicio);
+  if (h.length < 2) return `<div class="tr-vazio"><b>A evolução aparece aqui</b><span>Cada puzzle resolvido daqui em diante marca um ponto no gráfico.</span></div>`;
+  const W = 640, H = 190, e = 34, t0 = h[0][0], t1 = h.at(-1)[0] || t0 + 1, ps = h.map(x=>x[2]);
+  let lo = Math.min(...ps), hi = Math.max(...ps); if (hi - lo < 40) { lo -= 20; hi += 20; }
+  const X = t=>e + (W - e - 8) * (t1 === t0 ? 1 : (t - t0) / (t1 - t0)), Y = v=>10 + (H - 30) * (1 - (v - lo) / (hi - lo));
+  const linha = h.map((x,i)=>`${i?'L':'M'}${X(x[0]).toFixed(1)} ${Y(x[2]).toFixed(1)}`).join('');
+  const marcas = [lo, (lo + hi) / 2, hi].map(v=>Math.round(v));
+  const dia = t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+  return `<svg class="tr-linha" viewBox="0 0 ${W} ${H}" role="img" aria-label="Pontos em puzzles de ${ps[0]} para ${ps.at(-1)}">
+    ${marcas.map(v=>`<line x1="${e}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--linha)"/><text x="${e-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('')}
+    <path d="${linha}L${X(t1)} ${H-20}L${X(t0)} ${H-20}Z" fill="#4dabf718"/><path d="${linha}" fill="none" stroke="var(--azul-c)" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="${X(t1)}" cy="${Y(ps.at(-1))}" r="4" fill="var(--azul-c)"/>
+    <text x="${e}" y="${H-4}">${dia(t0)}</text><text x="${W}" y="${H-4}" text-anchor="end">${dia(t1)}</text></svg>`;
+}
+function paginaTreino(P) {
+  const { itens, hist } = amostraTreino(), v = treinoVista;
+  const inicio = v.dias ? Date.now() - 86400000 * v.dias : 0;
+  const l = v.dias ? itens.filter(a=>a.data>=inicio) : itens, certos = l.filter(a=>a.ok).length;
+  const h = hist.filter(x=>x[0]>=inicio), delta = h.length ? Math.round(prog.elo) - (hist[hist.indexOf(h[0])-1]?.[2] ?? h[0][2]) : 0;
+  const temas = Object.keys(TEMAS).filter(k=>!TEMAS_FORA.has(k)).map(k=>{
+    const t = l.filter(a=>a.z.t.includes(k)), ok = t.filter(a=>a.ok).length;
+    return { k, n: t.length, ok, pc: t.length ? Math.round(100 * ok / t.length) : 0 };
+  }).filter(t=>t.n);
+  const fracos = temas.filter(t=>t.n >= 5).sort((a,b)=>a.pc-b.pc).slice(0,3);
+  const icone = k=>`<svg viewBox="0 0 48 48" aria-hidden="true">${TEMAS[k][3]}</svg>`;
+  const barra = t=>`<i class="tr-barra" style="--p:${t.pc}%"></i>`;
+  const lista = v.lista === 'erros' ? l.filter(a=>!a.ok) : l;
+  const periodos = [[7,'7 dias'],[30,'30 dias'],[90,'90 dias'],[365,'1 ano'],[0,'Tudo']];
+  P.scrollTop = 0;
+  P.innerHTML = `<div class="treino-pg">
+    <header><h1>Meu treino</h1><div class="escolha" role="group" aria-label="Período">${periodos.map(([d,t])=>`<button data-tr-dias="${d}" aria-pressed="${v.dias===d}">${t}</button>`).join('')}</div>
+      <button class="forte" data-aba="puzzles">Resolver puzzles</button></header>
+    <div class="tr-numeros">
+      <div><span>Pontos em puzzles</span><b>${Math.round(prog.elo)}</b>${delta ? `<em class="${delta>0?'sobe':'desce'}">${delta>0?'+':''}${delta} no período</em>` : '<em>sem mudança no período</em>'}</div>
+      <div><span>Puzzles feitos</span><b>${num(l.length)}</b><em>${v.dias ? 'neste período' : 'desde o começo'}</em></div>
+      <div><span>Acertos de primeira</span><b>${l.length ? Math.round(100 * certos / l.length) + '%' : '–'}</b><em>${num(certos)} de ${num(l.length)}</em></div>
+      <div><span>Melhor sequência</span><b>${prog.recorde}</b><em>agora: ${prog.seq} seguidos</em></div>
+    </div>
+    <div class="tr-meio">
+      <section><h2>Evolução</h2>${graficoTreino(hist, inicio)}</section>
+      <section><h2>Treinar agora</h2>${fracos.length ? `<p>Os temas em que você mais erra${v.dias ? ' neste período' : ''}.</p>` + fracos.map(t=>`<button class="tr-fraco" data-tr-tema="${t.k}">${icone(t.k)}<div><b>${esc(TEMAS[t.k][1])}</b>${barra(t)}</div><strong>${t.pc}%</strong></button>`).join('')
+        : `<p>Resolva pelo menos 5 puzzles de um tema para ver aqui onde treinar.</p><button class="forte" data-aba="puzzles">Abrir puzzles</button>`}</section>
+    </div>
+    ${temas.length ? `<section class="tr-temas"><h2>Por tema</h2><div class="tr-cab"><span>Tema</span><span>Acertos de primeira</span><span>Feitos</span><span></span></div>
+      ${temas.sort((a,b)=>b.n-a.n).map(t=>`<div class="tr-tema">${icone(t.k)}<div><b>${esc(TEMAS[t.k][1])}</b><small>${esc(TEMAS[t.k][2])}</small></div>
+        <div class="tr-taxa">${barra(t)}<span>${t.n<5?'poucos':t.pc+'%'}</span></div><span>${t.ok} / ${t.n}</span><button data-tr-tema="${t.k}">Treinar</button></div>`).join('')}</section>` : ''}
+    <section class="tr-recentes"><header><h2>Últimos puzzles</h2><div class="escolha" role="group" aria-label="Mostrar">
+      <button data-tr-lista="todos" aria-pressed="${v.lista==='todos'}">Todos</button><button data-tr-lista="erros" aria-pressed="${v.lista==='erros'}">Errados</button></div></header>
+      ${lista.length ? `<div class="pf-mini">${lista.slice(0,v.quantos).map(({z,ok,data},i)=>`<button data-tr-rever="${i}" title="Tentar de novo">${miniPerfil(z)}<b class="${ok?'certo':'errado'}">${ok?'De primeira':'Errou'}</b><span>${data?new Date(data).toLocaleDateString('pt-BR'):'Sem data'}</span></button>`).join('')}</div>${lista.length>v.quantos?'<button class="tr-mais" data-tr-mais>Mostrar mais</button>':''}`
+        : `<p>${l.length ? 'Nenhum erro neste período. Bom trabalho.' : 'Nenhum puzzle neste período.'}</p>`}
+    </section></div>`;
+  P.onclick = e=>{
+    const d = e.target.closest('button')?.dataset; if (!d) return;
+    if (d.trDias !== undefined) { v.dias = +d.trDias; v.quantos = 18; paginaTreino(P); }
+    else if (d.trLista) { v.lista = d.trLista; v.quantos = 18; paginaTreino(P); }
+    else if (d.trMais !== undefined) { v.quantos += 18; paginaTreino(P); }
+    else if (d.trTema) { troca('puzzles'); abreTema(d.trTema); }
+    else if (d.trRever !== undefined) {
+      if (!S.j?.pensando) motor.para();
+      S.aba = 'puzzles'; dado('aba', S.aba); S.temas = false; S.vivo = S.dica = null;
+      cfg.tp = 'todos'; abrePuzzle(lista[+d.trRever].z);
+    }
+  };
+}

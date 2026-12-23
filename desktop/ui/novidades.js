@@ -45,8 +45,7 @@ const novidades = {
   // Uma vez por versão. Nunca para quem acabou de instalar pela primeira vez, nem por cima de uma partida.
   inicio() {
     if (cfg.vista === VERSAO) return;
-    const jaViu = ['0.6.4', '0.6.5'].includes(cfg.vista); // a 0.6.6 traz os mesmos cartões
-    cfg.vista = VERSAO; salvaCfg(); if (jaViu) return;
+    cfg.vista = VERSAO; salvaCfg();
     if (primeiraVez) return;
     const tenta = () => { if (atualiza.ocupado()) setTimeout(tenta, 5000); else this.mostra(); };
     tenta();

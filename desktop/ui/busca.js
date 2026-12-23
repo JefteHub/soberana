@@ -5,6 +5,37 @@ const VAZIA = { base: '', j1: '', cor: '', j2: '', fonte: '', abertura: '', res:
 const FONTE = { L: 'Lidraughts', P: 'PlayOK', I: 'Importada', M: 'Jogada aqui' };
 const FIM_BUSCA = { d: 'fim por desistência', t: 'fim por tempo', e: 'empate por regra ou acordo', m: 'jogada até o fim' };
 const SENTIDO = { data: ['Mais novas', 'Mais antigas'], pontos: ['Mais fortes', 'Mais fracas'], lances: ['Mais longas', 'Mais curtas'], duracao: ['Mais demoradas', 'Mais rápidas'] };
+// Grupos do painel de filtros e o que cada etiqueta mostra quando o filtro está ativo.
+const GRUPOS_BUSCA = { jog: ['j1', 'cor', 'j2'], res: ['res', 'fim'], abl: ['abertura', 'pts1', 'pts2', 'lan1', 'lan2'], rit: ['dia1', 'dia2', 'ini1', 'ini2', 'inc1', 'inc2', 'dur1', 'dur2'], ori: ['base', 'fonte', 'vale', 'puzzle'], pos: ['mbp', 'mbd', 'mpp', 'mpd', 'posicao'] };
+const temFiltro = () => Object.values(GRUPOS_BUSCA).flat().some((k) => S.b.f[k] !== VAZIA[k]);
+function etiquetasBusca() {
+  const f = S.b.f, txt = (k) => $(`#bu-${k}`)?.selectedOptions?.[0]?.textContent || f[k];
+  const faixa = (k, nome, uni = '') => (f[k + '1'] || f[k + '2']) && [[k + '1', k + '2'], `${nome}: ${f[k + '1'] || '…'}–${f[k + '2'] || '…'}${uni}`];
+  const data = (v) => v && v.split('-').reverse().join('/');
+  const l = [f.j1 && [['j1'], `Jogador: ${f.j1}`], f.cor && [['cor'], f.cor === 'b' ? 'De brancas' : 'De pretas'], f.j2 && [['j2'], `Contra: ${f.j2}`],
+    f.res && [['res'], txt('res')], f.fim && [['fim'], txt('fim')], f.abertura && [['abertura'], f.abertura],
+    faixa('pts', 'Pontos'), faixa('lan', 'Lances'), (f.dia1 || f.dia2) && [['dia1', 'dia2'], `Data: ${data(f.dia1) || '…'} a ${data(f.dia2) || '…'}`],
+    faixa('ini', 'Relógio', ' min'), faixa('inc', 'Acréscimo', ' s'), faixa('dur', 'Duração', ' min'),
+    f.base && [['base'], 'Base: ' + txt('base')], f.fonte && [['fonte'], FONTE[f.fonte]], f.vale && [['vale'], f.vale === '1' ? 'Valendo pontos' : 'Amistosas'],
+    f.puzzle && [['puzzle'], 'Viraram puzzle'], (f.mbp || f.mbd || f.mpp || f.mpd) && [['mbp', 'mbd', 'mpp', 'mpd'], 'Material'], f.posicao && [['posicao'], 'Passou pela posição']].filter(Boolean);
+  return l.map(([ks, t]) => `<button type="button" data-tira="${ks.join(',')}" title="Tirar este filtro">${esc(t)}<span aria-hidden="true">×</span></button>`).join('');
+}
+// Depois de mudar um filtro: números nos grupos, botão Limpar e etiquetas.
+function marcaFiltros() {
+  const f = S.b.f;
+  for (const d of $$('[data-grupo-busca]')) {
+    const n = GRUPOS_BUSCA[d.dataset.grupoBusca].filter((k) => f[k] !== VAZIA[k]).length, s = $('summary', d);
+    let c = $('.conta', s); if (!n) c?.remove(); else { if (!c) { c = document.createElement('span'); c.className = 'conta'; s.append(c); } c.textContent = n; }
+  }
+  const lb = $('#bu-form [data-acao=bu-limpa]'); if (lb) lb.hidden = !temFiltro();
+  const e = $('#bu-etiquetas'); if (e) e.innerHTML = etiquetasBusca();
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-tira]'); if (!t || S.aba !== 'busca') return;
+  for (const k of t.dataset.tira.split(',')) S.b.f[k] = VAZIA[k];
+  if (t.dataset.tira === 'posicao') S.b.posFen = '';
+  const P = $('#pagina'), topo = $('.filtros')?.scrollTop || 0; procura(); desenhaBusca(P); $('.filtros').scrollTop = topo;
+});
 const lePartida = (l) => { const c = l.split('\t'); return { c, q: c[12].length, d: parseInt(c[9], 36) || 0, b: c[1].toLowerCase(), p: c[2].toLowerCase() }; };
 const num = (n) => n.toLocaleString('pt-BR');
 
@@ -17,7 +48,7 @@ async function aosPoucos(lista, faz) {
   }
 }
 async function carregaBusca() {
-  const b = S.b = { f: { ...VAZIA }, todas: null, achadas: [], mostra: 50 };
+  const b = S.b = { f: { ...VAZIA }, todas: null, achadas: [], mostra: 50, abertos: new Set(['jog']) };
   const texto = await fetch('partidas/banco.txt').then((r) => { if (!r.ok) throw Error('Não achei o arquivo de partidas.'); return r.text(); });
   const guardadas = await bancoLocal.todos('partidas').catch(() => []);
   const banco = []; b.idsL = new Set();
@@ -113,16 +144,21 @@ function desenhaBusca(P) {
   const faixa = (k, tipo, uni = '') => `<div class="faixa"><input type="${tipo}" name="${k}1" id="bu-${k}1" value="${f[k + '1']}" min="0" placeholder="de" aria-label="${uni} de"><span>a</span><input type="${tipo}" name="${k}2" value="${f[k + '2']}" min="0" placeholder="até" aria-label="${uni} até"></div>`;
   const campo = (id, t, h) => `<label for="bu-${id}">${t}</label>${h}`;
   const nome = (k, dica) => `<input name="${k}" id="bu-${k}" value="${esc(f[k])}" list="bu-nomes" autocomplete="off" spellcheck="false" placeholder="${dica}">`;
-  P.innerHTML = `<div class="busca"><form class="filtros" id="bu-form"><h1>Busca avançada</h1>
-    <section>${campo('j1', 'Jogador', nome('j1', 'Apelido'))}<button type="button" class="inteira" data-acao="bu-lid" id="bu-lid" hidden></button>${campo('cor', 'Jogou de', esc1('cor', [['', 'Qualquer cor'], ['b', 'Brancas'], ['p', 'Pretas']]))}${campo('j2', 'Adversário', nome('j2', 'Apelido'))}${campo('res', 'Resultado', esc1('res', [['', 'Qualquer'], ['ganhou', 'O jogador venceu'], ['perdeu', 'O jogador perdeu'], ['b', 'Brancas venceram'], ['p', 'Pretas venceram'], ['e', 'Empate']]))}${campo('fim', 'Terminou por', esc1('fim', [['', 'Qualquer motivo'], ['m', 'Jogada até o fim'], ['d', 'Desistência'], ['t', 'Tempo'], ['e', 'Empate por regra ou acordo']]))}</section>
-    <section>${campo('abertura', 'Abertura', esc1('abertura', [['', 'Qualquer'], ...aberturasEmOrdem().map(([n]) => [n, n])]))}${campo('pts1', 'Pontos, em média', faixa('pts', 'number', 'Pontos'))}${campo('lan1', 'Lances', faixa('lan', 'number', 'Lances'))}</section>
-    <section>${campo('dia1', 'Data', faixa('dia', 'date', 'Data').replace('faixa', 'faixa datas'))}${campo('ini1', 'Relógio, em minutos', faixa('ini', 'number', 'Minutos'))}${campo('inc1', 'Acréscimo, em segundos', faixa('inc', 'number', 'Segundos'))}${campo('dur1', 'Duração, em minutos', faixa('dur', 'number', 'Duração'))}</section>
-    <section>${htmlCampoBase(f)}${campo('fonte', 'De onde veio', esc1('fonte', [['', 'Todas'], ...Object.entries(FONTE)]))}${campo('vale', 'Tipo', esc1('vale', [['', 'Qualquer'], ['1', 'Valendo pontos'], ['0', 'Amistosa']]))}<label class="linha inteira">Só partidas que viraram puzzle<input type="checkbox" name="puzzle" ${f.puzzle ? 'checked' : ''}></label></section>
-    ${htmlFiltroPosicional(f)}
-    <div class="botoes"><button type="button" data-acao="bu-limpa">Limpar filtros</button></div><datalist id="bu-nomes">${b.frequentes.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></form>
-    <div class="achados"><header><div id="bu-conta" role="status"></div><div class="ordena"><label for="bu-ordem">Ordem</label>${esc1('ordem', [['data', 'Data'], ['pontos', 'Pontos'], ['lances', 'Número de lances'], ['duracao', 'Duração']])}${esc1('sentido', [['desc', SENTIDO[f.ordem][0]], ['asc', SENTIDO[f.ordem][1]]])}<button data-acao="bu-poe" title="Pôr todas as partidas achadas numa base">Pôr na base</button><button data-acao="bu-importa">Importar PDN</button></div></header><div id="bu-lista"></div></div></div>`;
+  const grupo = (k, titulo, corpo) => { const n = GRUPOS_BUSCA[k].filter((c) => f[c] !== VAZIA[c]).length;
+    return `<details class="grupo" data-grupo-busca="${k}" ${b.abertos.has(k) || n ? 'open' : ''}><summary>${titulo}${n ? `<span class="conta">${n}</span>` : ''}</summary><section>${corpo}</section></details>`; };
+  P.innerHTML = `<div class="busca"><form class="filtros" id="bu-form"><header><h1>Busca avançada</h1><button type="button" data-acao="bu-limpa" ${temFiltro() ? '' : 'hidden'}>Limpar</button></header>
+    ${grupo('jog', 'Jogadores', `${campo('j1', 'Jogador', nome('j1', 'Apelido'))}${campo('cor', 'Jogou de', esc1('cor', [['', 'Qualquer cor'], ['b', 'Brancas'], ['p', 'Pretas']]))}${campo('j2', 'Adversário', nome('j2', 'Apelido'))}
+      <div class="online inteira" id="bu-online" hidden><div><b>Lidraughts</b><span id="bu-online-txt"></span></div><button type="button" class="forte" data-acao="bu-lid" id="bu-lid"></button></div>`)}
+    ${grupo('res', 'Resultado', `${campo('res', 'Resultado', esc1('res', [['', 'Qualquer'], ['ganhou', 'O jogador venceu'], ['perdeu', 'O jogador perdeu'], ['b', 'Brancas venceram'], ['p', 'Pretas venceram'], ['e', 'Empate']]))}${campo('fim', 'Terminou por', esc1('fim', [['', 'Qualquer motivo'], ['m', 'Jogada até o fim'], ['d', 'Desistência'], ['t', 'Tempo'], ['e', 'Empate por regra ou acordo']]))}`)}
+    ${grupo('abl', 'Abertura e lances', `${campo('abertura', 'Abertura', esc1('abertura', [['', 'Qualquer'], ...aberturasEmOrdem().map(([n]) => [n, n])]))}${campo('pts1', 'Pontos, em média', faixa('pts', 'number', 'Pontos'))}${campo('lan1', 'Lances', faixa('lan', 'number', 'Lances'))}`)}
+    ${grupo('rit', 'Data e ritmo', `${campo('dia1', 'Data', faixa('dia', 'date', 'Data').replace('faixa', 'faixa datas'))}${campo('ini1', 'Relógio, em minutos', faixa('ini', 'number', 'Minutos'))}${campo('inc1', 'Acréscimo, em segundos', faixa('inc', 'number', 'Segundos'))}${campo('dur1', 'Duração, em minutos', faixa('dur', 'number', 'Duração'))}`)}
+    ${grupo('ori', 'Origem', `${htmlCampoBase(f)}${campo('fonte', 'De onde veio', esc1('fonte', [['', 'Todas'], ...Object.entries(FONTE)]))}${campo('vale', 'Tipo', esc1('vale', [['', 'Qualquer'], ['1', 'Valendo pontos'], ['0', 'Amistosa']]))}<label class="linha inteira">Só partidas que viraram puzzle<input type="checkbox" name="puzzle" ${f.puzzle ? 'checked' : ''}></label>`)}
+    ${grupo('pos', 'Posição e material', htmlFiltroPosicional(f).replace(/^<section class="material">/, '<div class="material inteira">').replace(/<\/section>$/, '</div>'))}
+    <datalist id="bu-nomes">${b.frequentes.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></form>
+    <div class="achados"><header><div id="bu-conta" role="status"></div><div class="ordena"><label for="bu-ordem">Ordem</label>${esc1('ordem', [['data', 'Data'], ['pontos', 'Pontos'], ['lances', 'Número de lances'], ['duracao', 'Duração']])}${esc1('sentido', [['desc', SENTIDO[f.ordem][0]], ['asc', SENTIDO[f.ordem][1]]])}<button data-acao="bu-poe" title="Pôr todas as partidas achadas numa base">Pôr na base</button><button data-acao="bu-importa">Importar PDN</button></div><div class="etiquetas" id="bu-etiquetas"></div></header><div id="bu-lista"></div></div></div>`;
+  for (const d of $$('[data-grupo-busca]', P)) d.ontoggle = () => { if (d.open) b.abertos.add(d.dataset.grupoBusca); else b.abertos.delete(d.dataset.grupoBusca); };
   if (!b.achadas.length) procura();
-  listaBusca(); botaoLid(); $('.achados').scrollTop = topo; $('.achados').onscroll = (e) => { b.topo = e.target.scrollTop; };
+  listaBusca(); botaoLid(); marcaFiltros(); $('.achados').scrollTop = topo; $('.achados').onscroll = (e) => { b.topo = e.target.scrollTop; };
 }
 function listaBusca() {
   if (esperandoBusca()) { $('#bu-lista').innerHTML = ''; return mostraPreparo('Preparando a busca…', 0); }
@@ -133,13 +169,16 @@ function listaBusca() {
     const c = x.c, lado = (n, r, k) => `<span class="${String(c[5]) === String(k) ? 'venceu' : ''}"><i class="disco ${k === 2 ? 'p' : ''}"></i><b>${esc(n)}</b>${r ? `<small>${r}</small>` : ''}</span>`;
     return `<article><button data-jogada="${i}"><div class="pares-jogo">${lado(c[1], c[3], 1)}${lado(c[2], c[4], 2)}</div><output>${c[5] === '' ? '–' : ['1–1', '2–0', '0–2'][c[5]]}</output><div class="sobre-jogo"><span>${esc(aberturaDe(x)) || (c[11] ? (c[11].split(',').length === 23 ? 'Abertura sorteada' : 'Posição montada') : 'Abertura sem nome')}</span><small>${[Math.ceil(x.q / 2) + ' lances', FIM_BUSCA[c[6]]].filter(Boolean).join(', ')}</small></div><div class="quando"><span>${dia(x.d)}</span><small>${[FONTE[c[0][0]], relogioCurto(c[7])].filter(Boolean).join(' ')}</small></div></button><button class="mais" data-menu-jogada="${i}" aria-label="Opções da partida" title="Opções">•••</button></article>`;
   }).join('') + (l.length > b.mostra ? `<button class="mais-jogos" data-acao="bu-mais">Mostrar mais ${Math.min(50, l.length - b.mostra)}</button>` : '')
+    : lid.valido(b.f.j1.trim()) && !b.nomes.has(b.f.j1.trim().toLowerCase()) ? `<div class="vazio"><h2>Nenhuma partida de ${esc(b.f.j1.trim())} neste computador</h2><p>Se essa pessoa joga no Lidraughts, as partidas vêm do site e ficam guardadas aqui.</p><div class="botoes"><button class="forte" data-acao="bu-lid">Buscar no Lidraughts</button></div></div>`
     : '<div class="vazio"><h2>Nenhuma partida com esses filtros</h2><p>Tire um dos filtros ou aumente as faixas. Para buscar nas suas partidas do PlayOK ou de outro site, importe o arquivo PDN. Para buscar alguém do Lidraughts, digite o apelido completo em Jogador.</p></div>');
 }
 let timerProcura;
 document.addEventListener('input', (e) => {
   const k = e.target.name; if (S.aba !== 'busca' || !S.b?.todas || !(k in VAZIA)) return;
   S.b.f[k] = e.target.type === 'checkbox' ? (e.target.checked ? '1' : '') : e.target.value;
-  if (k === 'j1') botaoLid();
+  if (k === 'j1' || k === 'j2') { botaoLid(); sugereLid(e.target); }
+  if (['cor', 'dia1', 'dia2', 'vale'].includes(k)) botaoLid();
+  marcaFiltros();
   if (k === 'posicao') S.b.posFen = e.target.checked ? Regras.fen(noDaAnalise().pos) : '';
   if (k === 'ordem') [...$('#bu-sentido').options].forEach((o, i) => { o.textContent = SENTIDO[e.target.value][i]; });
   clearTimeout(timerProcura); timerProcura = setTimeout(() => { if (S.aba !== 'busca') return; procura(); listaBusca(); $('.achados').scrollTop = 0; }, 180);
@@ -165,22 +204,57 @@ function menuJogada(x, px, py) {
 }
 // Traz para a busca as partidas do jogador digitado.
 const lidBusca = { nome: '', n: 0 };
+// Os filtros que o próprio Lidraughts sabe aplicar: adversário, cor, datas e partidas valendo pontos.
+function filtroOnline(f) {
+  const q = [], vs = f.j2.trim();
+  if (lid.valido(vs)) q.push('vs=' + encodeURIComponent(vs));
+  if (f.cor) q.push('color=' + (f.cor === 'b' ? 'white' : 'black'));
+  if (f.dia1) q.push('since=' + Date.parse(f.dia1 + 'T00:00:00Z'));
+  if (f.dia2) q.push('until=' + Date.parse(f.dia2 + 'T23:59:59Z'));
+  if (f.vale) q.push('rated=' + (f.vale === '1'));
+  return q.join('&');
+}
+const descreveOnline = (f) => [lid.valido(f.j2.trim()) && 'contra ' + f.j2.trim(), f.cor && (f.cor === 'b' ? 'de brancas' : 'de pretas'), (f.dia1 || f.dia2) && 'nas datas escolhidas', f.vale && (f.vale === '1' ? 'valendo pontos' : 'amistosas')].filter(Boolean).join(', ');
 function botaoLid() {
-  const b = $('#bu-lid'), nome = S.b.f.j1.trim(); if (!b) return;
-  b.hidden = !lidBusca.nome && !lid.valido(nome);
-  b.textContent = lidBusca.nome ? `Parar (${num(lidBusca.n)} recebidas)` : `Buscar ${nome} no Lidraughts`;
+  const c = $('#bu-online'), b = $('#bu-lid'), nome = S.b.f.j1.trim(); if (!b) return;
+  c.hidden = !lidBusca.nome && !lid.valido(nome);
+  const local = S.b.nomes.has(nome.toLowerCase()), filtro = filtroOnline(S.b.f);
+  $('#bu-online-txt').textContent = lidBusca.nome ? `Recebendo partidas de ${lidBusca.nome}: ${num(lidBusca.n)} até agora. Elas já aparecem na lista.`
+    : `${local ? 'Traga as partidas mais novas' : 'Nenhuma partida de ' + nome + ' neste computador. Busque'} no site${filtro ? ': ' + descreveOnline(S.b.f) : ''}.`;
+  b.textContent = lidBusca.nome ? 'Parar' : 'Buscar online';
+  b.classList.toggle('forte', !lidBusca.nome);
 }
 async function buscaNoLid() {
   if (lidBusca.nome) return lid.para();
   const nome = S.b.f.j1.trim(); if (!lid.valido(nome)) return;
+  const filtro = filtroOnline(S.b.f);
   Object.assign(lidBusca, { nome, n: 0 }); botaoLid();
   const renova = () => { if (S.aba !== 'busca' || !$('#bu-lista')) return; S.b.velha = false; const t = $('.achados').scrollTop, m = S.b.mostra; procura(); S.b.mostra = m; listaBusca(); $('.achados').scrollTop = t; };
+  const avanca = (n) => { lidBusca.n = n; botaoLid(); renova(); };
   try {
     const j = await lid.jogador(nome);
     if (!j.jogos) avisa(`${j.nome} não tem partidas de damas brasileiras no Lidraughts.`);
-    else { await lid.traz(nome, 500, (n) => { lidBusca.n = n; botaoLid(); renova(); }); avisa('As partidas mais recentes já estão na busca.'); }
+    else if (filtro) {
+      // Consulta com filtros: vai direto ao trecho pedido, sem mexer na memória de "já baixei até aqui".
+      lid.para(); const c = lid.ativo = new AbortController(); let n = 0;
+      try { await lid.trecho(nome, filtro + '&max=2000', c.signal, (l) => avanca(n += l.length)); } finally { if (lid.ativo === c) lid.ativo = null; }
+      avisa(n ? `${num(n)} partidas recebidas do Lidraughts.` : 'O Lidraughts não tem partidas com esses filtros.');
+    } else { await lid.traz(nome, 500, avanca); avisa('As partidas mais recentes já estão na busca.'); }
   } catch (e) { if (e.name !== 'AbortError') avisa(e.message); }
   lidBusca.nome = ''; botaoLid(); renova();
+}
+// Sugere apelidos do Lidraughts enquanto a pessoa digita (os do computador já estão na lista).
+let timerSugere;
+function sugereLid(campo) {
+  clearTimeout(timerSugere); const termo = campo.value.trim();
+  if (termo.length < 3 || !lid.valido(termo)) return;
+  timerSugere = setTimeout(async () => {
+    try {
+      const nomes = await lid.sugere(termo), dl = $('#bu-nomes'); if (!dl || !nomes?.length) return;
+      const ja = new Set([...dl.options].map((o) => o.value.toLowerCase()));
+      dl.insertAdjacentHTML('afterbegin', nomes.filter((n) => !ja.has(n.toLowerCase())).map((n) => `<option value="${esc(n)}">Lidraughts</option>`).join(''));
+    } catch { /* sem internet: fica só a lista local */ }
+  }, 300);
 }
 const ACAO_BUSCA = {
   'bu-lid': buscaNoLid,

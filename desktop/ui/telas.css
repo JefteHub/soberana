@@ -408,3 +408,28 @@ body:not(.resolvendo,.estudando) {
 }
 body:not(.resolvendo,.estudando)>.palco {margin-left:var(--folga)}
 body:not(.resolvendo,.estudando)>.direita {margin-right:var(--folga)}
+/* Busca avançada: grupos recolhíveis, etiquetas e busca online */
+.filtros>header {display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.filtros>header h1 {margin:0}
+.filtros>header button {background:transparent;color:var(--azul-c);padding:6px 8px}
+.filtros .grupo {border-top:1px solid var(--linha)}
+.filtros .grupo:last-of-type {border-bottom:1px solid var(--linha)}
+.filtros .grupo summary {list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:14px 4px;font-weight:600;color:var(--forte);font-size:15px;user-select:none}
+.filtros .grupo summary::-webkit-details-marker {display:none}
+.filtros .grupo summary::after {content:'';margin-left:auto;width:7px;height:7px;border-right:2px solid var(--fraco);border-bottom:2px solid var(--fraco);transform:rotate(45deg);transition:transform .15s}
+.filtros .grupo[open] summary::after {transform:rotate(-135deg)}
+.filtros .grupo summary:hover {color:var(--azul-c)}
+.filtros .grupo .conta {background:var(--azul);color:#fff;border-radius:9px;font-size:12px;min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 5px}
+.filtros .grupo section {margin:0 0 18px}
+.filtros .online {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--alto);border-radius:6px;padding:11px 12px;margin-top:6px}
+.filtros .online[hidden] {display:none}
+.filtros .online div {display:grid;gap:2px;min-width:0}
+.filtros .online b {color:var(--forte);font-size:14px}
+.filtros .online span {color:var(--fraco);font-size:13px;line-height:1.35}
+.filtros .online button {white-space:nowrap}
+.etiquetas {flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}
+.etiquetas:empty {display:none}
+.etiquetas button {display:flex;align-items:center;gap:8px;background:#1b3a5c;color:#dbeafe;border-radius:14px;padding:5px 8px 5px 12px;font-size:13px}
+.etiquetas button span {font-size:15px;line-height:1;opacity:.75}
+.etiquetas button:hover {background:#24507d}
+.etiquetas button:hover span {opacity:1}

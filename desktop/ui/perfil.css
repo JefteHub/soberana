@@ -108,3 +108,46 @@
 .pg-filtro {flex-wrap:wrap}
 .pg-filtro .colecao {margin-left:18px}
 .pg-filtro small {margin-left:5px;opacity:.75}
+/* Meu treino (aba própria) */
+.pagina:has(.treino-pg) {padding:28px clamp(20px,3vw,44px)}
+.treino-pg {max-width:1180px;margin:0 auto;display:grid;gap:16px;font-variant-numeric:tabular-nums}
+.treino-pg>header {display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.treino-pg>header h1 {margin:0 auto 0 0}
+.treino-pg section {background:var(--cartao);border-radius:8px;padding:20px 24px;min-width:0}
+.treino-pg h2 {font-size:18px;font-weight:600;margin:0 0 12px;color:var(--forte)}
+.treino-pg p {color:var(--fraco);font-size:14px;margin:0 0 12px}
+.tr-numeros {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tr-numeros div {background:var(--cartao);border-radius:8px;padding:16px 20px;display:grid;gap:2px}
+.tr-numeros span {font-size:14px;color:var(--fraco)}
+.tr-numeros b {font-size:34px;font-weight:600;color:var(--forte);line-height:1.15}
+.tr-numeros em {font-style:normal;font-size:13px;color:var(--fraco)}
+.tr-numeros em.sobe {color:var(--verde)} .tr-numeros em.desce {color:var(--verm)}
+.tr-meio {display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:16px}
+.tr-linha {width:100%;display:block}
+.tr-linha text {fill:var(--fraco);font-size:12px}
+.tr-vazio {height:190px;display:grid;place-content:center;text-align:center;gap:6px;border:1px dashed var(--linha);border-radius:6px;padding:0 20px}
+.tr-vazio b {color:var(--texto)} .tr-vazio span {color:var(--fraco);font-size:14px}
+.treino-pg svg[viewBox="0 0 48 48"] {width:30px;height:30px;color:var(--azul-c);flex:none}
+.tr-barra {display:block;height:8px;border-radius:4px;background:linear-gradient(to right,var(--azul-c) var(--p),var(--alto) var(--p))}
+.treino-pg .tr-fraco {width:100%;display:grid;grid-template-columns:30px minmax(0,1fr) 46px;align-items:center;gap:12px;background:transparent;padding:10px 8px;text-align:left;border-radius:6px}
+.treino-pg .tr-fraco:hover {background:var(--alto)}
+.tr-fraco div {display:grid;gap:7px} .tr-fraco b {color:var(--forte);font-weight:600}
+.tr-fraco strong {color:var(--forte);text-align:right}
+.tr-cab,.tr-tema {display:grid;grid-template-columns:30px minmax(0,1.6fr) minmax(140px,1fr) 70px 88px;gap:14px;align-items:center}
+.tr-cab {padding:0 8px 6px;font-size:13px;color:var(--fraco)} .tr-cab span:first-child {grid-column:1/3}
+.tr-tema {padding:9px 8px;border-radius:6px} .tr-tema:hover {background:var(--alto)}
+.tr-tema div:first-of-type {display:grid;min-width:0} .tr-tema b {color:var(--forte);font-weight:600}
+.tr-tema small {color:var(--fraco);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr-taxa {display:grid;grid-template-columns:1fr 52px;gap:10px;align-items:center} .tr-taxa span {text-align:right;color:var(--forte)}
+.tr-tema>span {text-align:right;color:var(--fraco);font-size:14px}
+.tr-tema button {padding:7px 12px;color:var(--azul-c)}
+.tr-recentes>header {display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.tr-recentes>header h2 {margin:0}
+.tr-recentes .pf-mini button {display:grid;gap:3px;background:transparent;padding:6px;border-radius:6px;text-align:left}
+.tr-recentes .pf-mini button:hover {background:var(--alto)}
+.tr-recentes .pf-mini b {font-weight:600} .tr-recentes .certo {color:var(--verde)} .tr-recentes .errado {color:var(--verm)}
+.tr-recentes .pf-mini span {font-size:13px;color:var(--fraco)}
+.tr-mais {margin:12px auto 0;display:block;color:var(--azul-c)}
+@media(max-width:1050px) {.tr-meio{grid-template-columns:1fr}.tr-tema small{display:none}.tr-linha{max-height:220px}.tr-numeros b{font-size:28px}}
+@media(max-width:760px) {.tr-numeros{grid-template-columns:repeat(2,1fr)}}
+.treino-pg .escolha button {padding:7px 14px;flex:none}

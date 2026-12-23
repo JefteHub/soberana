@@ -39,7 +39,7 @@ with sync_playwright() as pw:
     window.__TAURI__={event:{listen:async()=>{}},core:{invoke:async()=>{throw Error('Sem engine no teste')}}};""")
     g.goto('http://localhost/index.html')
     g.click('[data-aba=perfil]')
-    g.wait_for_selector('#pf-treino')
+    g.wait_for_selector('#pf-form')
     g.evaluate("""() => {
       const datas = {};
       for (let i=0; i<24; i++) {
@@ -66,14 +66,14 @@ with sync_playwright() as pw:
     g.click('#pf-voltar')
     g.locator('[data-ply]').first.click()
     assert g.evaluate("S.aba==='analisar' && caminho(agora()).length===3")
-    g.click('[data-aba=perfil]')
-    g.click('#pf-treino')
-    g.select_option('#pf-periodo','30')
+    g.click('[data-aba=treino]')
+    g.click('[data-tr-dias="30"]')
+    assert g.locator('.tr-tema').count() and g.locator('.tr-recentes .pf-mini button').count()
     g.screenshot(path=fotos/'treino.png')
-    for k in range(1,5):
-        g.click(f'[data-painel="{k}"]')
+    g.click('[data-tr-lista="erros"]')
+    assert g.locator('.tr-recentes .pf-mini .errado').count() == g.locator('.tr-recentes .pf-mini button').count()
     g.screenshot(path=fotos/'historico.png')
-    g.locator('.pf-mini button').first.click()
+    g.locator('.tr-recentes .pf-mini button').first.click()
     g.wait_for_function("S.aba==='puzzles' && S.p.estado==='vez'")
     g.click('[data-aba=perfil]')
     g.locator('[data-grupo]').first.click()

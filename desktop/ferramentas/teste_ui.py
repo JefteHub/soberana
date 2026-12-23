@@ -320,6 +320,7 @@ with abre() as (g, er):
     # busca
     g.click('[data-aba=busca]'); g.wait_for_selector('[data-jogada]'); ok(J("S.b.banco.length") >= 70147, 'partidas na busca'); foto('busca')
     passo = J("S.b.banco.filter((_,i)=>!(i%400)).every(x=>decodifica(x.c[11],x.c[12]).lances.length===x.q)"); ok(passo, 'amostra de partidas tem lances validos')
+    for k in ['res', 'abl']: g.click(f'[data-grupo-busca={k}] summary')
     g.fill('#bu-j1', 'makarehkov'); g.select_option('#bu-cor', 'p'); g.select_option('#bu-res', 'ganhou'); g.fill('[name=lan2]', '20'); g.wait_for_timeout(500)
     ok(J("S.b.achadas.length>0 && S.b.achadas.every(x=>x.p==='makarehkov' && x.c[5]==='2' && x.q<=40)"), 'filtros juntos: ' + str(J('S.b.achadas.length')))
     g.click('[data-acao=bu-limpa]'); g.select_option('#bu-abertura', 'Alma'); g.wait_for_timeout(400)

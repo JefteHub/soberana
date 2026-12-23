@@ -317,7 +317,7 @@ function pinta(tabuleiro = true) {
   if (S.explicando) encerraExplicacao(false);
   pintaDocs();
   oculta(); nos.clear();
-  const pag = S.aba === 'puzzles' && S.temas, paginas = ['busca', 'perfil', 'sobre', 'inicio'].includes(S.aba) || (S.aba === 'estudos' && !S.e.arv);
+  const pag = S.aba === 'puzzles' && S.temas, paginas = ['busca', 'perfil', 'treino', 'sobre', 'inicio'].includes(S.aba) || (S.aba === 'estudos' && !S.e.arv);
   $('#pagina').hidden = !paginas; if (!paginas) $('#pagina').textContent = '';
   if (document.body.classList.toggle('montando', !!S.edit) !== !!pinta.montando) { pinta.montando = !!S.edit; mede(); }
   document.body.classList.toggle('estudando', S.aba === 'estudos' && !paginas && !S.edit); $('#temas').hidden = !pag; $('.palco').hidden = $('.direita').hidden = pag || paginas;
@@ -325,7 +325,7 @@ function pinta(tabuleiro = true) {
   document.body.classList.toggle('resolvendo', S.aba === 'puzzles' && !pag && !!S.p?.z);
   $('#origem').hidden = !/resolvendo|estudando/.test(document.body.className);
   if (pag) return paginaTemas();
-  if (paginas) return ({ busca: paginaBusca, perfil: paginaPerfil, sobre: paginaSobre, estudos: paginaEstudos, inicio: paginaInicio })[S.aba]($('#pagina'));
+  if (paginas) return ({ busca: paginaBusca, perfil: paginaPerfil, treino: paginaTreino, sobre: paginaSobre, estudos: paginaEstudos, inicio: paginaInicio })[S.aba]($('#pagina'));
   document.body.classList.toggle('relatando', S.aba === 'analisar' && cfg.guia === 'relatorio' && !!S.a.resumo && !S.rev && !S.edit);
   const n = agora(), analisa = temAnalise();
   if (tabuleiro && n) { tab.virado = cfg.virado; tab.obriga = cfg.obriga; tab.mostra(S.edit ? S.edit.pos : n.pos, S.edit ? null : n.m, false, S.edit ? null : emRevisao() ? (S.tenta ? null : n.cl) : seloDe(n)); tab.fixas = S.aba === 'estudos' && !lendo(); if (!S.edit) { tab.minhas = (n.des || []).slice(); tab.pintaSetas(); } }
@@ -820,6 +820,8 @@ function marca(p, ok) {
     prog.elo += p.delta;
   }
   prog.feitos[idP(p.z)] = ok ? 1 : 2; dado('puzzles', prog);
+  // Meu treino: data, acerto e pontos depois do puzzle, para o gráfico de evolução.
+  dado('histTreino', [...(dado('histTreino') || []), [Date.now(), ok ? 1 : 0, Math.round(prog.elo)]].slice(-5000));
   if (p.z.g) {
     const datas = dado('datasPuzzles') || {};
     datas[idP(p.z)] = Date.now();

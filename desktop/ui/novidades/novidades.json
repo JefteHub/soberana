@@ -1,11 +1,20 @@
 {
-  "versao": "0.6.6",
+  "versao": "0.6.7",
   "itens": [
-    {"img": "calculando.webp", "titulo": "Teste qualquer lance na revisão", "texto": "Mova uma peça e veja a Soberana calcular na hora: profundidade, melhor resposta e avaliação. No fim, ela diz se o lance é bom, erro ou o melhor."},
-    {"img": "reacao.webp", "titulo": "A tela responde", "texto": "A barra lateral, a tela inicial e as boas-vindas ganharam movimento. As dicas mostram o atalho de cada função, e a fonte é nova."},
-    {"img": "jogar.webp", "titulo": "Ícones para jogar", "texto": "Bala, blitz, rápida e clássica têm símbolos próprios. Suas partidas mostram o ritmo, o resultado e a sua cor."},
-    {"img": "icones.webp", "titulo": "Ícones no mesmo instante", "texto": "Ao passar os lances, o símbolo aparece junto com a jogada. Ele também está na lista, que agora fica sempre à vista."},
-    {"img": "resumo.webp", "titulo": "Resumo mais claro", "texto": "A revisão abre com os momentos que valem rever, o erro que mais pesou e a precisão dos dois lados. Ela continua mesmo se você sair da aba."},
-    {"img": "engine.webp", "titulo": "Qual Soberana está analisando", "texto": "O quadro da análise mostra a versão da engine em uso."}
+    {
+      "img": "treino.webp",
+      "titulo": "Meu treino ganhou aba própria",
+      "texto": "Seus pontos em puzzles, a evolução, os temas em que você mais erra e os últimos puzzles para rever. Um clique em Treinar abre o tema."
+    },
+    {
+      "img": "busca.webp",
+      "titulo": "Busca avançada mais organizada",
+      "texto": "Os filtros ficam em grupos que abrem e fecham. Os que estão ativos aparecem em cima da lista e saem com um clique."
+    },
+    {
+      "img": "online.webp",
+      "titulo": "Busca online no Lidraughts",
+      "texto": "Digite um apelido e busque as partidas no site, com adversário, cor, datas e tipo. Elas ficam guardadas no computador."
+    }
   ]
 }
