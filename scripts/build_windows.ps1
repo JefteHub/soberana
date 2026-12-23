@@ -8,6 +8,11 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $src = @('main.cpp','position.cpp','evaluate.cpp','tt.cpp','search.cpp','tablebase.cpp') | ForEach-Object { Join-Path $root "src/$_" }
 $out = Join-Path $root $Out
+# A rede da Soberana 3 vai embutida no execut??vel: gera src/embedded_net.h a partir de nets/soberana-3.snn5.
+$py = @('py', 'python', 'python3') | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue } | Select-Object -First 1
+if (-not $py) { throw 'Python nao encontrado: ele gera src/embedded_net.h a partir de nets/soberana-3.snn5.' }
+& $py (Join-Path $PSScriptRoot 'embed_net.py') (Join-Path $root 'nets/soberana-3.snn5')
+if ($LASTEXITCODE -ne 0) { throw 'Falhou ao gerar src/embedded_net.h.' }
 if ($Zig) {
     $cpu = if ($Arch -eq 'native') { '-mcpu=native' } else { '-mcpu=' + ($Arch -replace '-', '_') }
     & $Zig c++ -std=c++17 -O3 -DNDEBUG $cpu "-Wl,--stack,16777216" @src -o $out

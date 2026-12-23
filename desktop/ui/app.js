@@ -1112,7 +1112,14 @@ $('#aj-som-tipo').onchange = $('#aj-volume').onchange = () => { // deixa ouvir a
   som(false); [cfg.som, cfg.somTipo, cfg.volume] = antes;
 };
 $('#ajustes').oncancel = e => { if (trocandoBase) e.preventDefault(); };
+// Versão da engine: troca na hora, como a base de finais. A Soberana 3 é o padrão.
+$('#aj-engine').onchange = async (e) => {
+  if (baseOcupada() || trocandoBase || ligando) { e.target.value = cfg.engine === 2 ? '2' : '3'; return avisa('Aguarde a engine terminar para trocar de versão.'); }
+  cfg.engine = +e.target.value; salvaCfg(); await reiniciaComBase();
+  avisa(`${motor.nome || 'Soberana'} pronta.`);
+};
 $('#abre-ajustes').onclick = () => {
+  $('#aj-engine').value = cfg.engine === 2 ? '2' : '3';
   for (const k in AJ) { const e = $(AJ[k]); if (e.type === 'checkbox') e.checked = cfg[k]; else e.value = cfg[k]; }
   marcaEscolhas(); mostraBase(); $('#ajustes').showModal();
 };

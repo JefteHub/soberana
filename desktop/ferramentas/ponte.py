@@ -44,10 +44,12 @@ def abre(w=1280, h=820, inicio="", candidata=None, base=None):
             pasta, aviso = E / ('tb' if n else 'sem-base'), ''
             if n > 4 and base:
                 pasta, n, aviso = base(n)
-            p = ps[canal] = subprocess.Popen([candidata or E / 'soberana.exe'], cwd=E, stdin=subprocess.PIPE,
+            tres = a.get('versao') != 2 and (E / 's3/soberana.exe').is_file() and not candidata  # como o programa: Soberana 3 em engine/s3
+            amb = {k: v for k, v in os.environ.items() if k != 'SOBERANA_NNUE_FILE'}
+            if not tres: amb['SOBERANA_NNUE_FILE'] = str(E / 'soberana.snn3')
+            p = ps[canal] = subprocess.Popen([candidata or E / ('s3/soberana.exe' if tres else 'soberana.exe')], cwd=E, stdin=subprocess.PIPE,
                                  stdout=subprocess.PIPE, text=True, bufsize=1,
-                                 env={**os.environ, 'SOBERANA_NNUE_FILE': str(E / 'soberana.snn3'),
-                                      'SOBERANA_TB_DIR': str(pasta), 'SOBERANA_TB_PIECES': str(n)})
+                                 env={**amb, 'SOBERANA_TB_DIR': str(pasta), 'SOBERANA_TB_PIECES': str(n)})
             threading.Thread(target=le, args=(p, canal), daemon=True).start()
             return [24, p.pid, n, aviso]
         if c == 'engine_desliga': fecha(canal)

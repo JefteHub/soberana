@@ -112,7 +112,7 @@ fn pasta_base(app: &AppHandle, limite: u8) -> Result<PathBuf, &'static str> {
 }
 
 #[tauri::command]
-async fn engine_liga(app: AppHandle, motor: State<'_, Motor>, limite: u8, canal: u8) -> Result<(usize, u32, u8, String), String> {
+async fn engine_liga(app: AppHandle, motor: State<'_, Motor>, limite: u8, canal: u8, versao: Option<u8>) -> Result<(usize, u32, u8, String), String> {
     verifica_processador()?;
     let (externa, pecas, aviso) = match limite {
         0 => (None, 0, ""),
@@ -129,9 +129,12 @@ async fn engine_liga(app: AppHandle, motor: State<'_, Motor>, limite: u8, canal:
     }
     let dir = pasta_engine(&app).ok_or("A pasta engine não está junto do programa. Se você baixou o ZIP, clique nele com o botão direito, escolha Extrair tudo e abra a Soberana na pasta extraída. Se usou o instalador, confira a quarentena do antivírus e instale de novo.")?;
     let nome = if std::env::var_os("SOBERANA_COMPAT").is_some() { "soberana-compat.exe" } else { nome_engine().unwrap_or("soberana-compat.exe") };
-    let mut c = Command::new(dir.join(nome));
+    // Soberana 3 fica em engine/s3, com a rede dentro do executável. A Soberana 2 continua em engine/.
+    let s3 = dir.join("s3");
+    let tres = versao != Some(2) && s3.join(nome).is_file();
+    let mut c = Command::new(if tres { s3.join(nome) } else { dir.join(nome) });
+    if tres { c.env_remove("SOBERANA_NNUE_FILE"); } else { c.env("SOBERANA_NNUE_FILE", dir.join("soberana.snn3")); }
     c.current_dir(&dir)
-        .env("SOBERANA_NNUE_FILE", dir.join("soberana.snn3"))
         .env("SOBERANA_TB_DIR", externa.unwrap_or_else(|| dir.join(if pecas == 0 { "sem-base" } else { "tb" })))
         .env("SOBERANA_TB_PIECES", pecas.to_string())
         .stdin(Stdio::piped())
@@ -240,6 +243,7 @@ fn abre_link(nome: String) -> Result<(), String> {
         "perfil" => "https://github.com/JefteHub",
         "codigo" => "https://github.com/JefteHub/soberana",
         "problema" => "https://github.com/JefteHub/soberana/issues",
+        "soberana3" => "https://github.com/JefteHub/soberana/blob/main/docs/SOBERANA3.md",
         "bot" => "https://lidraughts.org/@/Soberana",
         "lidraughts" => "https://lidraughts.org",
         "gpl" => "https://www.gnu.org/licenses/gpl-3.0.html",

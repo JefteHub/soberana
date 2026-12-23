@@ -75,9 +75,11 @@ public:
     explicit Worker(int index) : idx(index) {}
     void clear();
     void new_game();
+    void age_history();
     void iterative_deepening();
 
     int idx;
+    Move replies[32][32]{};
     std::atomic<uint64_t> nodes{0}, tbHits{0};
     Position rootPos;
     RootMoves rootMoves;

@@ -31,7 +31,7 @@ using namespace Soberana;
 
 namespace {
 
-constexpr const char* ENGINE_NAME = "Soberana 2.0";
+constexpr const char* ENGINE_NAME = "Soberana 3";
 
 bool read_position(std::istream& in, Position& p) {
     long long w[4];
@@ -566,6 +566,17 @@ int main(int argc, char** argv) {
             if (mytime > 0) {
                 const long long mtg = movestogo > 0 ? std::min<long long>(movestogo, 40) : 30;
                 limits.movetime_ms = std::max<long long>(10, std::min(mytime / mtg + myinc * 3 / 4, mytime / 2));
+            }
+            if (mytime > 0 && mytime <= 1000 && myinc == 0 && movestogo == 0 &&
+                Tablebase::pieces_loaded() == 6 && engine.tbProbeLimit == 6) {
+                const int n = uci_pos.count();
+                if (n <= 6 || mytime < 85) limits.movetime_ms = 1;
+                else if (mytime < 230) limits.movetime_ms = std::max(1LL,(mytime-45)/27);
+                else {
+                    const auto soft = std::max(1LL,(long long)((mytime-130)/(1.5*std::max(9,n-7))));
+                    limits.optimum_ms = soft;
+                    limits.movetime_ms = std::min(3*soft,(mytime-130)/5);
+                }
             }
             if (uci_threads != engine.threads()) engine.set_threads(uci_threads);
             limits.external_stop = &uci_stop;

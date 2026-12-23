@@ -39,6 +39,9 @@ inline void update_pv(Move* pv, Move m, const Move* childPv) {
 }  // namespace
 
 namespace Tune {
+int floorAt = 0, reply = 0, damp = 0, quietOnly = 0;
+int decay = 0, bonus = 0, extra = 0, stable = 0, killers = 0, cnt = 0;
+int offer = 0, horizon = 0, forced = 2, malus = 0, negext = 0;
 int aspDelta = 25, rfpMargin = 90, rfpDepth = 6, lmrBase = 75, lmrDiv = 225, lmrHistDiv = 5000, lmrMinDepth = 3,
     histBonusMul = 100;
 int corrWeight = 0, seDepth = 4, seMargin = 100, contWeight = 0, seDouble = 0;  // seDepth 8 -> 4: +21 Elo (SPRT)
@@ -47,6 +50,11 @@ int tmInstab = 170, tmFallDiv = 200, qsThreat = 0, scanCut = 0, scanCutPct = 40,
 
 const std::vector<Param>& params() {
     static const std::vector<Param> p = {
+        {"floorAt",&floorAt,0,12}, {"reply",&reply,0,1},
+        {"damp",&damp,0,2}, {"quietOnly",&quietOnly,0,1}, {"decay",&decay,0,100}, {"bonus",&bonus,0,1000},
+        {"extra",&extra,0,3}, {"stable",&stable,0,80}, {"killers",&killers,0,1},
+        {"cnt",&cnt,0,2}, {"offer", &offer, 0, 3}, {"horizon", &horizon, 0, 2},
+        {"forced", &forced, 0, 10}, {"malus", &malus, 0, 2}, {"negext", &negext, 0, 2},
         {"aspDelta", &aspDelta, 5, 100},      {"rfpMargin", &rfpMargin, 20, 250},
         {"rfpDepth", &rfpDepth, 2, 12},       {"lmrBase", &lmrBase, -50, 200},
         {"lmrDiv", &lmrDiv, 100, 500},        {"lmrHistDiv", &lmrHistDiv, 1000, 30000},
@@ -75,9 +83,12 @@ bool set(const std::string& name, int value) {
     return false;
 }
 
+static void aplica(const char* e);
 void init_from_env() {
-    const char* e = std::getenv("SOBERANA_TUNE");
-    if (!e) return;
+    aplica("offer=3,lmrBase=87,lmrDiv=164,lmrHistDiv=4975,histBonusMul=91,decay=30,rfpMargin=97,seMargin=146,aspDelta=25,iirDepth=4,seDepth=4,floorAt=3");  // Soberana 3: parametros C09 como padrao
+    if (const char* e = std::getenv("SOBERANA_TUNE")) aplica(e);
+}
+static void aplica(const char* e) {
     std::string s(e);
     size_t i = 0;
     while (i < s.size()) {
@@ -128,6 +139,12 @@ void Worker::clear() {
 }
 
 // Partida nova: tambem esquece o que se aprendeu em partidas anteriores.
+void Worker::age_history() {
+    if (!Tune::decay) { clear(); return; }
+    for (auto& c : history) for (auto& f : c) for (int& v : f)
+        v = v * Tune::decay / 100;
+}
+
 void Worker::new_game() {
     clear();
     for (auto& c : corrHist) for (auto& e : c) e = 0;
@@ -243,7 +260,12 @@ void Worker::update_quiet_stats(Stack* ss, const Position& pos, Move best, const
         ss->killers[1] = ss->killers[0];
         ss->killers[0] = best;
     }
-    const int bonus = depth * depth * Tune::histBonusMul / 100;
+    if (Tune::reply && ss->ply > 0) {
+        const Move prev = (ss-1)->currentMove;
+        if (prev.is_ok()) replies[prev.from][prev.to] = best;
+    }
+    const int bonus = Tune::bonus ? std::min(1800, Tune::bonus * depth) :
+        depth * depth * Tune::histBonusMul / 100;
     update_history(history[pos.side][best.from][best.to], bonus);
     for (int i = 0; i < quietCount; ++i)
         update_history(history[pos.side][quiets[i].from][quiets[i].to], -bonus);
@@ -278,6 +300,7 @@ Value Worker::probe_table(const Stack* ss, Depth depth) {
 }
 
 void Worker::iterative_deepening() {
+    if (Tune::reply) for (auto& row : replies) for (auto& m : row) m = Move::none();
     Move pv[MAX_PLY + 1];
     Stack* ss = stack + 4;
     for (int i = 0; i < MAX_PLY + 10; ++i) {
@@ -303,6 +326,7 @@ void Worker::iterative_deepening() {
     Move lastBest = Move::none();
     Value lastScore = VALUE_NONE;
     double bestMoveChanges = 0;
+    int same = 0;
 
     for (rootDepth = 1; rootDepth <= std::min(L.depth, MAX_DEPTH) && !engine->stop; ++rootDepth) {
         for (auto& rm : rootMoves) rm.previousScore = rm.score;
@@ -358,6 +382,7 @@ void Worker::iterative_deepening() {
             const Move best = rootMoves[0].pv[0];
             bestMoveChanges *= 0.5;
             if (lastBest.is_ok() && best != lastBest) bestMoveChanges += 1.0;
+            same = best == lastBest ? same+1 : 0;
             lastBest = best;
             const Value sc = rootMoves[0].score;
             double falling = 1.0;
@@ -366,9 +391,13 @@ void Worker::iterative_deepening() {
                 falling = std::clamp(1.0 + double(lastScore - sc) / Tune::tmFallDiv, 0.6, 1.8);
             lastScore = sc;
             const double instability = 1.0 + Tune::tmInstab / 100.0 * bestMoveChanges;
-            if (engine->elapsed_ms() >= int64_t(double(L.optimum_ms) * instability * falling)) break;
+            if (engine->elapsed_ms() >= int64_t(double(L.optimum_ms) * instability * falling
+                  * (same >= 3 ? 1.0-Tune::stable/100.0 : 1.0))) break;
         }
         // Lance unico na raiz: nao ha o que pensar.
+        if (Tune::cnt && is_main() && L.optimum_ms > 0 && rootDepth >= 6
+            && std::abs(rootMoves.front().score) >= VALUE_TB_WIN - MAX_PLY
+            && rootMoves.front().score != -VALUE_INFINITE && same >= Tune::cnt) break;
         if (is_main() && rootMoves.size() == 1 && rootDepth >= 4 && L.movetime_ms) break;
     }
     if (is_main()) engine->stop = true;
@@ -489,6 +518,10 @@ Value Worker::search(Stack* ss, Value alpha, Value beta, Depth depth, bool cutNo
         else if (pos.is_promotion(m)) scores[i] = 1 << 28;
         else if (m == ss->killers[0]) scores[i] = 1 << 27;
         else if (m == ss->killers[1]) scores[i] = 1 << 26;
+        else if (Tune::reply && ss->ply > 0 && (ss-1)->currentMove.is_ok()
+                 && m == replies[(ss-1)->currentMove.from][(ss-1)->currentMove.to]) scores[i] = 1 << 25;
+        else if (Tune::killers && (m == (ss-2)->killers[0] || m == (ss-2)->killers[1]))
+            scores[i] = 1 << 25;
         else scores[i] = history[us][m.from][m.to]
                          + (Tune::contWeight ? cont_score(ss, m) * Tune::contWeight / 100 : 0);
     }
@@ -515,7 +548,7 @@ Value Worker::search(Stack* ss, Value alpha, Value beta, Depth depth, bool cutNo
         Stack* next = ss + 1;
         next->forcedExt = ss->forcedExt;
         next->doubleExt = ss->doubleExt;
-        if (list.size == 1 && ss->forcedExt < 2) { extension = 1; next->forcedExt++; }
+        if (list.size == 1 && ss->forcedExt < Tune::forced) { extension = 1; next->forcedExt++; }
 
         // Extensao singular: o lance da TT e muito melhor que todos os outros?
         // Busca reduzida sem ele, abaixo de ttValue - margem. Se nada chega la,
@@ -538,6 +571,8 @@ Value Worker::search(Stack* ss, Value alpha, Value beta, Depth depth, bool cutNo
                 }
             }
             else if (sBeta >= beta) return sBeta;
+            else if (Tune::negext && !PvNode && !m.is_capture() && ttValue >= beta)
+                extension = -Tune::negext;
         }
         const Depth newDepth = depth - 1 + extension;
 
@@ -568,17 +603,32 @@ Value Worker::search(Stack* ss, Value alpha, Value beta, Depth depth, bool cutNo
         // Nao reduz capturas, promocoes/extensoes nem lances que obrigam o
         // adversario a capturar (sacrificios: inicio das combinacoes).
         if (depth >= Tune::lmrMinDepth && moveCount > 1 + int(rootNode) && !m.is_capture() && extension == 0
-            && !next->pos.has_capture()) {
+            && (Tune::offer || !next->pos.has_capture())) {
             int r = LMR.r[std::min(depth, 63)][std::min(moveCount, 63)];
             r += cutNode;
+            if (Tune::damp && !PvNode && cutNode && !ttPv && depth >= 5 && moveCount >= 4)
+                r += Tune::damp;
             r -= ttPv;
+            if (Tune::malus && !PvNode && !ttPv && !improving && staticEval != VALUE_NONE)
+                r += Tune::malus;
             if (m == ss->killers[0] || m == ss->killers[1]) r -= 1;
             const int stat = history[us][m.from][m.to] + (Tune::contWeight ? cont_score(ss, m) * Tune::contWeight / 100 : 0);
             r -= std::clamp(stat / Tune::lmrHistDiv, -2, 2);
-            const Depth d = std::clamp(newDepth - r, 1, newDepth);
+            if (Tune::extra && !rootNode && !PvNode && cutNode && moveCount >= 3)
+                r += Tune::extra;
+            if (Tune::offer && Tune::offer < 3 && next->pos.has_capture()) {
+                if (Tune::offer == 1) r = std::min(1, r-1);
+                if (Tune::offer == 2) r -= 1;
+            }
+            // O nó de quiescência resolve toda captura obrigatória.
+            const bool shallow = Tune::floorAt && !PvNode && !ttPv && !excluded.is_ok()
+                && moveCount >= Tune::floorAt && depth <= 5 && stat <= 0
+                && (!Tune::quietOnly || !next->pos.has_capture());
+            const Depth d = std::clamp(newDepth - r, shallow ? 0 : 1, newDepth);
             value = -search<NonPV>(next, -(alpha + 1), -alpha, d, true);
             if (value > alpha && d < newDepth)
                 value = -search<NonPV>(next, -(alpha + 1), -alpha, newDepth, !cutNode);
+            // A busca acima continua obrigatória quando a estimativa supera alfa.
         } else if (!PvNode || moveCount > 1)
             value = -search<NonPV>(next, -(alpha + 1), -alpha, newDepth, !cutNode);
         if (PvNode && (moveCount == 1 || (value > alpha && (rootNode || value < beta)))) {
@@ -659,6 +709,15 @@ Value Worker::qsearch(Stack* ss, Value alpha, Value beta, int qply) {
         if (tb != VALUE_NONE) return tb;
     }
 
+    if (Tune::horizon && !PvNode && (qply == 0 || Tune::horizon == 2)) {
+        bool hit = false;
+        const TTEntry* entry = TT.probe(pos.tt_key(),hit);
+        if (hit && entry->depth() > 0) {
+            const Value known = value_from_tt(entry->value(), ss->ply);
+            if (known != VALUE_NONE && std::abs(known) < VALUE_TB_WIN - MAX_PLY &&
+                (entry->bound() & (known >= beta ? BOUND_LOWER : BOUND_UPPER))) return known;
+        }
+    }
     if (!pos.has_capture()) {
         if (!pos.has_any_move()) return mated_in(ss->ply);
         // Ameaca (ideia do Scan): se o adversario tem captura, a nota estatica
@@ -848,7 +907,7 @@ Move Engine::go(const Position& root, const std::vector<std::pair<Position, int>
         w->prior = &prior;
         w->rootMoves.clear();
         for (const Move& m : list) w->rootMoves.emplace_back(m);
-        w->clear();
+        w->age_history();
     }
 
     std::vector<std::thread> helpers;

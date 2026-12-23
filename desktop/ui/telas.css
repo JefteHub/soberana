@@ -301,6 +301,7 @@ body.estudando {--esp-p:clamp(12px,1vw,18px);grid-template-columns:52px clamp(20
 .nv-fotos figcaption {margin-top:14px}
 .nv-fotos strong {color:var(--forte);font-size:18px}
 #nova-versao .nv-fotos p {margin-top:3px;color:var(--texto);line-height:1.5}
+.nv-fotos figcaption a {display:inline-block;margin-top:6px;color:#89c8ff;text-decoration:none;font-weight:600} .nv-fotos figcaption a:hover {text-decoration:underline}
 .nv-passos {display:flex;align-items:center;justify-content:center;gap:14px;margin-top:10px}
 .nv-passos button {padding:5px;background:none}
 .nv-passos span {display:flex;gap:7px}

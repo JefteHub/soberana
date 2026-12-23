@@ -109,7 +109,8 @@
       <div class="aj-linha"><div><strong>Marcar captura obrigatória</strong><small>Destaca as peças que são obrigadas a capturar.</small></div><input id="aj-obriga" type="checkbox" role="switch"></div>
       <div class="aj-linha"><div><strong>Jogar sozinho o único lance</strong><small>Quando só existe um lance possível, ele é feito na hora.</small></div><input id="aj-unico" type="checkbox" role="switch"></div>
     </section>
-    <section id="aj-s-engine"><h3>Engine</h3><p class="aj-sub">Quanto do computador a Soberana pode usar</p>
+    <section id="aj-s-engine"><h3>Engine</h3><p class="aj-sub">Qual Soberana calcula e quanto do computador ela pode usar</p>
+      <div class="aj-linha"><div><strong>Versão da engine</strong><small>A Soberana 3 é a mais forte. A Soberana 2 continua disponível para comparar.</small></div><select id="aj-engine"><option value="3">Soberana 3</option><option value="2">Soberana 2</option></select></div>
       <div class="aj-linha"><div><strong>Processadores</strong><small>Mais processadores calculam mais rápido, mas deixam o computador mais ocupado.</small></div><input id="aj-threads" type="number" min="1" max="64"></div>
       <div class="aj-linha"><div><strong>Memória (MB)</strong><small>Onde a engine guarda as posições já calculadas.</small></div><input id="aj-hash" type="number" min="16" max="4096" step="16"></div>
       <div class="aj-linha"><div><strong>Tempo por lance na revisão</strong><small>Mais tempo deixa a revisão da partida mais precisa e mais demorada.</small></div><select id="aj-revisao"><option value="300">0,3 s</option><option value="1000">1 s</option><option value="2000">2 s</option><option value="3000">3 s</option><option value="5000">5 s</option><option value="10000">10 s</option></select></div>

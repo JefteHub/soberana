@@ -23,7 +23,7 @@ class Motor {
     this.avisoBase = '';
     // A engine pode carregar só parte da pasta. Nunca use essa cobertura parcial.
     for (;;) {
-      const [cpus, pid, previsto, aviso] = await invoke('engine_liga', { limite, canal: this.canal });
+      const [cpus, pid, previsto, aviso] = await invoke('engine_liga', { limite, canal: this.canal, versao: cfg.engine === 2 ? 2 : 3 });
       this.cpus = cpus; this.pid = pid; this.base = null;
       this.nome = 'Soberana';
       if (aviso) this.avisoBase = aviso;

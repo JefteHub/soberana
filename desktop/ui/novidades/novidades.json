@@ -1,20 +1,17 @@
 {
-  "versao": "0.6.7",
+  "versao": "0.7.0",
   "itens": [
     {
-      "img": "treino.webp",
-      "titulo": "Meu treino ganhou aba própria",
-      "texto": "Seus pontos em puzzles, a evolução, os temas em que você mais erra e os últimos puzzles para rever. Um clique em Treinar abre o tema."
+      "img": "soberana3.webp",
+      "titulo": "Chegou a Soberana 3",
+      "texto": "Rede neural nova e busca recalibrada. Contra a Soberana 2, ela fez +32 Elo no ritmo lento e +52 no rápido, em aberturas que ficaram fora de todo ajuste.",
+      "link": "soberana3",
+      "linkTexto": "Ver todos os testes no GitHub"
     },
     {
-      "img": "busca.webp",
-      "titulo": "Busca avançada mais organizada",
-      "texto": "Os filtros ficam em grupos que abrem e fecham. Os que estão ativos aparecem em cima da lista e saem com um clique."
-    },
-    {
-      "img": "online.webp",
-      "titulo": "Busca online no Lidraughts",
-      "texto": "Digite um apelido e busque as partidas no site, com adversário, cor, datas e tipo. Elas ficam guardadas no computador."
+      "img": "versao.webp",
+      "titulo": "Escolha a versão da engine",
+      "texto": "Em Ajustes, Engine, você troca entre a Soberana 3 e a Soberana 2. A troca vale para jogar, analisar e revisar."
     }
   ]
 }

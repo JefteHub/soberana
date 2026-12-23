@@ -18,12 +18,14 @@ const novidades = {
       if (d.versao !== v) return [];
       const itens = d.itens.filter((x) => /^[\w-]+\.webp$/.test(x.img)).slice(0, 6);
       return await Promise.all(itens.map(async (x) => ({
-        titulo: String(x.titulo), texto: String(x.texto), img: URL.createObjectURL(await (await le(x.img)).blob()),
+        titulo: String(x.titulo), texto: String(x.texto), link: String(x.link || ''), linkTexto: String(x.linkTexto || ''), img: URL.createObjectURL(await (await le(x.img)).blob()),
       })));
     } catch { return []; }
   },
   html(l) {
-    const figura = (x, i) => `<figure ${i ? 'hidden' : ''}><img src="${esc(x.img)}" alt=""><figcaption><strong>${esc(x.titulo)}</strong><p>${esc(x.texto)}</p></figcaption></figure>`;
+    // link: só um nome da lista de abre_link no main.rs, nunca um endereço.
+    const link = (x) => /^[\w-]+$/.test(x.link || '') && x.linkTexto ? `<a href="#" data-link="${esc(x.link)}">${esc(x.linkTexto)}</a>` : '';
+    const figura = (x, i) => `<figure ${i ? 'hidden' : ''}><img src="${esc(x.img)}" alt=""><figcaption><strong>${esc(x.titulo)}</strong><p>${esc(x.texto)}</p>${link(x)}</figcaption></figure>`;
     const passos = `<div class="nv-passos"><button type="button" data-nv="-1" aria-label="Anterior" disabled>${IC('<path d="M15 5l-7 7 7 7"/>')}</button>
       <span>${l.map((_, i) => `<i class="${i ? '' : 'aqui'}"></i>`).join('')}</span>
       <button type="button" data-nv="1" aria-label="Próxima">${IC('<path d="M9 5l7 7-7 7"/>')}</button></div>`;
