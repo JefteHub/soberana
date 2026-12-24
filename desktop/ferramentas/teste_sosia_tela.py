@@ -18,10 +18,20 @@ with abre(1366, 768, inicio="""localStorage.setItem('sob.boas','true');localStor
         assert g.evaluate("$('#painel').scrollWidth <= $('#painel').clientWidth && $('.partida-nova .forte').getBoundingClientRect().bottom <= $('#painel').getBoundingClientRect().bottom"), (w, h)
         g.screenshot(path=F / f'jogar-{w}-{h}.png')
     g.set_viewport_size(dict(width=1366, height=768)); g.click('.partida-nova [data-acao=comeca]'); g.wait_for_timeout(300)
+    SEM_ROTEIRO = "!/jogue|abertura|seguir|lance dele/i.test($('.jogo-atual').innerText) && !$('.jogo-atual .tablita')"
+    # jogo a linha: ele acompanha. Nada na tela me diz o que jogar
+    linha = g.evaluate("S.j.forca.linhas[0]")
     for i in range(3):
-        g.evaluate("(()=>{const p=proximosForca(S.j,S.j.ponta);lanceHumano(Regras.acha(S.j.ponta.pos,p[0]),false)})()")
+        assert g.evaluate(SEM_ROTEIRO), g.inner_text('.jogo-atual')
+        ok = g.evaluate("t=>{const m=Regras.acha(S.j.ponta.pos,t);if(m)lanceHumano(m,false);return !!m}", linha[2 * i])
+        if not ok: break
         g.wait_for_function(f"plyDe(S.j.ponta)==={2*i+2} && !S.j.pensando")
-    l = g.evaluate("caminho(S.j.ponta).slice(1).map(x=>x.txt).join(' ')"); assert g.evaluate("([n,l])=>S.j.forca.linhas.some(x=>x.join(' ')===l)", [nome, l]), l
+    assert i == 2 or len(g.evaluate("S.j.forca.linhas")) > 1
+    # saio da linha no primeiro lance: nenhum aviso, e a resposta sai das partidas dele
+    for t in g.evaluate("Regras.lances(Regras.inicial()).map(Regras.nota)"):
+        if t == linha[0]: continue
+        g.evaluate("ACAO.comeca()"); g.wait_for_function("S.j.forca && plyDe(S.j.ponta)===0"); g.evaluate("t=>lanceHumano(Regras.acha(S.j.ponta.pos,t),false)", t); g.wait_for_function("plyDe(S.j.ponta)===2 && !S.j.pensando")
+        r = g.evaluate("sosias.conta(S.j.sosia.id).then(E=>[S.j.ponta.txt,Conta.noLivro(E,S.j.ponta.pai.pos)])"); print('eu', t, '| ele', r); assert not r[1] or r[1].get(r[0]) or g.evaluate("!!S.j.forca.lances.get(Conta.chavePos(S.j.ponta.pai.pos))"); assert g.evaluate(SEM_ROTEIRO)
     # depois dela, o sósia joga sozinho; meus lances são ao acaso
     for _ in range(6):
         if g.evaluate("!!S.j.fim"): break
@@ -44,14 +54,17 @@ with abre(1366, 768, inicio="""localStorage.setItem('sob.boas','true');localStor
         if not r: break
     g.wait_for_function(VEZ, timeout=15000); print('lances seguidos das partidas dele', dele, '|', g.evaluate("$('.jogo-atual .tablita')?.innerText")); assert dele >= 1
     g.screenshot(path=F / 'fora.png'); assert 'Nível 4' in g.evaluate("nomes()[-S.j.eu]")
-    # quem escolhe a abertura
-    for q in 'srf':
-        g.evaluate(f"motor.para();ACAO.nova();Object.assign(cfg,{{comeco:'a',abQuem:'{q}',abModo:'segue',cor:'b'}});pinta()")
-        if q == 's': g.evaluate("abrePersonaliza('comeco')"); g.screenshot(path=F / 'quem.png'); g.click('.ps-topo button')
-        t = g.evaluate("performance.now()"); g.evaluate("ACAO.comeca()"); g.wait_for_function("!!S.j.forca"); print(q, g.evaluate("[S.j.forca.nome,S.j.forca.linhas[0].join(' ')]"), round(g.evaluate("performance.now()") - t), 'ms'); assert g.evaluate("S.j.forca.linhas[0].length>1")
+    # quem tinha marcado "a Soberana escolhe": com sósia vira o melhor entre os lances dele; sem sósia é só ela jogando
+    for rival, modo in (('c', 'm'), ('s', 'c')):
+        g.evaluate(f"motor.para();ACAO.nova();Object.assign(cfg,{{rival:'{rival}',sosiaModo:'c',comeco:'a',abQuem:'s',abModo:'segue',cor:'b'}});pinta()"); assert g.evaluate("[cfg.comeco,cfg.sosiaModo]") == ['n', modo]
+        g.evaluate("ACAO.comeca()"); assert g.evaluate("!S.j.montando && !S.j.forca")
+    g.evaluate("motor.para();ACAO.nova();Object.assign(cfg,{comeco:'a',abQuem:'r',cor:'p'});ACAO.comeca()"); assert g.evaluate("S.j.forca.linhas[0].length>1")
+    g.evaluate("motor.para();cfg.rival='c';cfg.comeco='n';ACAO.nova();abrePersonaliza('rival')"); g.click('[data-ps-modo-sosia=m]'); g.evaluate("$('.ficha-sosia').scrollIntoView()"); g.wait_for_timeout(500); g.screenshot(path=F / 'modo.png'); g.click('.ps-topo button'); g.screenshot(path=F / 'modo-jogar.png')
+    # o escolhido é o melhor dos habituais: o raro fica de fora mesmo se for mais forte
+    assert g.evaluate("(()=>{const p=Regras.inicial(),ls=Regras.lances(p),d={pos:p,ls},t=ls.map(Regras.nota),E=Conta.nova();E.livro.set(Conta.chavePos(p),{[t[0]]:10,[t[1]]:6,[t[2]]:1});return [Conta.daLinha(E,d,[.03,.01,0,0,0,0,0],{melhor:true}).i,Conta.daLinha(E,d,[.01,.03,0,0,0,0,0],{melhor:true}).i].join()})()") == '1,0'
     # sem abertura escolhida, a partida não começa calada
-    g.evaluate("motor.para();ACAO.nova();Object.assign(cfg,{abQuem:'eu',abNome:''});pinta()"); g.click('.partida-nova [data-acao=comeca]'); assert g.evaluate("$('#personaliza').open && S.j.montando"); assert 'Escolha uma abertura' in g.inner_text('.ps-resumo'); g.click('.ps-topo button')
-    g.evaluate("Object.assign(cfg,{abQuem:'eu',cor:'b'})"); g.evaluate("n=>{cfg.abNome=n}", nome)
+    g.evaluate("motor.para();ACAO.nova();Object.assign(cfg,{comeco:'a',abQuem:'eu',abNome:''});pinta()"); g.click('.partida-nova [data-acao=comeca]'); assert g.evaluate("$('#personaliza').open && S.j.montando"); assert 'Escolha uma abertura' in g.inner_text('.ps-resumo'); g.click('.ps-topo button')
+    g.evaluate("Object.assign(cfg,{comeco:'a',abQuem:'eu',cor:'b'})"); g.evaluate("n=>{cfg.abNome=n}", nome)
     # começar com a abertura pronta, e cada jeito da Soberana
     g.evaluate("ACAO.nova();Object.assign(cfg,{rival:'s',abModo:'depois',cor:'p',nivel:8,tempoJogo:1});ACAO.comeca()")
     g.wait_for_function("plyDe(S.j.ponta)>=6"); assert g.evaluate("S.j.tablita.escolhida")

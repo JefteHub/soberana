@@ -28,7 +28,7 @@ Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa
 
 ## 1. Instalar
 
-**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.9.0_x64-setup.exe`. É um arquivo só, com tudo dentro.
+**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.9.1_x64-setup.exe`. É um arquivo só, com tudo dentro.
 
 **Passo 2. Abra o arquivo.** Ele fica na sua pasta Downloads.
 
@@ -78,13 +78,13 @@ No fim, clique em **Revisar partida** para ver onde o jogo foi decidido.
 
 ### Escolher a abertura ou a posição
 
-Clique em **Personalizar**. Você pode obrigar o adversário a jogar uma abertura (escolhida por você, sorteada ou escolhida pela Soberana), começar de uma posição montada por você e escolher o jeito dela de jogar.
+Clique em **Personalizar**. Você pode obrigar o adversário a jogar uma abertura (escolhida por você ou sorteada), começar de uma posição montada por você e escolher o jeito dela de jogar.
 
 ### Jogar contra o sósia de um jogador
 
 ![Sósia](../desktop/ui/novidades/sosia.webp)
 
-O sósia joga o que uma pessoa costuma jogar. Digite o seu apelido do Lidraughts, o de um amigo, escolha um dos 200 melhores do site (com filtro por país) ou um dos 18 mestres que já vêm no programa. Enquanto a partida segue o que ele já jogou, os lances são dele. Quando sai disso, continua a Soberana no nível que você escolheu, com os hábitos dele. Os sósias ficam salvos no seu computador.
+O sósia joga o que uma pessoa costuma jogar. Digite o seu apelido do Lidraughts, o de um amigo, escolha um dos 200 melhores do site (com filtro por país) ou um dos 18 mestres que já vêm no programa. Você joga o que quiser. A cada lance seu, ele procura a posição nas partidas do jogador e responde com o que ele jogou ali. Se preferir, a Soberana escolhe o melhor entre os lances que ele costuma jogar. Quando sai disso, continua a Soberana no nível que você escolheu, com os hábitos dele. Os sósias ficam salvos no seu computador.
 
 ---
 

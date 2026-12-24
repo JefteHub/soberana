@@ -45,10 +45,12 @@
   // perde[i]: pontos que o lance i entrega, de 0 a 1, pela conta da Soberana. limite: a partir de quanto é erro.
   // repete: aceita o erro que é a maioria do que ele jogou ali, em duas vezes ou mais.
   const sorteia = (P, sorte) => { let r = sorte * P.reduce((a, b) => a + b, 0), i = 0; for (; i < P.length - 1; i++) { r -= P[i]; if (r < 0) break; } while (i > 0 && !P[i]) i--; return P[i] ? i : -1; };
-  // Posição conhecida: só o que ele jogou ali, na mesma proporção. -1 quando nada dele serve.
-  function daLinha(E, d, perde, { repete = true, limite = .1, sorte = Math.random() } = {}) {
+  // Posição conhecida: só o que ele jogou ali, na mesma proporção ou, com melhor, o mais forte dos que ele costuma jogar. -1 quando nada dele serve.
+  function daLinha(E, d, perde, { repete = true, limite = .1, melhor = false, sorte = Math.random() } = {}) {
     const e = noLivro(E, d.pos); if (!e) return { i: -1 };
-    const v = d.ls.map((m) => e[R.nota(m)] || 0), de = v.reduce((a, b) => a + b, 0), i = sorteia(v.map((x, i) => (perde[i] > limite && !(repete && x >= 2 && x * 2 > de) ? 0 : x)), sorte);
+    const v = d.ls.map((m) => e[R.nota(m)] || 0), de = v.reduce((a, b) => a + b, 0), P = v.map((x, i) => (perde[i] > limite && !(repete && x >= 2 && x * 2 > de) ? 0 : x)), m = Math.max(...P);
+    // melhor: entre os que ele costuma jogar (os raros ficam de fora), o que a Soberana prefere.
+    const i = melhor && m ? P.reduce((a, x, i) => (x >= .2 * m && (a < 0 || perde[i] < perde[a] || (perde[i] === perde[a] && x > P[a])) ? i : a), -1) : sorteia(P, sorte);
     return { i, vezes: v[i] || 0, de, erro: perde[i] > limite };
   }
   // Posição nova: os hábitos dele, entre os lances que valem quase o mesmo que o melhor.

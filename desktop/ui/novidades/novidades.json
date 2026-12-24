@@ -1,5 +1,5 @@
 {
-  "versao": "0.9.0",
+  "versao": "0.9.1",
   "itens": [
     {
       "img": "sosia.webp",
@@ -9,7 +9,7 @@
     {
       "img": "comeco.webp",
       "titulo": "Você escolhe como a partida começa",
-      "texto": "Em Jogar, clique em Personalizar. Escolha a abertura, deixe a Soberana escolher, sorteie ou comece de uma posição sua."
+      "texto": "Em Jogar, clique em Personalizar. Escolha a abertura, sorteie ou comece de uma posição sua."
     },
     {
       "img": "livro.webp",

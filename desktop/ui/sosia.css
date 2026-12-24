@@ -42,6 +42,7 @@
 .par-cap {display:grid;grid-template-columns:1.45fr 1fr;gap:7px} .par-cap > * {min-width:0} .par-cap input {width:100%}
 .par-cap:has(#bu-dm) {grid-template-columns:1fr 1.45fr}
 .par-cap select,.par-cap input {padding-left:8px;padding-right:4px}
+.ficha-sosia h4 {margin:0;font-size:14px;font-weight:600;color:var(--forte)} .ab-sosia h4 {margin:0 0 6px}
 .ps-gente {display:grid;gap:12px} .ps-dois.curtos button {padding:9px 14px;text-align:center}
 .filtros-gente {display:flex;flex-wrap:wrap;gap:8px;align-items:center} .filtros-gente select {max-width:205px} .filtros-gente .fraco {margin-left:auto;font-size:13.5px}
 .ps-gente .carta-sosia small {line-height:1.35}

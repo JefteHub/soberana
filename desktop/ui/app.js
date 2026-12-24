@@ -141,7 +141,7 @@ const NIVEIS = [1,2,3,4,6,8,11,21].map((prof, i) => ({
   n: String(i+1), go: 'depth ' + prof, ms: [50,100,150,200,300,400,500,1000][i],
   m: [60,45,30,20,10,0,0,0][i], d: ['Primeiros passos.', 'Vê capturas simples.', 'Calcula trocas curtas.', 'Arma golpes pequenos.', 'Aproveita descuidos.', 'Vê combinações longas.', 'Calcula em profundidade.', 'Desafio avançado.'][i]
 })).concat({ n: 'Força total', m: 0, d: 'A Soberana usa o tempo disponível.' });
-const CFG_PADRAO = { abNotas: 'auto', abSetas: 'notas', abBarra: true, abFesta: true, ranqueada: true, automatico: false, minutos: 5, incremento: 0, cronometro: false, tema: 'lidraughts', threads: 0, hash: 256, tempo: 8, tempoJogo: 2, zoom: 100, tp: 'todos', revisao: 300, som: true, obriga: true, unico: false, confirmaSair: true, nivel: 3, cor: 'b', ajuda: false, setas: true, ameaca: false, linhas: 3, motorOn: true, dif: 0, virado: false, comeco: 'n', rival: 's', sosia: '', sosiaErros: true, sosiaRitmo: true, jeito: 'n', abQuem: 'eu', abNome: '', abLances: '', abModo: 'segue', pMin: 0, pMax: 0, pAdapta: false, pEsconde: true, pOrdem: false, pecas: 'chapada', destaque: 'verde', coords: true, notacao: 'alg', somTipo: 'madeira', volume: 100 };
+const CFG_PADRAO = { abNotas: 'auto', abSetas: 'notas', abBarra: true, abFesta: true, ranqueada: true, automatico: false, minutos: 5, incremento: 0, cronometro: false, tema: 'lidraughts', threads: 0, hash: 256, tempo: 8, tempoJogo: 2, zoom: 100, tp: 'todos', revisao: 300, som: true, obriga: true, unico: false, confirmaSair: true, nivel: 3, cor: 'b', ajuda: false, setas: true, ameaca: false, linhas: 3, motorOn: true, dif: 0, virado: false, comeco: 'n', rival: 's', sosia: '', sosiaErros: true, sosiaRitmo: true, sosiaModo: 'c', jeito: 'n', abQuem: 'eu', abNome: '', abLances: '', abModo: 'segue', pMin: 0, pMax: 0, pAdapta: false, pEsconde: true, pOrdem: false, pecas: 'chapada', destaque: 'verde', coords: true, notacao: 'alg', somTipo: 'madeira', volume: 100 };
 const cfg = { ...CFG_PADRAO, ...dado('cfg') };
 // j: partida contra a engine; a: analise; p: puzzle. Cada um tem a sua arvore.
 const S = { aba: dado('aba') || 'jogar', j: null, a: { arv: arvore() }, p: null, vivo: null, ameaca: null, ameacaDe: null, dica: null, edit: null, tenta: null, teste: null, get rev() { return this.aba === 'analisar' ? this.a?.rev || null : null; }, banco: [], e: { lista: [], est: null, arv: null }, b: null, o: null };
@@ -462,6 +462,7 @@ function painelJogar(P) {
   if (S.j.dxp) return DXP.painel(P, S.j);
   const j = S.j;
   if (j.montando) {
+    acertaComeco();
     const N = NIVEIS[cfg.nivel], g = dado('partidas') || [], sosia = sosiaAtivo(), jeito = JEITO[cfg.jeito] || JEITO.n;
     const inicio = { t: 'Os três primeiros lances vêm de uma abertura sorteada.',
       n: sosia ? 'O sósia joga as aberturas que costuma jogar.' : '',
@@ -473,7 +474,7 @@ function painelJogar(P) {
       <header class="linha"><h2>Nova partida</h2>
         <button data-acao="dxp" title="Duelo entre engines" aria-label="DXP · Duelo entre engines">${IC('<rect x="2" y="4" width="8" height="7" rx="1"/><rect x="14" y="4" width="8" height="7" rx="1"/><path d="M6 11v5h12v-5m-6 5v4"/>')}DXP</button>
       </header>
-      <section class="rival-sosia">${sosia ? pedraSosia(sosia.nome) : ROSTO}<div><h3>${sosia ? esc(nomeSosia(sosia)) : 'Soberana'}</h3><span class="fraco">${sosia ? `${num(sosia.jogos)} partidas estudadas` : (cfg.jeito || 'n') === 'n' ? 'Ou jogue contra um sósia' : 'Jeito: ' + jeito[0].toLowerCase()}</span></div><button data-acao="personaliza" data-guia="rival" title="Escolher um sósia ou o jeito de jogar">Trocar</button></section>
+      <section class="rival-sosia">${sosia ? pedraSosia(sosia.nome) : ROSTO}<div><h3>${sosia ? esc(nomeSosia(sosia)) : 'Soberana'}</h3><span class="fraco">${sosia ? `${num(sosia.jogos)} partidas${cfg.sosiaModo === 'm' ? ', a Soberana escolhe entre os lances dele' : ' estudadas'}` : (cfg.jeito || 'n') === 'n' ? 'Ou jogue contra um sósia' : 'Jeito: ' + jeito[0].toLowerCase()}</span></div><button data-acao="personaliza" data-guia="rival" title="Escolher um sósia ou o jeito de jogar">Trocar</button></section>
       <section>
         <div class="linha"><h3>${rotuloNivel()}</h3><span class="fraco">${sosia ? 'Vale fora das partidas dele' : N.d}</span></div>
         ${htmlNiveis()}
@@ -487,7 +488,7 @@ function painelJogar(P) {
         ${N.go || cfg.cronometro ? '' : `<div class="linha"><label for="tempoJogo">Tempo da Soberana por lance</label>${seletor('tempoJogo', [1, 2, 5, 8, 15, 30], cfg.tempoJogo)}</div>`}
         <label>${IC('<path d="M9 18h6m-5 3h4M8 15c0-2-3-3-3-7a7 7 0 0 1 14 0c0 4-3 5-3 7Z"/>')}Sugestões de lance<input type="checkbox" role="switch" id="com-setas" ${cfg.ajuda ? 'checked' : ''}></label>
       </section>
-      <button class="forte" data-acao="comeca" ${j.escolhendo ? 'disabled' : ''}>${j.escolhendo ? 'A Soberana está escolhendo a abertura' : IC('<path d="M6 4v16l14-8Z" fill="currentColor"/>') + 'Começar partida'}</button>
+      <button class="forte" data-acao="comeca" >${IC('<path d="M6 4v16l14-8Z" fill="currentColor"/>')}Começar partida</button>
     </div>
     <div class="cartao historico"><div class="linha"><h3>Suas partidas</h3>${g.length ? `<span class="fraco">${g.length}</span>` : ''}</div>
       ${g.length ? `<ul class="lista">${g.map((x,i) => `<li>
@@ -498,23 +499,17 @@ function painelJogar(P) {
   }
   P.innerHTML = `<div class="cartao jogo-atual">${j.fim ? `<h2>${j.fim.vence ? (j.fim.vence === j.eu ? 'Você venceu' : doRival(j, 'A Soberana venceu')) : 'Empate'}</h2><p>${esc(j.fim.motivo === 'desistência' ? 'Você desistiu.' : textoFim(j.fim))}</p>
       <div class="botoes"><button class="forte" data-acao="revisa-partida" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>Revisar partida</button>${botaoDesfaz(j)}<button data-acao="comeca">Jogar de novo</button><button data-acao="gif" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>GIF ou vídeo</button><button data-acao="nova">Mudar partida</button></div>`
-    : `<h2>${j.pensando ? doRival(j, 'A Soberana está pensando') : 'Sua vez'}</h2>${j.forca ? `<p class="tablita">${fraseForca(j)}</p>` : ''}${j.tablita ? `<p class="tablita">${j.tablita.escolhida ? 'Abertura' : 'Tablita'}: <b>${esc(j.tablita.nome)}</b>, ${esc(j.tablita.linha)}</p>` : ''}${j.sparring ? `<p class="tablita">${j.sosia && !j.sparring.dentro ? '<b>Fora do livro.</b>' : j.sparring.dentro ? '<b>No livro.</b> A Soberana joga só a sua teoria.' : j.sparring.saiu ? `<b>Fora do livro</b> com ${esc(verLance(j.sparring.saiu))}. A Soberana joga com força total.` : '<b>Fim do livro.</b> Daqui em diante é partida normal.'}</p>` : ''}${j.sosia && fraseSosia(j) ? `<p class="tablita">${fraseSosia(j)}</p>` : ''}<div class="botoes"><button data-acao="dica" ${j.pensando ? 'disabled' : ''}>${IC_JOGO.dica}Dica</button>${botaoDesfaz(j)}${botaoEmpate(j)}<button data-acao="desiste">${IC_JOGO.desiste}Desistir</button></div>`}</div>
+    : `<h2>${j.pensando ? doRival(j, 'A Soberana está pensando') : 'Sua vez'}</h2>${j.tablita ? `<p class="tablita">${j.tablita.escolhida ? 'Abertura' : 'Tablita'}: <b>${esc(j.tablita.nome)}</b>, ${esc(j.tablita.linha)}</p>` : ''}${j.sparring ? `<p class="tablita">${j.sosia && !j.sparring.dentro ? '<b>Fora do livro.</b>' : j.sparring.dentro ? '<b>No livro.</b> A Soberana joga só a sua teoria.' : j.sparring.saiu ? `<b>Fora do livro</b> com ${esc(verLance(j.sparring.saiu))}. A Soberana joga com força total.` : '<b>Fim do livro.</b> Daqui em diante é partida normal.'}</p>` : ''}<div class="botoes"><button data-acao="dica" ${j.pensando ? 'disabled' : ''}>${IC_JOGO.dica}Dica</button>${botaoDesfaz(j)}${botaoEmpate(j)}<button data-acao="desiste">${IC_JOGO.desiste}Desistir</button></div>`}</div>
     ${j.fim ? `${htmlMotor()}` : ''}
     ${htmlPartida(j.arv, 'Os lances aparecem aqui.')}`;
 }
-async function comeca() {
-  if (S.j?.escolhendo) return;
+function comeca() {
   if (cfg.rival === 'c' && !sosiaAtivo()) { if (!S.j?.montando) ACAO.nova(); return abrePersonaliza('rival'); }
+  acertaComeco();
   if (faltaAbertura()) { if (!S.j?.montando) ACAO.nova(); return abrePersonaliza('comeco'); }
   const eu = cfg.cor === 'b' ? 1 : cfg.cor === 'p' ? -1 : Math.random() < .5 ? 1 : -1, base = S.j?.arv.base, arv = base ? arvore(Regras.deFen(base), base) : arvore();
   motor.para();
-  let abertura = null;
-  if (cfg.comeco === 'a' && !base) {
-    if (quemAbre() === 's') {
-      const m = S.j = montagem(); m.escolhendo = true; S.vivo = null; pinta(false); fundo.cede();
-      abertura = await decideAbertura(eu); m.escolhendo = false; if (S.j !== m) return;
-    } else abertura = await decideAbertura(eu);
-  }
+  const abertura = cfg.comeco === 'a' && !base ? decideAbertura() : null;
   S.j = { arv, relogio: criaRelogio(), ponta: arv.raiz, eu, nivel: cfg.nivel, sosia: sosiaAtivo(), ajuda: cfg.ajuda, fim: null, pensando: false };
   if (cfg.comeco === 'a' && !base) arv.atual = S.j.ponta = abreForcada(S.j, abertura);
   if (cfg.comeco === 'l' && !base) S.j.sparring = { dentro: true };
@@ -600,7 +595,6 @@ async function lanceHumano(m, livre, automatico = false) {
     if (!l.length) j.sparring.dentro = false;
     else if (!l.some((x) => x.t === t)) { j.sparring = { dentro: false, saiu: t }; if (j.sosia) avisa(`Você saiu do livro com ${verLance(t)}. O sósia segue do jeito dele.`); else { j.nivel = NIVEIS.length - 1; avisa(`Você saiu do livro com ${verLance(t)}. A Soberana agora joga com força total.`); } }
   }
-  confereForca(j, j.ponta, Regras.nota(m));
   const n = j.ponta = joga(j.ponta, m);
   if (!automatico) n.decisao = { tempo };
   fecha(j); j.pensando = !j.fim;
@@ -669,7 +663,6 @@ function desfaz() {
   j.relogio = lance.decisao.tempo;
   if (j.relogio?.desde) j.relogio.desde = Date.now();
   const n = lance.pai;
-  if (j.forca) { j.forca.dentro = true; delete j.forca.saiu; j.forca.dentro = !!proximosForca(j, n).length; }
   n.filhos = []; j.ponta = j.arv.atual = n; S.vivo = S.dica = null;
   pinta(); pensa();
 }

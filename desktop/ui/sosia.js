@@ -109,7 +109,7 @@ async function lanceSosia(j, n, ls) {
   };
   if (Conta.noLivro(E, n.pos)) {
     const cps = await olha({ ms: j.relogio ? Math.min(500, restante(j, k) / 40) : 500, multi: Math.min(32, ls.length), base: 6 }); if (!cps) return null;
-    const r = Conta.daLinha(E, d, perdas(cps, n.pos), j.sosia.mestre ? { repete: false } : { repete: cfg.sosiaErros !== false, limite: .1 + .015 * (NIVEIS.length - 1 - j.nivel) }); // quanto mais alto o nível, menos ele perdoa
+    const r = Conta.daLinha(E, d, perdas(cps, n.pos), { melhor: cfg.sosiaModo === 'm', ...(j.sosia.mestre ? { repete: false } : { repete: cfg.sosiaErros !== false, limite: .1 + .015 * (NIVEIS.length - 1 - j.nivel) }) }); // quanto mais alto o nível, menos ele perdoa
     if (r.i >= 0) return { m: ls[r.i], fonte: { vezes: r.vezes, de: r.de, erro: r.erro } };
   }
   const cps = await olha({ go: N.go || comandoTempo(j), ms: N.ms, multi: Math.min(N.go ? 8 : 5, ls.length), limpa: j.nivel < 6, base: N.go ? 4 : 6 }); if (!cps) return null;
@@ -118,12 +118,6 @@ async function lanceSosia(j, n, ls) {
   return { m: ls[Math.max(0, i)], fonte: {} };
 }
 const nomeNivel = (i) => (NIVEIS[i].go ? 'nível ' + NIVEIS[i].n : 'força total');
-// Por que o sósia jogou o último lance.
-function fraseSosia(j) {
-  const n = [j.ponta, j.ponta.pai].find((x) => x?.fonte), f = n?.fonte; if (!f) return '';
-  return f.vezes ? `<b>Lance dele.</b> Nesta posição, jogou ${esc(verLance(n.txt))} em ${f.de === 1 ? 'uma partida estudada' : `${f.vezes} de ${f.de} vezes`}.${f.erro ? ' É um erro que ele costuma repetir.' : ''}`
-    : `<b>Fora das partidas dele.</b> Agora é a Soberana, ${nomeNivel(j.nivel)}, com os hábitos dele.`;
-}
 // Pausa parecida com a dele, sem fazer a pessoa esperar mais de 4 segundos.
 const pausaSosia = (j) => (cfg.sosiaRitmo === false || !j.sosia.ritmo ? 550 : Math.max(450, Math.min(4000, j.sosia.ritmo * 1000 * (.35 + Math.random() * .9))));
 
@@ -133,49 +127,32 @@ const linhasAbertura = () => {
   return linhasDe(cfg.abNome);
 };
 const linhasDe = (nome) => ABERTURAS.filter((a) => a[0] === nome).map((a) => a[1].split(' '));
-const quemAbre = () => (cfg.abQuem === 'f' && !sosiaAtivo() ? 'eu' : cfg.abQuem || 'eu');
+// A Soberana joga do jeito dela e o sósia joga as aberturas dele. Outra abertura, só se a pessoa pedir pelo nome ou por sorteio.
+const quemAbre = () => (cfg.abQuem === 'r' && !sosiaAtivo() ? 'r' : 'eu');
+function acertaComeco() {
+  if (cfg.comeco !== 'a' || cfg.abQuem === 'eu' || !cfg.abQuem || quemAbre() === 'r') return;
+  if (cfg.abQuem === 's' && sosiaAtivo()) cfg.sosiaModo = 'm';
+  cfg.comeco = 'n'; cfg.abQuem = 'eu'; salvaCfg();
+}
 const sorteiaDe = (l) => l[Math.floor(Math.random() * l.length)];
 // O que ainda falta escolher, ou nada.
 const faltaAbertura = () => (cfg.comeco !== 'a' || S.j?.arv?.base || quemAbre() !== 'eu' ? '' : !linhasAbertura().length ? 'Escolha uma abertura.' : cfg.abNome === '*' ? erroLances() : '');
-const fraseAbertura = () => ({ s: 'A Soberana escolhe a abertura', r: 'Abertura sorteada', f: 'A abertura favorita dele' }[quemAbre()] || (cfg.abNome === '*' ? 'Sua linha' : cfg.abNome) || 'Escolha a abertura');
-// Decide a abertura desta partida. eu: a cor da pessoa.
-async function decideAbertura(eu) {
-  const q = quemAbre(), nomes = [...new Set(ABERTURAS.map((a) => a[0]))];
-  if (q === 'eu') return { nome: cfg.abNome === '*' ? 'Sua linha' : cfg.abNome, linhas: linhasAbertura() };
-  if (q === 'f') { const x = sosiaAtivo(), [n] = (eu === 1 ? x.pretas : x.brancas)[0] || []; if (n) { const l = linhasDe(n); return { nome: verLance(n), linhas: l.length ? l : [n.split(' ')] }; } }
-  if (q === 's') { // olha 16 aberturas ao acaso e fica com a melhor para o lado do adversário
-    let melhor = null;
-    for (const nome of nomes.sort(() => Math.random() - .5).slice(0, 16)) {
-      const linha = sorteiaDe(linhasDe(nome)), arv = arvore(); let n = arv.raiz; for (const t of linha) { const m = Regras.acha(n.pos, t); if (!m) { n = null; break; } n = joga(n, m); }
-      if (!n) continue; const b = await motor.busca(posUci(arv, n), { ms: 120, multi: 1, base: 6 }); if (!b?.linhas[0]) continue;
-      const v = b.linhas[0].cp * -eu; if (!melhor || v > melhor.v) melhor = { v, nome, linhas: [linha] };
-    }
-    if (melhor) return melhor;
-  }
-  const nome = sorteiaDe(nomes); return { nome, linhas: linhasDe(nome) };
+const fraseAbertura = () => ((quemAbre() === 'r' && 'Abertura sorteada') || (cfg.abNome === '*' ? 'Sua linha' : cfg.abNome) || 'Escolha a abertura');
+// Decide a abertura desta partida.
+function decideAbertura() {
+  if (quemAbre() === 'eu') return { nome: cfg.abNome === '*' ? 'Sua linha' : cfg.abNome, linhas: linhasAbertura() };
+  const nome = sorteiaDe([...new Set(ABERTURAS.map((a) => a[0]))]); return { nome, linhas: linhasDe(nome) };
 }
-const LANCE_SOLTO = /[a-h][1-8](?:[-x][a-h][1-8])+|\b\d{1,2}[-x]\d{1,2}(?:x\d{1,2})*\b/g;
 function abreForcada(j, { nome, linhas: L }) { // devolve o nó de onde a partida começa
   if (!L.length) return j.arv.raiz;
   if (cfg.abModo === 'depois') { let n = j.arv.raiz; for (const t of L[Math.floor(Math.random() * L.length)]) { const m = Regras.acha(n.pos, t); if (!m) break; n = joga(n, m); } j.tablita = { nome, linha: caminho(n).slice(1).map((x) => x.txt).join(' '), escolhida: true }; return n; }
-  // As linhas em notação da casa, para comparar com os lances da partida.
-  j.forca = { nome, dentro: true, linhas: L.map((l) => { let p = Regras.inicial(); return l.map((t) => { const m = p && Regras.acha(p, t); if (!m) { p = null; return ''; } p = Regras.aplica(p, m); return Regras.nota(m); }).filter(Boolean); }) };
+  // Só o adversário segue a abertura, e por posição: a pessoa joga o que quiser, em qualquer ordem, sem aviso nenhum.
+  const lances = new Map();
+  for (const l of L) { let p = Regras.inicial(); for (const t of l) { const m = Regras.acha(p, t); if (!m) break; if (p.vez !== j.eu) { const k = Conta.chavePos(p); if (!lances.has(k)) lances.set(k, new Set()); lances.get(k).add(Regras.nota(m)); } p = Regras.aplica(p, m); } }
+  j.forca = { nome, linhas: L, lances };
   return j.arv.raiz;
 }
-function proximosForca(j, n) {
-  if (!j.forca?.dentro) return [];
-  const c = caminho(n).slice(1).map((x) => x.txt), l = j.forca.linhas.filter((x) => c.every((t, i) => x[i] === t));
-  return [...new Set(l.map((x) => x[c.length]).filter(Boolean))];
-}
-function lanceForcado(j, n) { const p = proximosForca(j, n); if (!p.length) { if (j.forca) j.forca.dentro = false; return null; } return Regras.acha(n.pos, p[Math.floor(Math.random() * p.length)]); }
-function confereForca(j, n, t) {
-  if (!j.forca?.dentro) return; const p = proximosForca(j, n); if (!p.length) { j.forca.dentro = false; return; }
-  if (!p.includes(t)) { j.forca.dentro = false; j.forca.saiu = t; avisa(`Você saiu da abertura com ${verLance(t)}. A partida segue normal.`); }
-}
-function fraseForca(j) {
-  const f = j.forca, p = proximosForca(j, j.ponta), v = j.ponta.pos.vez === j.eu;
-  return f.dentro && p.length ? `<b>${esc(f.nome)}.</b> ${v ? `Para seguir a abertura, jogue ${p.map(verLance).map(esc).join(' ou ')}.` : 'O adversário segue a abertura.'}` : f.saiu ? `<b>Fora da abertura</b> desde ${esc(verLance(f.saiu))}.` : `<b>${esc(f.nome)}:</b> abertura completa. Agora é partida normal.`;
-}
+function lanceForcado(j, n) { const p = j.forca?.lances.get(Conta.chavePos(n.pos)); return p ? Regras.acha(n.pos, sorteiaDe([...p])) : null; }
 
 // ---------- jeito da Soberana ----------
 const JEITO = { n: ['Natural', 'O melhor lance que ela achar.'], t: ['Trocadora', 'Gosta de trocar peças e simplificar.'], c: ['Fechada', 'Evita trocas e segura as peças.'], a: ['Avança', 'Vai para a frente sempre que dá.'], v: ['Variada', 'Muda de caminho a cada partida.'] };
@@ -206,6 +183,7 @@ function htmlFichaSosia(x) {
     <div class="placar-busca" role="img" aria-label="${x.placar[0]} vitórias, ${x.placar[1]} empates, ${x.placar[2]} derrotas"><i class="br" style="flex:${x.placar[0]}">${x.placar[0] / t > .14 ? pcS(x.placar[0] / t) : ''}</i><i class="em" style="flex:${x.placar[1]}">${x.placar[1] / t > .14 ? pcS(x.placar[1] / t) : ''}</i><i class="pr" style="flex:${x.placar[2]}">${x.placar[2] / t > .14 ? pcS(x.placar[2] / t) : ''}</i></div>
     <div class="ab-sosia">${ab('b', x.brancas)}${ab('p', x.pretas)}</div>
     <p>${num(x.jogos)} partidas estudadas, ${num(x.posicoes)} posições conhecidas.${x.mestre ? ' São de damas russas. Cada uma entra só até onde os lances valem também na regra brasileira.' : x.jogos < 200 ? ' Com mais partidas, ele conhece mais posições.' : ''}</p>
+    <h4>Quando ele já jogou mais de um lance na mesma posição</h4><div class="ps-dois">${[['c', 'Como ele joga', 'Sai mais o que ele joga mais.'], ['m', 'A Soberana escolhe', 'O melhor entre os que ele costuma jogar.']].map(([k, a, b]) => `<button type="button" data-ps-modo-sosia="${k}" aria-pressed="${(cfg.sosiaModo || 'c') === k}"><strong>${a}</strong><small>${b}</small></button>`).join('')}</div>
     ${x.mestre ? '' : `<label class="linha">Repetir os erros dele<input type="checkbox" role="switch" data-ps-liga="sosiaErros" ${cfg.sosiaErros !== false ? 'checked' : ''}></label><p class="fraco">Só o erro que ele joga na maioria das vezes naquela posição. Os outros a Soberana corta, com mais rigor nos níveis altos.</p>`}
     ${x.ritmo ? `<label class="linha">Jogar no ritmo dele<input type="checkbox" role="switch" data-ps-liga="sosiaRitmo" ${cfg.sosiaRitmo !== false ? 'checked' : ''}></label>` : ''}
     ${x.mestre ? '' : `<div class="botoes"><button type="button" data-ps="renova" ${sosias.obra ? 'disabled' : ''}>Atualizar com partidas novas</button></div>`}</div>`;
@@ -227,7 +205,7 @@ function htmlGente(prontos) {
 }
 function pintaObra() { const o = sosias.obra, e = $('#obra-etapa'); if (!o || !e) return; e.textContent = o.etapa; $('#obra-f').value = o.f; }
 function pintaPersonaliza() {
-  const d = $('#personaliza'); if (!d.open) return;
+  const d = $('#personaliza'); if (!d.open) return; acertaComeco();
   const campo = document.activeElement?.id === 'ps-nome' ? document.activeElement.selectionStart : -1, topo = $('.ps-corpo', d)?.scrollTop || 0, x = sosiaAtivo(), linhas = linhasAbertura();
   const opcoes = (k, l, v) => l.map(([id, t, s]) => `<button type="button" data-ps-${k}="${id}" aria-pressed="${v === id}"><strong>${t}</strong>${s ? `<small>${s}</small>` : ''}</button>`).join('');
   const cartao = (y) => `<button type="button" class="carta-sosia" data-ps-sosia="${esc(y.id)}" aria-pressed="${cfg.rival === 'c' && cfg.sosia === y.id}">${pedraSosia(y.nome)}<span><strong>${esc(y.nome)}</strong><small>${num(y.jogos)} partidas</small></span></button>`;
@@ -242,14 +220,14 @@ function pintaPersonaliza() {
         ${sosias.l.length ? `<div class="linha"><h3>Sósias salvos</h3><span class="fraco">Ficam guardados neste computador</span></div><div class="cartas-sosia">${sosias.l.map(cartao).join('')}</div>` : ''}${x ? htmlFichaSosia(x) : ''}
         <h3>Escolher um jogador</h3>${htmlGente(prontos)}`
       : `<h3>Jeito de jogar</h3><div class="ps-lista">${opcoes('jeito', Object.entries(JEITO).map(([k, v]) => [k, ...v]), cfg.jeito || 'n')}</div><p class="fraco">Vale para qualquer nível. A Soberana só escolhe pelo jeito entre lances quase tão bons quanto o melhor.</p>`}`,
-    comeco: () => `<div class="ps-lista duas">${opcoes('comeco', [['n', 'Normal', x ? 'O sósia joga as aberturas que costuma jogar.' : 'A posição inicial de sempre.'], ['a', 'Uma abertura', 'O adversário é obrigado a jogar a abertura escolhida.'], ['p', 'Uma posição', 'Monte, cole ou use a que está na análise.'], ['t', 'Tablita', 'Os três primeiros lances são sorteados.'], ['l', 'Meu livro', 'O adversário segue o livro que você montou.']], S.j?.arv?.base ? 'p' : pers.posicao ? 'p' : cfg.comeco)}</div>
+    comeco: () => `<div class="ps-lista duas">${opcoes('comeco', [['n', 'Normal', x ? 'O sósia joga as aberturas que costuma jogar.' : 'A posição inicial de sempre.'], ['a', 'Uma abertura', 'O adversário joga a abertura escolhida.'], ['p', 'Uma posição', 'Monte, cole ou use a que está na análise.'], ['t', 'Tablita', 'Os três primeiros lances são sorteados.'], ['l', 'Meu livro', 'O adversário segue o livro que você montou.']], S.j?.arv?.base ? 'p' : pers.posicao ? 'p' : cfg.comeco)}</div>
       ${S.j?.arv?.base || pers.posicao ? `<div class="ps-posicao">${S.j?.arv?.base ? `<svg viewBox="0 0 800 800" id="ps-mini"></svg>` : ''}<div><h3>${S.j?.arv?.base ? 'A partida começa nesta posição' : 'De onde vem a posição?'}</h3><div class="botoes"><button type="button" data-ps="monta">Montar no editor</button><button type="button" data-ps="daanalise">Usar a da análise</button></div><label for="ps-fen">Ou cole uma FEN</label><input id="ps-fen" spellcheck="false" autocomplete="off" placeholder="W:W21,22,23:B1,2,3" value="${esc(S.j?.arv?.base || '')}"><p class="errado" id="ps-fen-erro" role="alert"></p></div></div>`
-      : cfg.comeco === 'a' ? `<div class="ps-abertura"><h3>Quem escolhe a abertura?</h3><div class="ps-lista duas">${opcoes('quem', [['eu', 'Eu escolho', 'Pelo nome ou escrevendo os lances.'], ['s', 'A Soberana', 'Analisa várias e fica com a melhor para o lado dela.'], ['r', 'Sorteio', 'Uma diferente a cada partida.'], ...(x ? [['f', 'A favorita dele', 'A que o jogador mais jogou com essa cor.']] : [])], quemAbre())}</div>
+      : cfg.comeco === 'a' ? `<div class="ps-abertura">${x ? '' : `<h3>Quem escolhe a abertura?</h3><div class="ps-lista duas">${opcoes('quem', [['eu', 'Eu escolho', 'Pelo nome ou escrevendo os lances.'], ['r', 'Sorteio', 'Uma diferente a cada partida.']], quemAbre())}</div>`}
         ${quemAbre() !== 'eu' ? '' : `<label for="ps-ab">Abertura</label><select id="ps-ab"><option value="">Escolha</option><option value="*" ${cfg.abNome === '*' ? 'selected' : ''}>Escrever os lances</option>${aberturasEmOrdem().map(([n]) => `<option ${cfg.abNome === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
         ${cfg.abNome === '*' ? `<label for="ps-lances">Lances</label><input id="ps-lances" spellcheck="false" autocomplete="off" value="${esc(cfg.abLances || '')}" placeholder="c3-d4 d6-c5 b2-c3"><p class="errado" id="ps-lances-erro" role="alert">${esc(erroLances())}</p>` : ''}
         ${linhas.length && cfg.abNome !== '*' ? `<p class="linha-ab">${linhas.slice(0, 3).map((l) => esc(verLance(l.join(' ')))).join('<br>')}</p>` : ''}`}
         <h3>Como ela aparece</h3>
-        <div class="ps-dois">${opcoes('modo', [['segue', 'Jogar desde o começo', 'Você faz a sua parte e o adversário responde com a abertura.'], ['depois', 'Começar com ela pronta', 'Os lances da abertura já aparecem feitos.']], cfg.abModo || 'segue')}</div></div>` : ''}`,
+        <div class="ps-dois">${opcoes('modo', [['segue', 'Jogar desde o começo', 'Você joga o que quiser. O adversário vai para a abertura quando der.'], ['depois', 'Começar com ela pronta', 'Os lances da abertura já aparecem feitos.']], cfg.abModo || 'segue')}</div></div>` : ''}`,
   };
   d.innerHTML = `<form method="dialog" class="ps-topo"><h2>Personalizar a partida</h2><button class="forte">Pronto</button></form><div class="guias" role="tablist">${[['rival', 'Adversário'], ['comeco', 'Começo']].map(([k, t]) => `<button type="button" role="tab" data-ps-guia="${k}" aria-selected="${pers.guia === k}">${t}</button>`).join('')}</div><div class="ps-corpo">${corpo[pers.guia]()}</div><footer class="ps-resumo" aria-live="polite">${resumoPersonal()}</footer>`;
   $('.ps-corpo', d).scrollTop = topo;
@@ -276,6 +254,7 @@ document.addEventListener('click', (e) => {
   else if (d.psJeito) cfg.jeito = d.psJeito;
   else if (d.psModo) cfg.abModo = d.psModo;
   else if (d.psQuem) cfg.abQuem = d.psQuem;
+  else if (d.psModoSosia) cfg.sosiaModo = d.psModoSosia;
   else if (d.nivel) cfg.nivel = +d.nivel;
   else if (d.psComeco) { pers.posicao = d.psComeco === 'p'; if (d.psComeco !== 'p') { cfg.comeco = d.psComeco; if (S.j?.arv?.base) S.j = montagem(); } }
   else if (d.ps === 'para') { sosias.obra?.c.abort(); return; }
