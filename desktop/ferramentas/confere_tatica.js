@@ -1,7 +1,7 @@
 ﻿// Audita as variantes legais da amostra sem chamar a engine nem gravar nomes.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const R=require('../ui/regras'), T=require('../ui/tatica')(R);
-const curva=JSON.parse(fs.readFileSync(path.join(__dirname,'../ui/escala.js'),'utf8').match(/modeloWDL\((.*)\);/)[1]);
+const curva=JSON.parse(fs.readFileSync(path.join(__dirname,'../ui/escala.js'),'utf8').match(/WDL3 = modeloWDL\((.*)\);/)[1]);
 const w=require('../ui/wdl')(curva);
 const pt=(x,p)=>{const a=w.posicao(x,p);return a.vitoria+a.empate/2};
 let jogos=0,decisoes=0;

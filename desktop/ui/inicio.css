@@ -1,7 +1,7 @@
 /* Aba nova: um convite grande para jogar e o resto em lista */
 .inicio {max-width:1120px;margin:0 auto;padding:clamp(24px,6vh,64px) 32px 32px;container-type:inline-size}
-.comeco {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px}
-.convite {position:relative;display:grid;grid-template-columns:minmax(232px,1fr) minmax(0,300px);padding:0;min-height:300px;border-radius:12px;overflow:hidden;background:var(--cartao);text-align:left;color:var(--forte)}
+.comeco {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.convite {position:relative;display:grid;grid-template-columns:minmax(232px,1fr) minmax(0,290px);padding:0;min-height:300px;border-radius:12px;overflow:hidden;background:var(--cartao);text-align:left;color:var(--forte)}
 .convite:hover:not(:disabled) {background:#25272c}
 .convite-texto {display:flex;flex-direction:column;align-items:flex-start;padding:30px 28px}
 .convite-texto strong {font-size:clamp(25px,3.1cqw,32px);line-height:1.12;letter-spacing:-.6px}
@@ -10,8 +10,8 @@
 .convite-texto em svg {width:15px;height:15px;fill:currentColor}
 .convite>svg {width:100%;height:100%;min-height:300px;display:block;background:var(--clara)}
 .convite>svg rect {fill:var(--escura)}
-.caminhos {display:grid;grid-auto-rows:1fr;border-radius:12px;overflow:hidden;background:var(--cartao)}
-.caminhos button {display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:2px 16px;padding:10px 22px;border-radius:0;background:none;text-align:left}
+.caminhos {grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-radius:12px;overflow:hidden;background:var(--cartao)}
+.caminhos button {display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:2px 16px;padding:20px 22px;border-radius:0;background:none;text-align:left}
 .caminhos button:hover:not(:disabled) {background:#2a2c31}
 .caminhos svg.ic {width:26px;height:26px;grid-row:1/3;color:var(--forte)}
 .caminhos strong {align-self:end;font-size:16px;color:var(--forte)} .caminhos small {align-self:start;font-size:13px;color:var(--fraco);line-height:1.35}
@@ -21,6 +21,7 @@
 .recentes li button {background:none}
 @container (max-width:760px) {
   .comeco {grid-template-columns:minmax(0,1fr)}
+  .caminhos {grid-template-columns:repeat(2,minmax(0,1fr))}
   .caminhos button {padding:13px 20px}
 }
 
@@ -62,3 +63,26 @@
   #tema-inicial .moldura {transition:translate .42s cubic-bezier(.3,1.25,.4,1)}
 }
 @media (max-width:1100px) {#boas #tema-inicial label {font-size:12.5px;letter-spacing:-.2px}}
+
+/* Cartão de análise. Parado, mostra a seta do melhor lance; com o mouse, a jogada inteira acontece. */
+.convite.analise em svg {width:20px;height:20px;fill:none}
+.an-fundo {fill:var(--cartao)} .an-pretas {fill:#3d4048} .an-brancas {fill:#fff;transform-box:fill-box;transform-origin:bottom;transform:scaleY(.5)}
+.an-seta {opacity:.8} .an-seta.s2,.an-selo {opacity:0}
+.an-seta .haste {fill:none;stroke:#1C5FC4;stroke-width:24;stroke-dasharray:1} .an-seta .ponta {fill:#1C5FC4}
+.an-selo {transform-box:fill-box;transform-origin:center} .an-selo circle {fill:#D6520C} .an-selo text {fill:#fff;font-size:36px;font-weight:700}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.leve) .analise:is(:hover,:focus-visible) :is(.an-seta,.haste,.ponta,.an-branca,.an-preta,.an-selo,.an-brancas) {animation-duration:5s;animation-iteration-count:infinite;animation-timing-function:ease-in-out}
+  .analise:is(:hover,:focus-visible) .s1 {animation-name:an-s1} .analise:is(:hover,:focus-visible) .s2 {animation-name:an-s2}
+  .analise:is(:hover,:focus-visible) .s1 .haste {animation-name:an-h1} .analise:is(:hover,:focus-visible) .s2 .haste {animation-name:an-h2}
+  .analise:is(:hover,:focus-visible) .s1 .ponta {animation-name:an-p1} .analise:is(:hover,:focus-visible) .s2 .ponta {animation-name:an-p2}
+  .analise:is(:hover,:focus-visible) .an-branca {animation-name:an-branca} .analise:is(:hover,:focus-visible) .an-preta {animation-name:an-preta}
+  .analise:is(:hover,:focus-visible) .an-selo {animation-name:an-selo} .analise:is(:hover,:focus-visible) .an-brancas {animation-name:an-barra}
+}
+@keyframes an-h1 {0%{stroke-dashoffset:1} 9%,100%{stroke-dashoffset:0}} @keyframes an-p1 {0%,7%{opacity:0} 10%,100%{opacity:1}}
+@keyframes an-s1 {0%,18%{opacity:.8} 22%,100%{opacity:0}}
+@keyframes an-h2 {0%,50%{stroke-dashoffset:1} 60%,100%{stroke-dashoffset:0}} @keyframes an-p2 {0%,58%{opacity:0} 61%,100%{opacity:1}}
+@keyframes an-s2 {0%,49%{opacity:0} 50%,68%{opacity:.8} 72%,100%{opacity:0}}
+@keyframes an-branca {0%,20%{translate:0 0;opacity:1} 27%,70%{translate:-100px -100px} 79%,94%{translate:100px -300px;opacity:1} 97%{translate:100px -300px;opacity:0} 97.1%{translate:0 0;opacity:0} 100%{translate:0 0;opacity:1}}
+@keyframes an-preta {0%,33%{translate:0 0;opacity:1} 40%,73%{translate:100px 100px;opacity:1} 77%,97%{translate:100px 100px;opacity:0} 97.1%{translate:0 0;opacity:0} 100%{translate:0 0;opacity:1}}
+@keyframes an-selo {0%,40%{opacity:0;scale:.3} 44%,70%{opacity:1;scale:1} 74%,100%{opacity:0;scale:1}}
+@keyframes an-barra {0%,24%{transform:scaleY(.5)} 32%,40%{transform:scaleY(.54)} 48%,72%{transform:scaleY(.8)} 80%,95%{transform:scaleY(.88)} 100%{transform:scaleY(.5)}}

@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const modelo = require('../ui/wdl');
-const curva = JSON.parse(fs.readFileSync(path.join(__dirname,'../ui/escala.js'),'utf8').match(/modeloWDL\((.*)\);/)[1]);
+const curva = JSON.parse(fs.readFileSync(path.join(__dirname,'../ui/escala.js'),'utf8').match(/WDL3 = modeloWDL\((.*)\);/)[1]);
 const wdl = modelo(curva);
 const proximo = (x,y)=>assert.ok(Math.abs(x-y)<1e-10, x+' diferente de '+y);
 for(let n=0;n<=32;n++) for(const dama of [false,true]) {

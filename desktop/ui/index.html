@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="perfil.css">
 <link rel="stylesheet" href="reacao.css">
 <link rel="stylesheet" href="inicio.css">
+<link rel="stylesheet" href="treinador.css">
 </head>
 <body class="iniciando">
 <header id="barra-menu" role="menubar" aria-label="Menu"></header>
@@ -20,6 +21,7 @@
   <button role="tab" data-aba="jogar" title="Jogar" aria-label="Jogar"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5.5"/><circle cx="15" cy="15" r="5.5"/></svg></button>
   <button role="tab" data-aba="analisar" title="Analisar" aria-label="Analisar"><svg class="ic" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path class="risco" pathLength="1" d="M8 12l2-3 2 2 2-3"/></svg></button>
   <button role="tab" data-aba="puzzles" title="Puzzles" aria-label="Puzzles"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8h4.2a2.3 2.3 0 1 1 4.4 0H17v4.2a2.3 2.3 0 1 1 0 4.4V21H4z"/></svg></button>
+  <button role="tab" data-aba="aberturas" title="Aberturas" aria-label="Aberturas"><svg class="ic" viewBox="0 0 24 24"><path class="risco" pathLength="1" d="M7 12h10M7 12c5.5 0 4-7 10-7M7 12c5.5 0 4 7 10 7"/><circle cx="4.8" cy="12" r="2.2"/><circle cx="19.2" cy="5" r="2.2"/><circle cx="19.2" cy="12" r="2.2"/><circle cx="19.2" cy="19" r="2.2"/></svg></button>
   <button role="tab" data-aba="treino" title="Meu treino" aria-label="Meu treino"><svg class="ic" viewBox="0 0 24 24"><path d="M3.5 20.5h17"/><path class="risco" pathLength="1" d="M4.5 16l4.5-5 3.5 3 7-7.5"/><path d="M14.5 6.5h5v5"/></svg></button>
   <button role="tab" data-aba="estudos" title="Estudos" aria-label="Estudos"><svg class="ic" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 4.5v14C7 18.5 10 19 12 20.5c2-1.5 5-2 8.5-2v-14C17 4.5 14 5 12 6.5zM12 6.5v14"/></svg></button>
   <button role="tab" data-aba="busca" title="Busca avançada" aria-label="Busca avançada"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 11h7M4 16h5"/><g class="lente"><circle cx="15.5" cy="14.5" r="4"/><path d="M18.5 17.5L21 20"/></g></svg></button>
@@ -37,7 +39,7 @@
 <main class="palco" aria-label="Tabuleiro">
   <div class="jogador" id="lado-cima"></div>
   <div class="quadro">
-    <div class="barra" id="barra" role="img" aria-label="Avaliação"><i id="barra-nivel"></i><b id="barra-nota"></b></div>
+    <div class="barra" id="barra" role="img" aria-label="Avaliação"><i id="barra-nivel"></i><b id="barra-nota"></b></div><span id="barra-dica" aria-hidden="true"></span>
     <svg id="tab" viewBox="0 0 800 800" role="application" aria-label="Tabuleiro de damas"></svg>
     <button id="puxador" title="Arraste para mudar o tamanho do tabuleiro" aria-label="Mudar o tamanho do tabuleiro"><svg viewBox="0 0 16 16"><path d="M15 3L3 15M15 8l-7 7M15 13l-2 2"/></svg></button>
   </div>
@@ -88,6 +90,7 @@
       <span>Jogo</span>
       <button type="button" data-aj="aj-s-tabuleiro">Tabuleiro</button>
       <button type="button" data-aj="aj-s-lances">Lances</button>
+      <button type="button" data-aj="aj-s-aberturas">Aberturas</button>
       <span>Análise</span>
       <button type="button" data-aj="aj-s-engine">Engine</button>
       <button type="button" data-aj="aj-base">Base de finais</button>
@@ -108,6 +111,12 @@
       <div class="aj-linha"><div><strong>Notação</strong><small>Como os lances aparecem: pelas letras e números das casas, ou só pelos números de 1 a 32. Arquivos PDN continuam iguais.</small></div><select id="aj-notacao"><option value="alg">Letras (c3-d4)</option><option value="num">Números (22-18)</option></select></div>
       <div class="aj-linha"><div><strong>Marcar captura obrigatória</strong><small>Destaca as peças que são obrigadas a capturar.</small></div><input id="aj-obriga" type="checkbox" role="switch"></div>
       <div class="aj-linha"><div><strong>Jogar sozinho o único lance</strong><small>Quando só existe um lance possível, ele é feito na hora.</small></div><input id="aj-unico" type="checkbox" role="switch"></div>
+    </section>
+    <section id="aj-s-aberturas"><h3>Aberturas</h3><p class="aj-sub">Como o treinador de aberturas ajuda você</p>
+      <div class="aj-linha"><div><strong>Explicações</strong><small>Quando o treinador conta o motivo do lance.</small></div><select id="aj-ab-notas"><option value="auto">Na primeira vez e após erro</option><option value="sempre">Em todo lance</option><option value="toque">Só quando eu pedir</option></select></div>
+      <div class="aj-linha"><div><strong>Seta do lance</strong><small>Mostra no tabuleiro o lance da linha.</small></div><select id="aj-ab-setas"><option value="notas">Junto da explicação</option><option value="sempre">Sempre</option><option value="nao">Nunca</option></select></div>
+      <div class="aj-linha"><div><strong>Barra de avaliação</strong><small>Mostra a barra ao lado do tabuleiro durante o treino.</small></div><input id="aj-ab-barra" type="checkbox" role="switch"></div>
+      <div class="aj-linha"><div><strong>Comemorar a linha completa</strong><small>Uma onda passa pelas peças quando a linha termina.</small></div><input id="aj-ab-festa" type="checkbox" role="switch"></div>
     </section>
     <section id="aj-s-engine"><h3>Engine</h3><p class="aj-sub">Qual Soberana calcula e quanto do computador ela pode usar</p>
       <div class="aj-linha"><div><strong>Versão da engine</strong><small>A Soberana 3 é a mais forte. A Soberana 2 continua disponível para comparar.</small></div><select id="aj-engine"><option value="3">Soberana 3</option><option value="2">Soberana 2</option></select></div>
@@ -190,6 +199,7 @@
 <script src="nivel_partida.js"></script>
 <script src="explicacao.js"></script>
 <script src="revisao.js"></script>
+<script src="cursos.js"></script>
 <script src="variante.js"></script>
 <script src="lances.js"></script>
 <script src="icones_jogo.js"></script><script src="relogio.js"></script>
@@ -216,7 +226,7 @@
 <script src="finais.js"></script>
 <script src="abas.js"></script>
 <script src="dxp.js"></script>
-<script src="app.js"></script>
+<script src="app.js"></script><script src="treinador.js"></script>
 <script src="fechar.js"></script><script src="reacao.js"></script>
 </body>
 </html>

@@ -6,6 +6,7 @@ const nativa=window.fetch;
 window.fetch=(url,...args)=>String(url).startsWith('https:')?Promise.reject(Error('offline')):nativa(url,...args);"""
 with abre(1262,838,inicio) as (g,erros):
     g.wait_for_function('motor.ligado')
+    g.evaluate("novidades.mostra=async()=>{}; document.querySelectorAll('dialog[open]').forEach(d=>d.close()); 0")
     g.evaluate("baseFinais.oferece=()=>{}; abreTexto('1. e3-f4')")
     g.keyboard.press('ArrowDown')
     g.wait_for_function("agora()?.txt==='e3-f4' && !!agora().av")
@@ -20,7 +21,7 @@ with abre(1262,838,inicio) as (g,erros):
         });
     }""")
     g.locator('.motor-topo').screenshot(path=D/'fotos/wdl/topo.png')
-    print(g.inner_text('#motor-nota'),g.get_attribute('#barra','title'))
+    print(g.inner_text('#motor-nota'),g.text_content('#barra-dica'))
     assert g.evaluate("agora().av.linhas[0].d>=1 && $('#motor-nota').textContent === $('#linhas b').textContent")
     g.screenshot(path=D/'fotos/wdl/abertura.png')
     g.click('[data-acao=mais]')

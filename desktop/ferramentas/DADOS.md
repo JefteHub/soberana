@@ -71,6 +71,10 @@ O botão **+** aprofunda sem limite de tempo até 75 na posição inicial e até
 
 Execute `node ferramentas/gera_aberturas.js` para gerar `ui/aberturas.js`: 81 nomes e 99 sequências, todas conferidas pelas regras. A maior parte vem da lista de aberturas das damas russas, com nomes traduzidos por nós.
 
+## Cursos de abertura
+
+`ui/cursos.js` é gerado. `gera_cursos.js` monta as linhas: as respostas do adversário são as mais jogadas no banco e os lances de quem estuda são escolhidos entre os aprovados pela Soberana 3. As explicações são escritas à mão em `ferramentas/cursos/textos_*.txt`. `avalia_cursos.js` calcula a nota de cada posição e `junta_cursos.js` junta tudo e falha se faltar texto. Teste com `teste_aberturas.py`.
+
 ## Partidas da busca
 
 Execute `node ferramentas/gera_partidas.js <pasta do Lidraughts> <pasta do PlayOK>` para gerar `ui/partidas/banco.txt`. O formato está descrito no gerador. Se a ordem de `Regras.lances` mudar, gere de novo.

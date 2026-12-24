@@ -4,11 +4,12 @@ const modelo = require('../ui/wdl');
 const raiz = path.resolve(__dirname,'../fotos/wdl');
 const conta = Array.from({length:256},(_,i)=>i.toString(2).split('1').length-1);
 const controle = process.argv.includes('--controle');
-const longa = controle || process.argv.includes('--longa');
+const s3 = process.argv.includes('--s3'), L6 = s3 ? ['s0','s1','s2','s3','s4','s5'] : ['p0','p1','p2','p3','p4','p5'];
+const longa = controle || s3 || process.argv.includes('--longa');
 const vistas = new Set();
 function le(teste, selecao) {
   const l = [];
-  const lotes = selecao || (longa ? (teste ? ['p4','p5'] : ['p0','p1','p2','p3']) :
+  const lotes = selecao || (longa ? (teste ? L6.slice(4) : L6.slice(0,4)) :
     teste ? [teste] : ['treino0','treino1','treino2']);
   for (const nome of lotes) for (const sufixo of longa && nome!=='final20' ? [''] : ['', '-abertura']) {
     const f = path.join(raiz,nome+sufixo);
@@ -86,7 +87,7 @@ function ajuste(m,comDama) {
   return [m,+a.toFixed(1),+b.toFixed(1)];
 }
 const ajustar=()=>[5,8,11,14,17,20,23,24].map(m=>m>=14?ajuste(m):[...ajuste(m,false),...ajuste(m,true).slice(1)]);
-const curva=controle ? JSON.parse(fs.readFileSync(path.resolve(__dirname,'../ui/escala.js'),'utf8').match(/modeloWDL\((.*)\);/)[1]) : ajustar();
+const curva=controle ? JSON.parse(fs.readFileSync(path.resolve(__dirname,'../ui/escala.js'),'utf8').match(/WDL3 = modeloWDL\((.*)\);/)[1]) : ajustar();
 const WDL=modelo(curva);
 const teste=le('teste',controle?['c0','c1','c2','c3','c4','c5']:undefined);
 console.log('Curva',JSON.stringify(curva),'treino',treino.length,'teste sem posições do treino',teste.length);
@@ -110,7 +111,7 @@ function relatorio(l) {
 }
 relatorio(teste);
 if (longa && !controle) {
-  console.table(Object.fromEntries(['p4','p5'].map(nome=>[nome,resumo(teste.filter(x=>x.nome===nome))])));
+  console.table(Object.fromEntries(L6.slice(4).map(nome=>[nome,resumo(teste.filter(x=>x.nome===nome))])));
   const faixas = Array.from({length:11},()=>[]);
   for (const x of teste) {
     const a = WDL.calcula(x.cp,x.n,x.dama);
@@ -127,7 +128,7 @@ if (longa && process.argv.includes('--validar')) {
   relatorio(le(true,['final20']));
 }
 if (longa && process.argv.includes('--cruzada')) {
-  const nomes=['p0','p1','p2','p3','p4','p5'], conjunto=[];
+  const nomes=L6, conjunto=[];
   for (const nome of nomes) {
     vistas.clear();
     treino=le(false,nomes.filter(x=>x!==nome));
@@ -140,6 +141,6 @@ if (longa && process.argv.includes('--cruzada')) {
 }
 if (process.argv.includes('--gravar')) {
   if (!longa || controle) throw Error('Para a interface use --longa sem --controle');
-  fs.writeFileSync(path.resolve(__dirname,'../ui/escala.js'),
-    '// P2, '+(longa?20000:6000)+' nós por lance. Gerado por ferramentas/ajusta_wdl.js.\nconst WDL = modeloWDL('+JSON.stringify(curva)+');\n');
+  const f = path.resolve(__dirname,'../ui/escala.js'), nome = s3 ? 'WDL3' : 'WDL2';
+  fs.writeFileSync(f, fs.readFileSync(f,'utf8').replace(new RegExp('(const '+nome+' = modeloWDL\\().*(\\);)'), (_,a,b)=>a+JSON.stringify(curva)+b));
 }

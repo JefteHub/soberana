@@ -17,7 +17,7 @@ with (ui / 'partidas/banco.txt').open(encoding='utf8') as f:
 
 def local(r):
     url = r.request.url
-    if url.startswith('https://lidraughts.org/api/'):  # o teste nunca usa a internet
+    if url.startswith(('https://lidraughts.org/api/', 'https://raw.githubusercontent.com/')):  # o teste nunca usa a internet
         return r.abort()
     assert url.startswith('http://localhost/')
     nome = url.split('localhost/')[1]

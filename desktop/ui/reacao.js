@@ -64,7 +64,7 @@
   const dica = document.createElement('div'); dica.id = 'dica-ui'; dica.popover = 'manual'; dica.setAttribute('aria-hidden', 'true');
   document.body.append(dica);
   const TECLA = { 'seta para cima': '↑', 'seta para baixo': '↓', 'seta para a esquerda': '←', 'seta para a direita': '→' };
-  let espera, dono = null, fechou = 0, clicado = null; // depois do clique, a dica só volta quando o mouse sair e voltar
+  let espera, some, dono = null, alvo = null, fechou = 0, clicado = null; // depois do clique, a dica só volta quando o mouse sair e voltar
   function guardaTitulo(b) { // sem o title, o Windows não abre a dica dele por cima
     const t = b.getAttribute('title');
     if (!t) return b.dataset.dica || '';
@@ -76,16 +76,21 @@
     if (!b.isConnected) return;
     const m = /^(.*?)\s*\((Ctrl\+.+|[A-Z]|F\d+|Espaço|seta para .+)\)$/.exec(texto);
     dica.innerHTML = esc(m ? m[1] : texto) + (m ? `<kbd>${esc(TECLA[m[2]] || m[2])}</kbd>` : '');
-    if (dica.matches(':popover-open')) dica.hidePopover();
-    dica.showPopover();
+    // Com a dica já aberta, só o texto e o lugar mudam: fechar e abrir de novo fazia a tela piscar.
+    if (!dica.matches(':popover-open')) dica.showPopover();
     const r = b.getBoundingClientRect(), w = dica.offsetWidth, h = dica.offsetHeight, lado = !!b.closest('.trilho,.ferr');
     let x = lado ? r.right + 9 : r.left + r.width / 2 - w / 2, y = lado ? r.top + r.height / 2 - h / 2 : r.top - h - 9;
     if (!lado && y < 6) y = r.bottom + 9;
     dica.style.left = Math.max(6, Math.min(innerWidth - w - 6, x)) + 'px'; dica.style.top = Math.max(6, Math.min(innerHeight - h - 6, y)) + 'px';
-    dono = b;
+    dono = b; vigia.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
   }
+  // A tela pode ser refeita com o mouse parado: a dica acompanha o texto novo ou some junto com o botão.
+  const vigia = new MutationObserver(() => {
+    if (!dono?.isConnected) return fechaDica();
+    if (dono.hasAttribute('title')) { const t = guardaTitulo(dono); if (t) abreDica(dono, t); else fechaDica(); }
+  });
   function fechaDica() {
-    clearTimeout(espera);
+    clearTimeout(espera); clearTimeout(some); some = 0; alvo = null; vigia.disconnect();
     if (dica.matches(':popover-open')) { dica.hidePopover(); fechou = Date.now(); }
     dono = null;
   }
@@ -94,10 +99,12 @@
     if (e.pointerType === 'touch') return;
     const comTitulo = e.target.closest?.('[title],[data-dica]');
     if (comTitulo === clicado) { if (comTitulo) return; } else clicado = null;
-    if (comTitulo !== dono) {
-      fechaDica();
-      if (comTitulo) { const t = guardaTitulo(comTitulo); if (t) espera = setTimeout(abreDica, Date.now() - fechou < 300 ? 110 : 420, comTitulo, t); }
-    }
+    if (comTitulo === alvo && !some) return;
+    clearTimeout(espera); clearTimeout(some); some = 0; alvo = comTitulo;
+    const texto = comTitulo && guardaTitulo(comTitulo), aberta = dica.matches(':popover-open');
+    if (texto && aberta) abreDica(comTitulo, texto); // de um botão para o outro, a mesma dica anda junto
+    else if (texto) espera = setTimeout(abreDica, Date.now() - fechou < 300 ? 0 : 420, comTitulo, texto);
+    else if (aberta) some = setTimeout(fechaDica, 90); // o vão entre dois botões não apaga a dica
   });
   document.documentElement.addEventListener('pointerleave', () => fechaDica());
   document.addEventListener('pointerdown', (e) => { clicado = e.target.closest?.('[title],[data-dica]') || null; fechaDica(); }, true);

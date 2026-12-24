@@ -1,17 +1,30 @@
 {
-  "versao": "0.7.0",
+  "versao": "0.8.0",
   "itens": [
     {
-      "img": "soberana3.webp",
-      "titulo": "Chegou a Soberana 3",
-      "texto": "Rede neural nova e busca recalibrada. Contra a Soberana 2, ela fez +32 Elo no ritmo lento e +52 no rápido, em aberturas que ficaram fora de todo ajuste.",
-      "link": "soberana3",
-      "linkTexto": "Ver todos os testes no GitHub"
+      "img": "aberturas.webp",
+      "titulo": "Aprenda aberturas",
+      "texto": "São 15 cursos e 131 linhas, de graça e sem limite. Tem Alma, Bodyanskiy, Gambito Kukuiev, Russa, Napolitana e outras."
     },
     {
-      "img": "versao.webp",
-      "titulo": "Escolha a versão da engine",
-      "texto": "Em Ajustes, Engine, você troca entre a Soberana 3 e a Soberana 2. A troca vale para jogar, analisar e revisar."
+      "img": "treinador.webp",
+      "titulo": "O motivo de cada lance",
+      "texto": "O treinador joga pelo adversário e explica por que cada lance funciona. As linhas voltam no dia certo para você não esquecer."
+    },
+    {
+      "img": "castigo.webp",
+      "titulo": "Errou? Veja o que acontece",
+      "texto": "O tabuleiro mostra a resposta do adversário e o que você perde. Depois teste a memória em Sequência, Relógio e Castigar."
+    },
+    {
+      "img": "inicio.webp",
+      "titulo": "Tela inicial nova",
+      "texto": "Jogar e Analisar agora ficam lado a lado. Passe o mouse no cartão de análise para ver a jogada acontecer."
+    },
+    {
+      "img": "barra.webp",
+      "titulo": "Barra de avaliação mais precisa",
+      "texto": "Ela foi medida de novo com partidas da Soberana 3 e segue melhor o resultado real das partidas. Passe o mouse para ver só o número."
     }
   ]
 }

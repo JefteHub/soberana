@@ -5,7 +5,7 @@ const SELO = {
   l: ['#93734F',''],
   b: ['#1098AD','!!'], u: ['#476AB1','!'], t: ['#38834D','★'],
   o: ['#527254','✓'], f: ['#606875','→'], i: ['#B58700','?!'], m: ['#9950B3','×'],
-  e: ['#D6520C','?'], g: ['#CF3038','??']
+  ok: ['#38834D','✓'], x: ['#CF3038','×'], e: ['#D6520C','?'], g: ['#CF3038','??']
 };
 const TIPO = { l: 'Teórico', b: 'Brilhante', u: 'Excelente', t: 'Melhor lance', o: 'Bom', f: 'Forçado', i: 'Imprecisão', m: 'Chance perdida', e: 'Erro', g: 'Erro grave' };
 const FRASE = { l: 'é teórico', b: 'é brilhante', u: 'é excelente', t: 'é o melhor lance', o: 'é um bom lance', f: 'era forçado', i: 'é uma imprecisão', m: 'perde uma chance', e: 'é um erro', g: 'é um erro grave' };

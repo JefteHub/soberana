@@ -5,7 +5,7 @@ const fs = require('node:fs'), path = require('node:path'), crypto = require('no
 const R = require('../ui/regras'), { celula, ritmoPartida, nivelPartida, N_CELULAS } = require('../ui/nivel_partida');
 const ui = path.join(__dirname, '../ui'), ler = (n) => fs.readFileSync(path.join(ui, n + '.js'), 'utf8');
 const teoria = JSON.parse(ler('teoria').match(/TEORIA = (.*);/)[1]);
-const w = require('../ui/wdl')(JSON.parse(ler('escala').match(/modeloWDL\((.*)\);/)[1]));
+const w = require('../ui/wdl')(JSON.parse(ler('escala').match(/WDL3 = modeloWDL\((.*)\);/)[1]));
 const decisivo = (cp) => Math.abs(cp) >= 19755;
 const valor = (cp, p) => { if (decisivo(cp)) return cp > 0 ? 1 : 0; const a = w.posicao(cp, p); return a.vitoria + a.empate / 2; };
 const grupo = (s, n) => parseInt(crypto.createHash('sha1').update(s).digest('hex').slice(0, 6), 16) % n;

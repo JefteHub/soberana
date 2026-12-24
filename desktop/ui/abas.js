@@ -104,6 +104,7 @@ function usaInicio(k) {
   const d = docAtual();
   if (k === 'abrir') return ACAO.abre();
   if (k === 'colar') return ACAO.cola();
+  if (k === 'aberturas') return troca('aberturas');
   if (!d || d.tipo !== 'inicio') return;
   if (k === 'analisar') { d.tipo = 'analisar'; d.a = { arv: arvore() }; docs.atual = null; return ativaDoc(d); }
   const ja = docs.l.find((x) => x.tipo === k);
@@ -111,8 +112,8 @@ function usaInicio(k) {
   d.tipo = k; docs.atual = null; ativaDoc(d);
 }
 const CAMINHOS = [
-  ['analisar', 'Analisar', () => 'Mova as peças e veja o que a Soberana pensa.', '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 12l2-3 2 2 2-3"/>'],
   ['puzzles', 'Puzzles', () => (prog.certos ? `${prog.certos.toLocaleString('pt-BR')} resolvidos de primeira.` : 'Golpes tirados de partidas de verdade.'), '<path d="M4 8h4.2a2.3 2.3 0 1 1 4.4 0H17v4.2a2.3 2.3 0 1 1 0 4.4V21H4z"/>'],
+  ['aberturas', 'Aberturas', () => 'Aprenda as linhas e o motivo de cada lance.', '<path d="M7 12h10M7 12c5.5 0 4-7 10-7M7 12c5.5 0 4 7 10 7"/><circle cx="4.8" cy="12" r="2.2"/><circle cx="19.2" cy="5" r="2.2"/><circle cx="19.2" cy="12" r="2.2"/><circle cx="19.2" cy="19" r="2.2"/>'],
   ['abrir', 'Abrir partida', () => 'Um arquivo PDN do computador.', '<path d="M3 18V6h6l2 2h10v10z"/>'],
   ['colar', 'Colar partida ou posição', () => 'PDN ou FEN que você copiou.', '<path d="M9 4h6v3H9zM8 5H5v16h14V5h-3"/>'],
 ];
@@ -123,10 +124,22 @@ function recorteTabuleiro() {
   let s = ''; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) s += casa(x, y);
   return `<svg viewBox="0 0 400 400" preserveAspectRatio="xMinYMid slice" aria-hidden="true">${s}${peca(1, 0, -1)}${peca(3, 0, -1, 'responde')}${peca(0, 3, 1, 'anda')}${peca(2, 3, 1)}</svg>`;
 }
+// O cartão de análise: a seta aponta, a peça anda, o adversário erra e a barra sobe.
+function recorteAnalise() {
+  const c = (x) => x * 100 + 50, peca = (x, y, v, k = '') => `<g class="${k}"><g transform="translate(${c(x)} ${c(y)})">${Tabuleiro.peca(v)}</g></g>`;
+  const seta = (k, x, y, X, Y) => { // haste e ponta; a haste se desenha e a ponta aparece no fim
+    const L = Math.hypot(X - x, Y - y) * 100, g = Math.atan2(Y - y, X - x) * 180 / Math.PI;
+    return `<g class="an-seta ${k}"><g transform="translate(${c(x)} ${c(y)}) rotate(${g})"><path class="haste" pathLength="1" d="M0 0H${L - 38}"/><path class="ponta" d="M${L - 44} -32L${L + 4} 0L${L - 44} 32z"/></g></g>`;
+  };
+  let s = ''; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if ((x + y) % 2) s += `<rect x="${x * 100}" y="${y * 100}" width="100" height="100"/>`;
+  return `<svg viewBox="-30 0 430 400" preserveAspectRatio="xMinYMid slice" aria-hidden="true">${s}<path class="an-fundo" d="M-30 0h30v400h-30z"/><path class="an-pretas" d="M-30 0h22v400h-22z"/><path class="an-brancas" d="M-30 0h22v400h-22z"/>
+    ${peca(0, 3, 1)}${peca(1, 0, -1, 'an-preta')}${peca(2, 3, 1, 'an-branca')}${seta('s1', 2, 3, 1, 2)}${seta('s2', 1, 2, 3, 0)}<g class="an-selo"><circle cx="286" cy="114" r="25"/><text x="286" y="126" text-anchor="middle">?</text></g></svg>`;
+}
 function paginaInicio(P) {
   const g = (dado('partidas') || []).slice(0, 6), N = NIVEIS[cfg.nivel];
   P.innerHTML = `<div class="inicio"><div class="comeco">
       <button class="convite" data-inicio="jogar"><span class="convite-texto"><strong>Jogar com a Soberana</strong><span>${N.go ? 'Nível ' + N.n : N.n}. ${N.d}</span><em><svg viewBox="0 0 24 24"><path d="M5 3v18l16-9Z"/></svg>Jogar</em></span>${recorteTabuleiro()}</button>
+      <button class="convite analise" data-inicio="analisar"><span class="convite-texto"><strong>Analisar uma partida</strong><span>Mova as peças e veja o melhor lance, o erro e quem está ganhando.</span><em>${IC('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 12l2-3 2 2 2-3"/>')}Analisar</em></span>${recorteAnalise()}</button>
       <div class="caminhos">${CAMINHOS.map(([k, t, d, ic]) => `<button data-inicio="${k}">${IC(ic)}<strong>${t}</strong><small>${d()}</small></button>`).join('')}</div>
     </div>${g.length ? `<section class="recentes"><h3>Partidas recentes</h3><ul class="lista">${g.map((x, k) => `<li>${linhaPartida(x, k)}</li>`).join('')}</ul></section>` : ''}</div>`;
 }

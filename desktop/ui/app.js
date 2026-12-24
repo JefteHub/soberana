@@ -40,7 +40,7 @@ function fmtLongo(cp, pos) {
   if (decisivo(cp)) return `${COR[Math.sign(cp)]} vencem${contado(cp) ? ` em ${faltam(cp)} lances` : ''}`;
   const a = WDL.posicao(cp,pos);
   const pc = p => (p<.0005?'menos de 0,1':p>.9995?'mais de 99,9':(p*100).toFixed(1).replace('.',','))+'%';
-  return `${fmt(cp,pos)} para as brancas · estimativa da P2 a 20 mil nós por lance\nBrancas ${pc(a.vitoria)} · Empate ${pc(a.empate)} · Pretas ${pc(a.derrota)}\nNo modelo, +1,00 dá 50% de vitória às brancas e −1,00 dá 50% às pretas.\nA altura indica vantagem. Nota interna: ${cp}.`;
+  return `Brancas ${pc(a.vitoria)} · Empate ${pc(a.empate)} · Pretas ${pc(a.derrota)}`;
 }
 
 // ---------- arvore de lances ----------
@@ -141,10 +141,10 @@ const NIVEIS = [1,2,3,4,6,8,11,21].map((prof, i) => ({
   n: String(i+1), go: 'depth ' + prof, ms: [50,100,150,200,300,400,500,1000][i],
   m: [60,45,30,20,10,0,0,0][i], d: ['Primeiros passos.', 'Vê capturas simples.', 'Calcula trocas curtas.', 'Arma golpes pequenos.', 'Aproveita descuidos.', 'Vê combinações longas.', 'Calcula em profundidade.', 'Desafio avançado.'][i]
 })).concat({ n: 'Força total', m: 0, d: 'A Soberana usa o tempo disponível.' });
-const CFG_PADRAO = { ranqueada: true, automatico: false, minutos: 5, incremento: 0, cronometro: false, tema: 'lidraughts', threads: 0, hash: 256, tempo: 8, tempoJogo: 2, zoom: 100, tp: 'todos', revisao: 300, som: true, obriga: true, unico: false, confirmaSair: true, nivel: 3, cor: 'b', ajuda: false, setas: true, ameaca: false, linhas: 3, motorOn: true, dif: 0, virado: false, comeco: 'n', pMin: 0, pMax: 0, pAdapta: false, pEsconde: true, pOrdem: false, pecas: 'chapada', destaque: 'verde', coords: true, notacao: 'alg', somTipo: 'madeira', volume: 100 };
+const CFG_PADRAO = { abNotas: 'auto', abSetas: 'notas', abBarra: true, abFesta: true, ranqueada: true, automatico: false, minutos: 5, incremento: 0, cronometro: false, tema: 'lidraughts', threads: 0, hash: 256, tempo: 8, tempoJogo: 2, zoom: 100, tp: 'todos', revisao: 300, som: true, obriga: true, unico: false, confirmaSair: true, nivel: 3, cor: 'b', ajuda: false, setas: true, ameaca: false, linhas: 3, motorOn: true, dif: 0, virado: false, comeco: 'n', pMin: 0, pMax: 0, pAdapta: false, pEsconde: true, pOrdem: false, pecas: 'chapada', destaque: 'verde', coords: true, notacao: 'alg', somTipo: 'madeira', volume: 100 };
 const cfg = { ...CFG_PADRAO, ...dado('cfg') };
 // j: partida contra a engine; a: analise; p: puzzle. Cada um tem a sua arvore.
-const S = { aba: dado('aba') || 'jogar', j: null, a: { arv: arvore() }, p: null, vivo: null, ameaca: null, ameacaDe: null, dica: null, edit: null, tenta: null, teste: null, get rev() { return this.aba === 'analisar' ? this.a?.rev || null : null; }, banco: [], e: { lista: [], est: null, arv: null }, b: null };
+const S = { aba: dado('aba') || 'jogar', j: null, a: { arv: arvore() }, p: null, vivo: null, ameaca: null, ameacaDe: null, dica: null, edit: null, tenta: null, teste: null, get rev() { return this.aba === 'analisar' ? this.a?.rev || null : null; }, banco: [], e: { lista: [], est: null, arv: null }, b: null, o: null };
 if (cfg.revisao < 300) cfg.revisao = 300;
 if (cfg.versao !== 3) {
   cfg.nivel = [0,1,2,3,4,6,7,8][cfg.nivel] ?? 3;
@@ -152,7 +152,7 @@ if (cfg.versao !== 3) {
 }
 const salvaCfg = () => dado('cfg', cfg);
 const motor = new Motor(); motor.antes = divideMotor;
-const ctx = () => (S.aba === 'jogar' ? S.j : S.aba === 'analisar' ? S.a : S.aba === 'estudos' ? S.e : S.aba === 'puzzles' ? S.p : null);
+const ctx = () => (S.aba === 'jogar' ? S.j : S.aba === 'analisar' ? S.a : S.aba === 'estudos' ? S.e : S.aba === 'puzzles' ? S.p : S.aba === 'aberturas' ? S.o : null);
 // Telas em que os lances podem ser mexidos à vontade.
 const emAnalise = () => S.aba === 'analisar' || (S.aba === 'estudos' && !!S.e.arv);
 const agora = () => { const c = ctx(); return c && c.arv ? c.arv.atual : null; };
@@ -168,6 +168,7 @@ function podeJogar() {
   if (S.tenta) return n === S.tenta.de && !S.tenta.confere && !S.tenta.feito;
   if (S.aba === 'jogar') return !S.j.dxp && !S.j.fim && n === S.j.ponta && n.pos.vez === S.j.eu;
   if (S.aba === 'puzzles') return S.p.estado === 'vez' && n === S.p.ponta;
+  if (S.aba === 'aberturas') return S.o?.estado === 'vez' && n === S.o.ponta;
   if (lendo()) return podeNaLeitura(n);
   return !acabou(n);
 }
@@ -218,7 +219,7 @@ async function vai(n, { livre = false, jogado = false } = {}) {
 function jogaUnico(analise) {
   if (!cfg.unico || boas.open || $('#ajustes').open || S.tenta || !podeJogar()) return false;
   if (lendo() || (emAnalise() && (!analise || (emRevisao() && !emVariante())))) return false;
-  if (S.aba === 'puzzles' && S.temas) return false;
+  if (S.aba === 'aberturas' || (S.aba === 'puzzles' && S.temas)) return false;
   const legais = Regras.lances(agora().pos);
   if (legais.length !== 1) return false;
   lanceHumano(legais[0], true, true);
@@ -228,12 +229,13 @@ function jogaUnico(analise) {
 // ---------- analise ao vivo ----------
 function quer() {
   const n = agora(); if (!n || S.edit || S.rev || S.tenta || emRevisao() || !motor.ligado || (S.aba === 'puzzles' && S.temas) || acabou(n)) return false;
+  if (S.aba === 'aberturas') return false; // a avaliação das linhas já vem pronta
   if (emAnalise()) return cfg.motorOn && !lendo();
   if (S.aba === 'puzzles') return S.p.estado === 'fim' && cfg.motorOn;
   return S.j.dxp ? false : S.j.fim ? cfg.motorOn : S.j.ajuda && n.pos.vez === S.j.eu;
 }
 // Telas em que a analise aparece (na partida em andamento e no puzzle aberto, nao).
-const temAnalise = () => !S.edit && (emAnalise() ? !lendo() : (S.aba === 'jogar' ? !!S.j.fim && !S.j.dxp : !!S.p && S.p.estado === 'fim'));
+const temAnalise = () => !S.edit && S.aba !== 'aberturas' && (emAnalise() ? !lendo() : (S.aba === 'jogar' ? !!S.j.fim && !S.j.dxp : !!S.p && S.p.estado === 'fim'));
 let quadro = 0;
 // Até onde o botão + vai. Na posição inicial 75 já levaria meses; nos finais dá para chegar ao teto da engine.
 const alvoDe = (pos) => (pos && Regras.fen(pos) === Regras.fen(Regras.inicial()) ? 75 : 245);
@@ -242,7 +244,7 @@ async function pensa(profunda = false) {
   if (S.rev) return motor.para(); // a revisão tem a engine dela
   if (emVariante()) return avaliaVariante(agora());
   S.teste = null;
-  if (!quer()) { if (!(S.aba === 'puzzles' && S.p?.estado === 'confere')) motor.para(); pintaMotor(); return; }
+  if (!quer()) { if (!(S.aba === 'puzzles' && S.p?.estado === 'confere') && !(S.aba === 'aberturas' && S.o?.estado === 'erro')) motor.para(); pintaMotor(); return; }
   const n = agora(), c = ctx();
   const ameaca = cfg.ameaca && temAnalise();
   const pos = ameaca ? { ...n.pos, vez: -n.pos.vez } : n.pos;
@@ -317,7 +319,7 @@ function pinta(tabuleiro = true) {
   if (S.explicando) encerraExplicacao(false);
   pintaDocs();
   oculta(); nos.clear();
-  const pag = S.aba === 'puzzles' && S.temas, paginas = ['busca', 'perfil', 'treino', 'sobre', 'inicio'].includes(S.aba) || (S.aba === 'estudos' && !S.e.arv);
+  const pag = S.aba === 'puzzles' && S.temas, paginas = ['busca', 'perfil', 'treino', 'sobre', 'inicio'].includes(S.aba) || (S.aba === 'estudos' && !S.e.arv) || (S.aba === 'aberturas' && !S.o?.c);
   $('#pagina').hidden = !paginas; if (!paginas) $('#pagina').textContent = '';
   if (document.body.classList.toggle('montando', !!S.edit) !== !!pinta.montando) { pinta.montando = !!S.edit; mede(); }
   document.body.classList.toggle('estudando', S.aba === 'estudos' && !paginas && !S.edit); $('#temas').hidden = !pag; $('.palco').hidden = $('.direita').hidden = pag || paginas;
@@ -325,15 +327,15 @@ function pinta(tabuleiro = true) {
   document.body.classList.toggle('resolvendo', S.aba === 'puzzles' && !pag && !!S.p?.z);
   $('#origem').hidden = !/resolvendo|estudando/.test(document.body.className);
   if (pag) return paginaTemas();
-  if (paginas) return ({ busca: paginaBusca, perfil: paginaPerfil, treino: paginaTreino, sobre: paginaSobre, estudos: paginaEstudos, inicio: paginaInicio })[S.aba]($('#pagina'));
+  if (paginas) return ({ busca: paginaBusca, perfil: paginaPerfil, treino: paginaTreino, sobre: paginaSobre, estudos: paginaEstudos, aberturas: paginaAberturas, inicio: paginaInicio })[S.aba]($('#pagina'));
   document.body.classList.toggle('relatando', S.aba === 'analisar' && cfg.guia === 'relatorio' && !!S.a.resumo && !S.rev && !S.edit);
   const n = agora(), analisa = temAnalise();
-  if (tabuleiro && n) { tab.virado = cfg.virado; tab.obriga = cfg.obriga; tab.mostra(S.edit ? S.edit.pos : n.pos, S.edit ? null : n.m, false, S.edit ? null : emRevisao() ? (S.tenta ? null : n.cl) : seloDe(n)); tab.fixas = S.aba === 'estudos' && !lendo(); if (!S.edit) { tab.minhas = (n.des || []).slice(); tab.pintaSetas(); } }
+  if (tabuleiro && n) { tab.virado = cfg.virado; tab.obriga = cfg.obriga; tab.mostra(S.edit ? S.edit.pos : n.pos, S.edit ? null : n.m, false, S.edit ? null : S.aba === 'aberturas' ? null : emRevisao() ? (S.tenta ? null : n.cl) : seloDe(n)); tab.fixas = S.aba === 'estudos' && !lendo(); if (!S.edit) { tab.minhas = (n.des || []).slice(); tab.pintaSetas(); } }
   for (const [k, v] of [['setas', cfg.setas], ['ameaca', cfg.ameaca]]) { const b = $(`.navega [data-acao=${k}]`); b.hidden = !analisa; b.setAttribute('aria-pressed', v); }
   $('.navega [data-acao=gira]').hidden = S.aba === 'puzzles';
   pintaLados(); pintaFerrTab();
   const P = $('#painel'), topo = P.scrollTop;
-  (S.edit ? painelEditor : { jogar: painelJogar, analisar: painelAnalisar, puzzles: painelPuzzles, estudos: painelEstudo }[S.aba])(P);
+  (S.edit ? painelEditor : { jogar: painelJogar, analisar: painelAnalisar, puzzles: painelPuzzles, estudos: painelEstudo, aberturas: painelAberturas }[S.aba])(P);
   P.scrollTop = topo;
   centralizaLance();
   pintaMotor();
@@ -365,10 +367,8 @@ function pintaLados() {
   }
 }
 function chanceBarra(cp, pos) {
-  // A altura segue a escala visual do Lichess. As três probabilidades ficam no detalhe.
-  const x = decisivo(cp) ? Math.sign(cp) * (21 - Math.min(10, faltam(cp))) * 100 :
-    Math.max(-1000, Math.min(1000, Math.sign(cp) * Math.round(100 * Math.abs(WDL.posicao(cp,pos).nota))));
-  return 1 / (1 + Math.exp(-.00368208 * x));
+  // A altura são os pontos esperados pelas brancas: vitória vale 1 e empate vale meio, segundo as partidas medidas.
+  return valorRevisao(cp, pos);
 }
 let barraP = .5, exibida = .5, quadroBarra = 0, anterior = 0;
 function desliza(t) {
@@ -383,7 +383,7 @@ function pintaMotor() {
   pintaFinais();
   const n = agora(), f = n && !S.edit && acabou(n);
   const emJogo = S.aba === 'jogar' && !S.j.fim, duelo = emJogo && !!S.j.dxp; // no duelo DXP a barra mostra a avaliação da própria Soberana
-  const ve = !S.tenta && !S.edit && !lendo() && (emJogo ? S.j.ajuda || duelo : S.aba === 'puzzles' ? S.p && S.p.estado === 'fim' : true);
+  const ve = !S.tenta && !S.edit && !lendo() && (emJogo ? S.j.ajuda || duelo : S.aba === 'puzzles' ? S.p && S.p.estado === 'fim' : S.aba === 'aberturas' ? S.o?.c && cfg.abBarra && S.o.modo !== 'castigar' : true);
   const alerta = cfg.ameaca && temAnalise() && cfg.motorOn && !f && !S.rev && !emRevisao();
   const perigo = alerta && S.ameacaDe === n && S.ameaca;
   let v = ve && n && n.av && !f ? { ...n.av, linhas: n.av.linhas.concat(n.av.extras || []).slice(0, cfg.linhas) } : null;
@@ -395,8 +395,10 @@ function pintaMotor() {
   if (!quadroBarra && exibida !== barraP) quadroBarra = requestAnimationFrame(desliza);
   const p = barraP, ganha = p >= .5, nota = $('#barra-nota');
   nota.textContent = madura && !f ? (decisivo(cp) ? vitoria(cp) : Math.abs(WDL.posicao(cp,n.pos).nota).toFixed(1).replace('.', ',')) : '';
-  barra.title = f ? textoFim(f) : madura ? fmtLongo(cp,n.pos) : mostra ? 'Calculando…' : '';
-  barra.setAttribute('aria-label', barra.title || 'Sem avaliação');
+  const curto = f ? (f.vence ? `${COR[f.vence]} vencem` : 'Empate') : madura ? fmt(cp,n.pos) : mostra ? '…' : '', balao = $('#barra-dica');
+  if (balao.textContent !== curto) balao.textContent = curto;
+  balao.style.top = Math.max(4, Math.min(96, (cfg.virado ? p : 1 - p) * 100)) + '%';
+  barra.setAttribute('aria-label', curto === '…' ? 'Calculando' : curto ? 'Avaliação ' + curto : 'Sem avaliação');
   nota.style.cssText = `${ganha === !cfg.virado ? 'bottom' : 'top'}:2px;color:${ganha ? '#23262B' : '#F7F4EA'}`;
 
   const s = [], ligadas = ve && !duelo && (emJogo || cfg.setas);
@@ -418,7 +420,7 @@ function pintaMotor() {
       if (m) s.push({ cam: m.cam, motor: true, cor: '#D6383D', larg: 19 - 3*i, op: .56 });
     });
   }
-  tab.setas = S.tenta ? [] : emRevisao() ? setasRevisao(n) : s; if (!tab.animando) tab.pintaSetas();
+  tab.setas = S.tenta ? [] : S.aba === 'aberturas' ? (S.o?.c && n ? setasCurso(n) : []) : emRevisao() ? setasRevisao(n) : s; if (!tab.animando) tab.pintaSetas();
 
   const celula = $('.aqui small');
   if (celula && n && cp != null && !f && celula.textContent !== fmt(cp,n.pos)) celula.textContent = fmt(cp,n.pos);
@@ -560,6 +562,7 @@ async function lanceHumano(m, livre, automatico = false) {
   S.dica = null;
   if (S.tenta) return tentativa(m, livre);
   if (S.aba === 'puzzles') return lancePuzzle(m, livre);
+  if (S.aba === 'aberturas') return lanceCurso(m, livre);
   if (emAnalise()) {
     if (lendo()) return lanceNaLeitura(m, livre);
     const pai = agora(), total = pai.filhos.length, n = joga(pai, m);
@@ -896,7 +899,7 @@ function painelPuzzles(P) {
 // ---------- acoes ----------
 function navega(f) {
   const n = agora(), d = n && !(S.aba === 'puzzles' && S.temas) && f(n);
-  if (!d || d === n || S.edit || S.rev || (S.aba === 'puzzles' && S.p.estado !== 'fim' && S.p.estado !== 'vez')) return;
+  if (!d || d === n || S.edit || S.rev || (S.aba === 'puzzles' && S.p.estado !== 'fim' && S.p.estado !== 'vez') || (S.aba === 'aberturas' && !['fim', 'vez'].includes(S.o?.estado))) return;
   S.tenta = null; vai(d);
 }
 const ACAO = {
@@ -962,6 +965,7 @@ function troca(a) {
   if (a === 'estudos' && S.e.cap) cfg.virado = ladoCap(S.e.cap) === -1;
   if (a === 'puzzles' && !S.p) S.temas = true;
   if (a === 'puzzles' && S.p && S.p.z) cfg.virado = S.p.eu === -1; else if (a === 'jogar') cfg.virado = S.j.eu ? S.j.eu === -1 : cfg.cor === 'p';
+  if (a === 'aberturas' && S.o?.c) { cfg.virado = S.o.c.lado < 0; if (S.o.estado === 'anda') proximaAb(S.o, S.o.modo === 'castigar' ? undefined : S.o.i); if (S.o.estado === 'erro') voltaAb(); }
   pinta(); if (!jogaUnico(false)) pensa();
 }
 
@@ -1037,8 +1041,8 @@ document.addEventListener('paste', (e) => { if ((S.aba === 'analisar' || S.aba =
 $('#colar').addEventListener('close', () => { const d = $('#colar'), t = $('#colar-texto').value.trim(); if (d.returnValue === 'ok' && t) abreTexto(t); d.returnValue = ''; });
 
 // ---------- ajustes e partida do programa ----------
-const AJ_TEXTO = new Set(['tema', 'pecas', 'destaque', 'notacao', 'somTipo']);
-const AJ = { pecas: '#aj-pecas', destaque: '#aj-destaque', coords: '#aj-coords', notacao: '#aj-notacao', somTipo: '#aj-som-tipo', volume: '#aj-volume', tema: '#aj-tema', threads: '#aj-threads', hash: '#aj-hash', revisao: '#aj-revisao', som: '#aj-som', obriga: '#aj-obriga', unico: '#aj-unico', confirmaSair: '#aj-sair' };
+const AJ_TEXTO = new Set(['abNotas', 'abSetas', 'tema', 'pecas', 'destaque', 'notacao', 'somTipo']);
+const AJ = { abNotas: '#aj-ab-notas', abSetas: '#aj-ab-setas', abBarra: '#aj-ab-barra', abFesta: '#aj-ab-festa', pecas: '#aj-pecas', destaque: '#aj-destaque', coords: '#aj-coords', notacao: '#aj-notacao', somTipo: '#aj-som-tipo', volume: '#aj-volume', tema: '#aj-tema', threads: '#aj-threads', hash: '#aj-hash', revisao: '#aj-revisao', som: '#aj-som', obriga: '#aj-obriga', unico: '#aj-unico', confirmaSair: '#aj-sair' };
 let trocandoBase = false;
 const baseOcupada = () => fundo.ativo() || S.j?.pensando || S.p?.estado === 'confere' || S.tenta;
 function mostraBase() {
