@@ -5,8 +5,8 @@ from pathlib import Path
 D = Path(__file__).resolve().parents[1]
 DONO, REPO = 'JefteHub', 'JefteHub/soberana'
 BASE = '/repos/' + REPO
-# Fotos dos cartões de novidades: só WebP pequeno, sem metadados.
-FOTO = re.compile(r'desktop/ui/novidades/[\w-]+\.webp')
+# Fotos dos cartões de novidades e dos mestres: só WebP pequeno, sem metadados.
+FOTO = re.compile(r'desktop/ui/(?:novidades|mestres)/[\w-]+\.webp')
 # Fontes livres do programa: só estes arquivos, conferidos pelo conteúdo.
 FONTES = {'desktop/ui/fontes/Quicksand.ttf':'39c9b64223561f56aaff6062a6f04063c4fc86809ad6768722c06614d977e1cc',
           'desktop/ui/fontes/Nunito.ttf':'bb55a5ca5c2042335b3991af27c4d0705d0ef41cac6164ac737fd8f2a1e85207'}

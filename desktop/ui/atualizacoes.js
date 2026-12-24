@@ -1,7 +1,7 @@
 'use strict';
 // Aviso de versão nova. Só consulta a lista pública de versões no GitHub; não envia nada.
 // O download só começa com um clique, ou sozinho se a pessoa ligar "Atualizar automaticamente".
-const VERSAO = '0.8.0';
+const VERSAO = '0.9.0';
 // A tela de preparar a partida também usa S.j, mas ainda não é uma partida.
 const emPartida = () => S.aba === 'jogar' && !!S.j && !S.j.fim && !S.j.montando;
 const atualiza = {

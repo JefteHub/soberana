@@ -30,6 +30,16 @@ const lid = {
     return this.topo ??= motor.invoke('lidraughts_melhores').then((t) => JSON.parse(t).users.map((u) => [u.username, u.perfs.brazilian.rating])).catch((e) => { this.topo = null; throw e; });
   },
 
+  // Os 200 melhores em damas brasileiras, com país, título e número de partidas. A pessoa filtra na tela.
+  gente() {
+    return this.lista ??= (async () => {
+      const l = await this.melhores(); let r;
+      try { r = await fetch(this.url + 'users', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: l.map((x) => x[0]).join(','), credentials: 'omit', signal: AbortSignal.timeout(20000) }); } catch { throw Error('Sem conexão com o Lidraughts.'); }
+      if (!r.ok) throw Error('O Lidraughts não respondeu agora. Tente mais tarde.');
+      return (await r.json()).filter((u) => u.perfs?.brazilian?.games).map((u) => ({ nome: u.username, titulo: u.title || '', pais: u.profile?.country || '', pontos: u.perfs.brazilian.rating, jogos: u.perfs.brazilian.games }));
+    })().catch((e) => { this.lista = null; throw e; });
+  },
+
   linha(g) {
     if (g.variant !== 'brazilian' || g.status === 'noStart' || g.status === 'started' || !g.moves) return null;
     const p = g.initialFen ? Regras.deFen(g.initialFen) : Regras.inicial(), s = p && codifica(p, g.moves.split(' '));

@@ -12,6 +12,7 @@ const IC_JOGO = {
   n: desenho('<rect x="3.500" y="3.500" width="17" height="17" rx="1.500"/><path d="M3.500 12h17M12 3.500v17"/><path d="M12 3.500h8.500V12H12ZM3.500 12H12v8.500H3.500Z" fill="currentColor" stroke="none" opacity=".45"/>'),
   t: desenho('<rect x="3.500" y="3.500" width="17" height="17" rx="3.500"/><g fill="currentColor" stroke="none"><circle cx="8.300" cy="8.300" r="1.600"/><circle cx="15.700" cy="8.300" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="8.300" cy="15.700" r="1.600"/><circle cx="15.700" cy="15.700" r="1.600"/></g>'),
   l: desenho('<path d="M12 6.500C10 5 7 4.500 3 4.500v14c4 0 7 .5 9 2 2-1.500 5-2 9-2v-14c-4 0-7 .5-9 2ZM12 6.500v14"/>'),
+  p: desenho('<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/>'),
   dica: desenho('<path d="M9 18h6m-5 3h4M8 15c0-2-3-3-3-7a7 7 0 0 1 14 0c0 4-3 5-3 7Z"/>'),
   volta: desenho('<path d="M8 4 3.500 8.500 8 13M4 8.500h10a6 6 0 0 1 0 12H8"/>'),
   empate: desenho('<path d="M5 9h14M5 15h14" stroke-width="2.400"/>'),
@@ -29,7 +30,7 @@ function ritmoGuardado(pdnTexto) {
 // Uma linha do histórico: ritmo, resultado, sua cor, adversário e data.
 function linhaPartida(x, i) {
   const r = ritmoGuardado(x.t), s = { V: ['ganhou', 'M7 12h10M12 7v10'], D: ['perdeu', 'M7 12h10'] }[x.r?.[0]] || ['empatou', 'M7.500 9.500h9M7.500 14.500h9'];
-  const rival = x.dxp || x.n === 'Força total' ? x.n : 'Nível ' + x.n;
+  const rival = x.dxp || x.sosia || x.n === 'Força total' ? x.n : 'Nível ' + x.n;
   return `<button class="linha-partida" data-partida="${i}"><span class="lp-ritmo" title="${r.nome}">${icRitmo(r.k)}${r.curto ? `<small>${r.curto}</small>` : ''}</span>
     <i class="lp-fim ${s[0]}">${desenho(`<path d="${s[1]}"/>`)}</i><b>${esc(x.r)}</b>
     <span class="lp-rival"><i class="pedrinha ${x.eu === 1 ? 'clara' : ''}" title="Você jogou de ${x.eu === 1 ? 'brancas' : 'pretas'}"></i>${esc(rival)}</span><span class="lp-data">${esc(x.d)}</span></button>`;

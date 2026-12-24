@@ -19,29 +19,33 @@ def foto(g, nome, x, y, w):  # recorte 16:9 da tela, em WebP sem metadados
     print(nome, (SAI / f'{nome}.webp').stat().st_size, flush=True)
 
 
+ESTUDO = r"""async () => {
+  await sosias.listaMestres(); const M = sosias.mestres, caps = [];
+  const T = ['As brancas ocupam o centro e deixam a pedra de a1 em casa. O plano é trocar em c5 na hora certa.', 'A troca abre a coluna. **Repare** na casa e5, que fica fraca.', 'Um lance calmo, que mantém todas as reservas.'];
+  for (const [i, nome] of ['A luta pelo centro', 'O flanco esquerdo', 'Trocas na hora certa', 'O final com uma pedra a mais'].entries()) {
+    const x = M[i * 3].jogos.find((j) => j.s.length > 50), a = arvore(); let n = a.raiz, k = 0;
+    for (const m of decodifica('', x.s).lances) { n = joga(n, m); k++; if (k % 8 === 5) n.com = T[(k >> 3) % 3]; if (k % 13 === 6) marcaNo(n, k % 2 ? 5 : 1); }
+    a.cab = { White: 'Ana', Black: 'Bruno', Event: 'Torneio da cidade', Date: '2026.10.0' + (i + 1) };
+    caps.push(novoCap({ nome, texto: 'Este capítulo mostra **como** disputar as casas centrais.\n# O plano\nTrocar cedo, avançar a pedra de c3 e guardar as reservas.', pdn: pdn(a) }));
+  }
+  const e = novoEstudo({ nome: 'Damas passo a passo', sobre: 'Partidas comentadas para quem quer melhorar', caps });
+  e.livro = { autor: 'Ana Lima', ano: '2026' }; S.e.lista.push(e); await salvaEstudo(e); abreEstudo(e);
+}"""
 with abre(1280, 800, CFG) as (g, erros):
-    j = g.evaluate
-    j("baseFinais.oferece=()=>{};novidades.inicio=()=>{};document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
-    g.wait_for_timeout(1500)
-    # a lista de aberturas, com um pouco de progresso
-    j("""()=>{const g=(id,l)=>{const c=cursoDe(id);ab.cursos[id]={};l.forEach((n,i)=>{ab.cursos[id][c.linhas[i]]={n,t:Date.now()+n*2*DIA}})};
-     g('almapura',[3,3,2,1,1]);g('bodyanskiy',[2,1]);g('russa',[1]);ab.ultimo='almapura';troca('aberturas')}""")
-    g.wait_for_timeout(700); foto(g, 'aberturas', 52, 30, 1228)
-    # a explicação do lance e o mapa da abertura
-    j("abreCurso('almapura','aprender',5);0"); j("ab.vistas={};0"); g.wait_for_function("S.o.estado==='vez'"); g.wait_for_timeout(500)
-    foto(g, 'treinador', 52, 30, 1228)
-    # o erro mostrado no tabuleiro
-    j("abreCurso('alma','praticar',0);0"); g.wait_for_function("S.o.estado==='vez'")
-    j("lanceHumano(Regras.acha(S.o.ponta.pos,S.o.lances[S.o.k]),true);0"); g.wait_for_function("S.o.estado==='vez'&&S.o.k>1")
-    j("lanceHumano(Regras.acha(S.o.ponta.pos,'d4-e5'),true);0"); g.wait_for_function("S.o.estado==='erro'&&!!S.o.erro.resposta"); g.wait_for_timeout(500)
-    foto(g, 'castigo', 52, 30, 1228)
-    # a tela inicial com o cartão de análise no meio da animação
-    j("novaAba();0"); g.wait_for_timeout(400); g.hover('.convite.analise'); g.wait_for_timeout(100)
-    j("for(const a of document.getAnimations())if(a.animationName?.startsWith('an-')){a.pause();a.currentTime=3200}"); g.wait_for_timeout(200)
-    foto(g, 'inicio', 52, 30, 1228)
-    # a barra nova, com o número ao lado
-    j("""()=>{const a=arvore();let n=a.raiz;for(const t of 'c3-d4 d6-c5 b2-c3 f6-g5 c3-b4 e7-d6'.split(' '))n=joga(n,Regras.acha(n.pos,t));
-     abreAnalise(a);vai(n,{livre:true})}""")
-    g.wait_for_function("agora().pai&&agora()?.av?.linhas?.[0]?.d>12", timeout=30000); g.hover('#barra'); g.wait_for_timeout(1500)
-    foto(g, 'barra', 52, 30, 1228)
+    j = g.evaluate; g.set_default_timeout(30000)
+    j("baseFinais.oferece=()=>{};novidades.inicio=()=>{};document.querySelectorAll('dialog[open]').forEach(d=>d.close())"); g.wait_for_timeout(1200)
+    # sósia de um mestre
+    j("troca('jogar');abrePersonaliza('rival');0"); g.click('[data-ps-rival=c]'); g.click('[data-ps-mestre="Alexander Shvartsman"]'); g.wait_for_selector('.ficha-sosia', timeout=60000)
+    j("$('.ps-corpo').scrollTop=310;0"); g.wait_for_timeout(500); foto(g, 'sosia', 150, 36, 980)
+    # abertura escolhida
+    j("cfg.comeco='a';cfg.abNome='Alma';cfg.abQuem='eu';pers.guia='comeco';pintaPersonaliza();0"); g.wait_for_timeout(300); j("$('.ps-corpo').scrollTop=0;0"); foto(g, 'comeco', 150, 36, 980); g.click('.ps-topo button')
+    # estudo e livro
+    j(ESTUDO); g.wait_for_timeout(500); j("S.e.guia='texto';vai(caminho(ultimo(S.e.arv.raiz))[6]);0"); g.wait_for_timeout(900); foto(g, 'estudo', 52, 30, 1228)
+    pronto = "ED.R&&$('#ed-rolo .prensa')?.dataset.pronto&&!/Mont/.test($('#ed-info').textContent)"
+    g.click('.cab-estudo [data-acao=es-livro]'); g.wait_for_function(pronto); j("ED.R=null;0"); g.click('[data-ed-modelo=moderno]'); g.wait_for_function(pronto); g.mouse.move(700, 20); g.wait_for_timeout(500)
+    foto(g, 'livro', 0, 0, 1280)
+    j("(()=>{const f=[...$$('#ed-rolo .folha')].find(x=>x.querySelector('.dia'));$('#ed-palco').scrollTop+=f.getBoundingClientRect().top-90})()"); g.wait_for_timeout(300); foto(g, 'paginas', 0, 0, 1280); g.click('[data-ed-acao=fecha]')
+    # capturas
+    j("troca('busca');0"); g.wait_for_selector('#bu-form'); j("S.b.f={...VAZIA,abertura:'Russa',cn:'4',ct:'2'};S.b.abertos=new Set(['cap']);procura();desenhaBusca($('#pagina'));0"); g.wait_for_function('!S.b.capFalta')
+    j("$('[data-grupo-busca=cap]').scrollIntoView();0"); g.wait_for_timeout(400); foto(g, 'capturas', 52, 30, 1228)
     assert not erros, erros

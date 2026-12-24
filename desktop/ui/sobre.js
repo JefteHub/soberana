@@ -25,6 +25,8 @@ const SOBRE = [
     ['Scan, de Fabien Letouzey', 'Pelo conhecimento público sobre engines de damas.'],
     ['Lichess, En Croissant e Lucas Chess', 'Pelas ideias de interface. Nenhum código foi copiado.'],
     ['Quicksand e Nunito', 'Fontes do programa, livres sob a licença OFL.'],
+    ['Partidas dos mestres', 'Coleção de damas russas do programa RU64 (ru64.sibhost.ru).'],
+    ['Fotos dos mestres', 'Do Wikimedia Commons, recortadas. Shvartsman: Villem Lüüs, CC BY-SA 3.0. Kolesov: НВК Саха, CC BY 3.0. Amrilloev: Rustam Shayakhmetov, CC BY-SA 3.0. Vigman: DamEditor, CC BY-SA 4.0. Kuperman: Harry Pot, Anefo, Nationaal Archief, CC BY 4.0.'],
     ['Tauri', 'Base da janela do programa.']]],
   ['Atalhos', [
     ['← e →', 'Lance anterior e próximo lance.'], ['↑ e ↓', 'Começo e fim da partida.'], ['Espaço', 'Liga e pausa a engine.'],

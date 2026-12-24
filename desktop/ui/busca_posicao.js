@@ -59,7 +59,7 @@ function filtroPosicional(f) {
     return !f.posicao || !!b.pos?.ids?.has(x);
   };
 }
-const esperandoBusca = () => !!(S.b && ((CAMPOS_MAT.some((k) => S.b.f[k] !== '') && !S.b.mat) || (S.b.f.posicao && !S.b.pos?.ids)));
+const esperandoBusca = () => !!(S.b && (S.b.capFalta || (CAMPOS_MAT.some((k) => S.b.f[k] !== '') && !S.b.mat) || (S.b.f.posicao && !S.b.pos?.ids)));
 // Posição atual da análise; se ela estiver no começo, a última da linha principal.
 function noDaAnalise() {
   const a = S.a?.arv; if (!a) return null;

@@ -10,7 +10,7 @@ function htmlLances(a) {
       if (!(k % 2) || inicio) h += '<span class="n">' + (1 + (k >> 1)) + (k % 2 ? '…' : '.') + '</span>';
       h += `<a tabindex="0" role="button" data-no="${n.id}" class="${cl || ''} ${n === a.atual ? 'aqui' : ''}" style="grid-column:${2 + k%2}"><span>${verLance(n.txt).replaceAll('x', '<wbr>x')}${SIMB[cl] ? selo(cl) : ''}${simbolos(n)}</span><small>${notaExibida(n) == null ? '' : fmt(notaExibida(n), n.pos)}</small></a>`;
       inicio = false;
-      if (n.com) { h += `<p class="coment">${esc(n.com)}</p>`; inicio = true; }
+      if (n.com) { h += `<p class="coment">${textoRico(n.com)}</p>`; inicio = true; }
       if (n.pai.filhos[0] === n && !corta) for (const v of n.pai.filhos.slice(1)) {
         h += '<div class="var lances">' + linha(v, k) + '</div>'; inicio = true;
       }

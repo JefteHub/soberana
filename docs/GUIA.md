@@ -28,7 +28,7 @@ Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa
 
 ## 1. Instalar
 
-**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.5.4_x64-setup.exe`. É um arquivo só, com tudo dentro.
+**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.9.0_x64-setup.exe`. É um arquivo só, com tudo dentro.
 
 **Passo 2. Abra o arquivo.** Ele fica na sua pasta Downloads.
 
@@ -75,6 +75,16 @@ A barra da esquerda leva a cada parte do programa: Jogar, Analisar, Puzzles, Est
 Para mover, arraste a pedra ou clique nela e depois na casa. Durante a partida você pode pedir uma **Dica** ou **Voltar lance**. Use **Voltar lance** ou **Ctrl+Z** mesmo com o relógio ligado. A Soberana volta à sua última decisão e restaura o tempo anterior à jogada. Funciona também se a partida acabou de terminar.
 
 No fim, clique em **Revisar partida** para ver onde o jogo foi decidido.
+
+### Escolher a abertura ou a posição
+
+Clique em **Personalizar**. Você pode obrigar o adversário a jogar uma abertura (escolhida por você, sorteada ou escolhida pela Soberana), começar de uma posição montada por você e escolher o jeito dela de jogar.
+
+### Jogar contra o sósia de um jogador
+
+![Sósia](../desktop/ui/novidades/sosia.webp)
+
+O sósia joga o que uma pessoa costuma jogar. Digite o seu apelido do Lidraughts, o de um amigo, escolha um dos 200 melhores do site (com filtro por país) ou um dos 18 mestres que já vêm no programa. Enquanto a partida segue o que ele já jogou, os lances são dele. Quando sai disso, continua a Soberana no nível que você escolheu, com os hábitos dele. Os sósias ficam salvos no seu computador.
 
 ---
 
@@ -151,11 +161,17 @@ Estudos servem para guardar aulas, aberturas e finais. Cada estudo tem capítulo
 
 Para mandar o estudo a alguém, use a guia **Enviar**. A outra pessoa abre o arquivo em **Importar PDN**.
 
+### Fazer um livro
+
+![Livro](../desktop/ui/novidades/livro.webp)
+
+Com o estudo aberto, transforme-o em livro. Escolha o modelo, a capa, as fontes, o papel e os diagramas, e veja as páginas na hora. Salve em **PDF**, igual à prévia, ou em **Word**, para continuar editando.
+
 ---
 
 ## 8. Procurar partidas
 
-A **Busca avançada** tem dezenas de milhares de partidas. Filtre por jogador, resultado, abertura, pontos, data e relógio, e clique numa partida para abrir.
+A **Busca avançada** tem dezenas de milhares de partidas. Filtre por jogador, resultado, abertura, pontos, data e relógio, e clique numa partida para abrir. Também dá para filtrar por **capturas**: por exemplo, 4 peças tomadas em até 2 tempos.
 
 ![Busca avançada](../assets/programa-busca.png)
 

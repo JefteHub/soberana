@@ -17,7 +17,7 @@ function etiquetasBusca() {
     faixa('pts', 'Pontos'), faixa('lan', 'Lances'), (f.dia1 || f.dia2) && [['dia1', 'dia2'], `Data: ${data(f.dia1) || '…'} a ${data(f.dia2) || '…'}`],
     faixa('ini', 'Relógio', ' min'), faixa('inc', 'Acréscimo', ' s'), faixa('dur', 'Duração', ' min'),
     f.base && [['base'], 'Base: ' + txt('base')], f.fonte && [['fonte'], FONTE[f.fonte]], f.vale && [['vale'], f.vale === '1' ? 'Valendo pontos' : 'Amistosas'],
-    f.puzzle && [['puzzle'], 'Viraram puzzle'], (f.mbp || f.mbd || f.mpp || f.mpd) && [['mbp', 'mbd', 'mpp', 'mpd'], 'Material'], f.posicao && [['posicao'], 'Passou pela posição']].filter(Boolean);
+    f.puzzle && [['puzzle'], 'Viraram puzzle'], (f.mbp || f.mbd || f.mpp || f.mpd) && [['mbp', 'mbd', 'mpp', 'mpd'], 'Material'], f.posicao && [['posicao'], 'Passou pela posição'], ...etiquetaCaptura(f)].filter(Boolean);
   return l.map(([ks, t]) => `<button type="button" data-tira="${ks.join(',')}" title="Tirar este filtro">${esc(t)}<span aria-hidden="true">×</span></button>`).join('');
 }
 // Depois de mudar um filtro: números nos grupos, botão Limpar e etiquetas.
@@ -123,6 +123,7 @@ function procura() {
     if (f.puzzle && !(c[0][0] === 'L' && b.puzzles.has(c[0].slice(1)))) return false;
     return !extra || extra(x);
   });
+  b.achadas = filtraCapturas(b.achadas, f, lados);
   const v = { data: (x) => x.d, pontos: (x) => (+x.c[3] + +x.c[4]) / 2, lances: (x) => x.q, duracao: (x) => +x.c[10] || 0 }[f.ordem], s = f.sentido === 'asc' ? 1 : -1;
   b.achadas = b.achadas.map((x) => [v(x), x]).sort((a, c) => s * (a[0] - c[0])).map((x) => x[1]); b.mostra = 50;
 }
@@ -154,6 +155,7 @@ function desenhaBusca(P) {
     ${grupo('rit', 'Data e ritmo', `${campo('dia1', 'Data', faixa('dia', 'date', 'Data').replace('faixa', 'faixa datas'))}${campo('ini1', 'Relógio, em minutos', faixa('ini', 'number', 'Minutos'))}${campo('inc1', 'Acréscimo, em segundos', faixa('inc', 'number', 'Segundos'))}${campo('dur1', 'Duração, em minutos', faixa('dur', 'number', 'Duração'))}`)}
     ${grupo('ori', 'Origem', `${htmlCampoBase(f)}${campo('fonte', 'De onde veio', esc1('fonte', [['', 'Todas'], ...Object.entries(FONTE)]))}${campo('vale', 'Tipo', esc1('vale', [['', 'Qualquer'], ['1', 'Valendo pontos'], ['0', 'Amistosa']]))}<label class="linha inteira">Só partidas que viraram puzzle<input type="checkbox" name="puzzle" ${f.puzzle ? 'checked' : ''}></label>`)}
     ${grupo('pos', 'Posição e material', htmlFiltroPosicional(f).replace(/^<section class="material">/, '<div class="material inteira">').replace(/<\/section>$/, '</div>'))}
+    ${grupo('cap', 'Capturas e damas', htmlCapturas(esc1, campo, faixa))}
     <datalist id="bu-nomes">${b.frequentes.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></form>
     <div class="achados"><header><div id="bu-conta" role="status"></div><div class="ordena"><label for="bu-ordem">Ordem</label>${esc1('ordem', [['data', 'Data'], ['pontos', 'Pontos'], ['lances', 'Número de lances'], ['duracao', 'Duração']])}${esc1('sentido', [['desc', SENTIDO[f.ordem][0]], ['asc', SENTIDO[f.ordem][1]]])}<button data-acao="bu-poe" title="Pôr todas as partidas achadas numa base">Pôr na base</button><button data-acao="bu-importa">Importar PDN</button></div><div class="etiquetas" id="bu-etiquetas"></div></header><div id="bu-lista"></div></div></div>`;
   for (const d of $$('[data-grupo-busca]', P)) d.ontoggle = () => { if (d.open) b.abertos.add(d.dataset.grupoBusca); else b.abertos.delete(d.dataset.grupoBusca); };
@@ -167,7 +169,7 @@ function listaBusca() {
   $('#bu-conta').innerHTML = `<h2>${l.length === 1 ? '1 partida' : num(l.length) + ' partidas'}</h2>${l.length ? `<div class="placar-busca" role="img" aria-label="Brancas venceram ${pc(t[1])}, empates ${pc(t[0])}, pretas venceram ${pc(t[2])}">${[[1, 'br', 'Brancas'], [0, 'em', 'Empates'], [2, 'pr', 'Pretas']].map(([k, c, n]) => `<i class="${c}" style="flex:${t[k]}" title="${n}: ${num(t[k])}">${t[k] / soma > .12 ? pc(t[k]) : ''}</i>`).join('')}</div>` : ''}`;
   $('#bu-lista').innerHTML = (l.length ? l.slice(0, b.mostra).map((x, i) => {
     const c = x.c, lado = (n, r, k) => `<span class="${String(c[5]) === String(k) ? 'venceu' : ''}"><i class="disco ${k === 2 ? 'p' : ''}"></i><b>${esc(n)}</b>${r ? `<small>${r}</small>` : ''}</span>`;
-    return `<article><button data-jogada="${i}"><div class="pares-jogo">${lado(c[1], c[3], 1)}${lado(c[2], c[4], 2)}</div><output>${c[5] === '' ? '–' : ['1–1', '2–0', '0–2'][c[5]]}</output><div class="sobre-jogo"><span>${esc(aberturaDe(x)) || (c[11] ? (c[11].split(',').length === 23 ? 'Abertura sorteada' : 'Posição montada') : 'Abertura sem nome')}</span><small>${[Math.ceil(x.q / 2) + ' lances', FIM_BUSCA[c[6]]].filter(Boolean).join(', ')}</small></div><div class="quando"><span>${dia(x.d)}</span><small>${[FONTE[c[0][0]], relogioCurto(c[7])].filter(Boolean).join(' ')}</small></div></button><button class="mais" data-menu-jogada="${i}" aria-label="Opções da partida" title="Opções">•••</button></article>`;
+    return `<article><button data-jogada="${i}"><div class="pares-jogo">${lado(c[1], c[3], 1)}${lado(c[2], c[4], 2)}</div><output>${c[5] === '' ? '–' : ['1–1', '2–0', '0–2'][c[5]]}</output><div class="sobre-jogo"><span>${esc(aberturaDe(x)) || (c[11] ? (c[11].split(',').length === 23 ? 'Abertura sorteada' : 'Posição montada') : 'Abertura sem nome')}</span><small>${[textoCaptura(x), Math.ceil(x.q / 2) + ' lances', FIM_BUSCA[c[6]]].filter(Boolean).join(', ')}</small></div><div class="quando"><span>${dia(x.d)}</span><small>${[FONTE[c[0][0]], relogioCurto(c[7])].filter(Boolean).join(' ')}</small></div></button><button class="mais" data-menu-jogada="${i}" aria-label="Opções da partida" title="Opções">•••</button></article>`;
   }).join('') + (l.length > b.mostra ? `<button class="mais-jogos" data-acao="bu-mais">Mostrar mais ${Math.min(50, l.length - b.mostra)}</button>` : '')
     : lid.valido(b.f.j1.trim()) && !b.nomes.has(b.f.j1.trim().toLowerCase()) ? `<div class="vazio"><h2>Nenhuma partida de ${esc(b.f.j1.trim())} neste computador</h2><p>Se essa pessoa joga no Lidraughts, as partidas vêm do site e ficam guardadas aqui.</p><div class="botoes"><button class="forte" data-acao="bu-lid">Buscar no Lidraughts</button></div></div>`
     : '<div class="vazio"><h2>Nenhuma partida com esses filtros</h2><p>Tire um dos filtros ou aumente as faixas. Para buscar nas suas partidas do PlayOK ou de outro site, importe o arquivo PDN. Para buscar alguém do Lidraughts, digite o apelido completo em Jogador.</p></div>');
@@ -184,7 +186,7 @@ document.addEventListener('input', (e) => {
   clearTimeout(timerProcura); timerProcura = setTimeout(() => { if (S.aba !== 'busca') return; procura(); listaBusca(); $('.achados').scrollTop = 0; }, 180);
 });
 document.addEventListener('submit', (e) => { if (e.target.id === 'bu-form') e.preventDefault(); });
-const abreAchada = (x) => { if (x.eu) cfg.virado = x.eu === -1; else cfg.virado = false; abreAnalise(arvoreDe(x)); };
+const abreAchada = (x) => { if (x.eu) cfg.virado = x.eu === -1; else cfg.virado = false; const a = arvoreDe(x); a.atual = noDoMomento(x, a); abreAnalise(a); };
 async function importaPartidas(t) {
   const b = S.b, novas = [], ja = new Set(b.minhas.map((x) => x.c[12] + x.c[1] + x.c[2] + x.c[9])); let ruins = 0, rep = 0;
   for (const x of dividePdn(t)) {

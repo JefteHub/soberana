@@ -21,7 +21,7 @@ function nomeDoc(d) {
   if (d.nome) return d.nome;
   if (d.tipo === 'analisar') return nomeAuto(d.a.arv);
   if (d.tipo === 'jogar' && S.j?.dxp) return 'Duelo DXP';
-  if (d.tipo === 'jogar') return S.j && !S.j.montando && S.j.eu ? `Você × Soberana${S.j.fim ? '' : ' (jogando)'}` : 'Jogar';
+  if (d.tipo === 'jogar') return S.j && !S.j.montando && S.j.eu ? `Você × ${S.j.sosia ? nomeSosia(S.j.sosia) : 'Soberana'}${S.j.fim ? '' : ' (jogando)'}` : 'Jogar';
   if (d.tipo === 'puzzles') return S.temas || !S.p?.z ? 'Puzzles' : `Puzzles · ${TEMAS[cfg.tp]?.[1] || ''}`;
   return 'Nova aba';
 }
@@ -138,7 +138,7 @@ function recorteAnalise() {
 function paginaInicio(P) {
   const g = (dado('partidas') || []).slice(0, 6), N = NIVEIS[cfg.nivel];
   P.innerHTML = `<div class="inicio"><div class="comeco">
-      <button class="convite" data-inicio="jogar"><span class="convite-texto"><strong>Jogar com a Soberana</strong><span>${N.go ? 'Nível ' + N.n : N.n}. ${N.d}</span><em><svg viewBox="0 0 24 24"><path d="M5 3v18l16-9Z"/></svg>Jogar</em></span>${recorteTabuleiro()}</button>
+      <button class="convite" data-inicio="jogar"><span class="convite-texto"><strong>${sosiaAtivo() ? esc('Jogar com ' + 'o sósia de ' + sosiaAtivo().nome) : 'Jogar com a Soberana'}</strong><span>${N.go ? 'Nível ' + N.n : N.n}. ${N.d}</span><em><svg viewBox="0 0 24 24"><path d="M5 3v18l16-9Z"/></svg>Jogar</em></span>${recorteTabuleiro()}</button>
       <button class="convite analise" data-inicio="analisar"><span class="convite-texto"><strong>Analisar uma partida</strong><span>Mova as peças e veja o melhor lance, o erro e quem está ganhando.</span><em>${IC('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 12l2-3 2 2 2-3"/>')}Analisar</em></span>${recorteAnalise()}</button>
       <div class="caminhos">${CAMINHOS.map(([k, t, d, ic]) => `<button data-inicio="${k}">${IC(ic)}<strong>${t}</strong><small>${d()}</small></button>`).join('')}</div>
     </div>${g.length ? `<section class="recentes"><h3>Partidas recentes</h3><ul class="lista">${g.map((x, k) => `<li>${linhaPartida(x, k)}</li>`).join('')}</ul></section>` : ''}</div>`;

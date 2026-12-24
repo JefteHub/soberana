@@ -1,0 +1,47 @@
+/* Personalizar a partida e sósias */
+.partida-nova .inicio-jogo {grid-template-columns:1fr 1fr 1.18fr 1.42fr}
+.partida-nova .inicio-jogo button {font-size:clamp(12.5px,3.1cqw,15px)}
+@container (max-width:430px) {.partida-nova .inicio-jogo svg.ic {display:none}}
+.partida-nova .rival-sosia {grid-template-columns:auto 1fr auto;align-items:center;gap:12px}
+.partida-nova .rival-sosia button {padding:4px 14px}
+.partida-nova .daqui .botoes {margin:0}
+.pedra-sosia {width:48px;height:48px;flex:none;display:block;border-radius:50%} .pedra-sosia text {font:600 16px "Segoe UI",sans-serif;fill:#fff}
+#personaliza {width:min(760px,94vw);height:min(720px,92vh);padding:0;overflow:hidden;outline:none;border:0;border-radius:10px}
+#personaliza[open] {display:flex;flex-direction:column}
+#personaliza .ps-topo {display:flex;align-items:center;justify-content:space-between;padding:18px 24px 12px}
+#personaliza .guias {padding:0 24px;flex:none}
+.ps-corpo {padding:20px 24px 28px;overflow-y:auto;display:grid;gap:18px;align-content:start;flex:1}
+.ps-corpo h3 {font-size:16px} .ps-corpo label {color:var(--forte)}
+.ps-dois {display:grid;grid-template-columns:1fr 1fr;gap:10px} .ps-lista {display:grid;gap:6px}
+.ps-dois button,.ps-lista button {align-content:start;text-align:left;padding:13px 16px;border-radius:7px;display:grid;gap:2px}
+.ps-dois strong,.ps-lista strong {color:var(--forte);font-size:15px} .ps-dois small,.ps-lista small {font-size:13px;color:var(--fraco)}
+.ps-dois [aria-pressed=true] small,.ps-lista [aria-pressed=true] small {color:#cfe3f6}
+.cria-sosia {display:grid;gap:8px} .cria-sosia > div {display:flex;gap:8px} .cria-sosia input {flex:1;min-width:0}
+.ps-corpo input:not([type=checkbox]) {border:1px solid var(--linha);border-radius:4px;padding:8px 10px;background:var(--fundo);color:var(--forte);user-select:text}
+.obra-sosia {display:flex;align-items:center;gap:14px;background:var(--alto);padding:14px;border-radius:8px} .obra-sosia > div {flex:1;display:grid;gap:4px} .obra-sosia strong {color:var(--forte)}
+.obra-sosia progress {width:100%;height:6px;accent-color:var(--azul-c)}
+.cartas-sosia {display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.carta-sosia {display:flex;align-items:center;gap:11px;text-align:left;padding:9px 11px;border-radius:8px} .carta-sosia span {display:grid;min-width:0} .carta-sosia strong {color:var(--forte);overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .carta-sosia small {color:var(--fraco);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .carta-sosia .pedra-sosia {width:40px;height:40px} .carta-sosia[aria-pressed=true] small {color:#cfe3f6}
+.ficha-sosia {display:grid;gap:14px;background:var(--fundo);border-radius:10px;padding:18px}
+.ficha-sosia header {display:flex;gap:14px;align-items:center} .ficha-sosia header > div {flex:1} .ficha-sosia header h3 {font-size:19px} .ficha-sosia header button {background:none;padding:8px} .ficha-sosia .placar-busca {box-shadow:0 0 0 1px var(--linha)}
+.ab-sosia {display:grid;grid-template-columns:1fr 1fr;gap:26px} .ab-sosia h4 {margin:0 0 6px;font-size:14px;font-weight:600;color:var(--forte);display:flex;gap:7px;align-items:center}
+.ab-sosia ul {list-style:none;margin:0;padding:0;display:grid;gap:7px} .ab-sosia li {display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:13.5px} .ab-sosia li b {font-weight:600;color:var(--forte)}
+.ab-sosia li i {grid-column:1/-1;grid-row:2;height:4px;border-radius:2px;background:linear-gradient(var(--azul),var(--azul)) 0/var(--p) 100% no-repeat var(--alto)}
+.ps-abertura {display:grid;gap:10px} .linha-ab {color:var(--forte);font-variant-numeric:tabular-nums}
+.ps-posicao {display:grid;grid-template-columns:auto 1fr;gap:20px} .ps-posicao > div:only-child {grid-column:1/-1} .ps-posicao svg {width:230px;border-radius:4px} .ps-posicao > div {display:grid;gap:10px;align-content:start}
+.errado:empty {display:none} .ps-corpo .errado {color:#ff8a8d}
+.ps-lista.duas {grid-template-columns:1fr 1fr;gap:8px} .ps-lista.duas button {align-content:start}
+.partida-nova .rival-sosia .rosto {width:48px;height:48px;border-radius:50%}
+.partida-nova .rival-sosia > div {min-width:0} .partida-nova .rival-sosia h3 {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-height:900px) {.partida-nova .cores-jogo button {flex-direction:row;min-height:44px}}
+@media (max-height:700px) {.partida-nova .rival-sosia .rosto,.partida-nova .rival-sosia .pedra-sosia {width:38px;height:38px} .partida-nova:has(#cronometro:checked) .rival-sosia .fraco {display:none}}
+.ps-nivel {display:grid;gap:10px} .ps-nivel .fraco {font-size:14px;text-align:right} .ps-nivel .niveis {grid-template-columns:repeat(9,minmax(0,1fr));gap:6px} .ps-nivel .niveis button {display:grid;place-items:center;min-height:40px;font-size:16px;font-weight:600;border-radius:6px} .ps-nivel .niveis [aria-pressed=true] {background:var(--azul);color:#fff} .ps-nivel .niveis svg {width:23px;height:23px;stroke-width:2.2}
+.ps-resumo {display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 24px;background:var(--fundo);flex:none;font-size:14px} .ps-resumo strong {color:var(--forte);font-weight:600} .ps-resumo .falta {color:var(--forte)} .ps-corpo p {margin:0}
+.ps-abertura h3:not(:first-child) {margin-top:8px}
+#lado-cima .pedra-sosia,#lado-baixo .pedra-sosia {width:24px;height:24px} #personaliza [aria-pressed=true]:hover {background:#1f568c}
+.par-cap {display:grid;grid-template-columns:1.45fr 1fr;gap:7px} .par-cap > * {min-width:0} .par-cap input {width:100%}
+.par-cap:has(#bu-dm) {grid-template-columns:1fr 1.45fr}
+.par-cap select,.par-cap input {padding-left:8px;padding-right:4px}
+.ps-gente {display:grid;gap:12px} .ps-dois.curtos button {padding:9px 14px;text-align:center}
+.filtros-gente {display:flex;flex-wrap:wrap;gap:8px;align-items:center} .filtros-gente select {max-width:205px} .filtros-gente .fraco {margin-left:auto;font-size:13.5px}
+.ps-gente .carta-sosia small {line-height:1.35}

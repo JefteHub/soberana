@@ -75,6 +75,12 @@ Execute `node ferramentas/gera_aberturas.js` para gerar `ui/aberturas.js`: 81 no
 
 `ui/cursos.js` é gerado. `gera_cursos.js` monta as linhas: as respostas do adversário são as mais jogadas no banco e os lances de quem estuda são escolhidos entre os aprovados pela Soberana 3. As explicações são escritas à mão em `ferramentas/cursos/textos_*.txt`. `avalia_cursos.js` calcula a nota de cada posição e `junta_cursos.js` junta tudo e falha se faltar texto. Teste com `teste_aberturas.py`.
 
+## Mestres do sósia
+
+`ui/mestres.txt` tem as partidas de 18 mestres, até 600 de cada, e é gerado por `node ferramentas/gera_mestres.js <russian2012.pdn>`. O arquivo de origem é a coleção de damas russas distribuída pelo site RU64. Como a regra russa difere da brasileira em alguns pontos, cada partida é cortada no primeiro lance que a regra brasileira não permite. O sósia de cada mestre só é montado quando a pessoa escolhe.
+
+O sósia é estatística das partidas do jogador (`ui/sosia_conta.js`): o que ele jogou em cada posição e a frequência de cada tipo de lance. Não há treino nem rede nova, e a rede da Soberana não muda. `node ferramentas/teste_sosia.js <apelido>` mede o acerto em partidas que ficaram fora das contas: de 35% a 45% de lances iguais com 1.000 partidas, contra cerca de 17% ao acaso.
+
 ## Partidas da busca
 
 Execute `node ferramentas/gera_partidas.js <pasta do Lidraughts> <pasta do PlayOK>` para gerar `ui/partidas/banco.txt`. O formato está descrito no gerador. Se a ordem de `Regras.lances` mudar, gere de novo.

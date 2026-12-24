@@ -1,30 +1,35 @@
 {
-  "versao": "0.8.0",
+  "versao": "0.9.0",
   "itens": [
     {
-      "img": "aberturas.webp",
-      "titulo": "Aprenda aberturas",
-      "texto": "São 15 cursos e 131 linhas, de graça e sem limite. Tem Alma, Bodyanskiy, Gambito Kukuiev, Russa, Napolitana e outras."
+      "img": "sosia.webp",
+      "titulo": "Jogue contra um sósia, até o seu",
+      "texto": "Crie o seu, o de um amigo ou escolha um dos 18 mestres. Ele segue as partidas do jogador. Fora delas, joga no nível que você escolher, com os hábitos dele."
     },
     {
-      "img": "treinador.webp",
-      "titulo": "O motivo de cada lance",
-      "texto": "O treinador joga pelo adversário e explica por que cada lance funciona. As linhas voltam no dia certo para você não esquecer."
+      "img": "comeco.webp",
+      "titulo": "Você escolhe como a partida começa",
+      "texto": "Em Jogar, clique em Personalizar. Escolha a abertura, deixe a Soberana escolher, sorteie ou comece de uma posição sua."
     },
     {
-      "img": "castigo.webp",
-      "titulo": "Errou? Veja o que acontece",
-      "texto": "O tabuleiro mostra a resposta do adversário e o que você perde. Depois teste a memória em Sequência, Relógio e Castigar."
+      "img": "livro.webp",
+      "titulo": "Transforme seu estudo em livro",
+      "texto": "Escolha capa, fonte, papel, colunas e diagramas. As páginas aparecem na hora, em cinco modelos."
     },
     {
-      "img": "inicio.webp",
-      "titulo": "Tela inicial nova",
-      "texto": "Jogar e Analisar agora ficam lado a lado. Passe o mouse no cartão de análise para ver a jogada acontecer."
+      "img": "paginas.webp",
+      "titulo": "Salve em PDF ou Word",
+      "texto": "O PDF sai igual ao que você vê. No Word, o texto, os títulos e o sumário continuam editáveis."
     },
     {
-      "img": "barra.webp",
-      "titulo": "Barra de avaliação mais precisa",
-      "texto": "Ela foi medida de novo com partidas da Soberana 3 e segue melhor o resultado real das partidas. Passe o mouse para ver só o número."
+      "img": "capturas.webp",
+      "titulo": "Busque por capturas",
+      "texto": "Por exemplo: só partidas da Russa com 4 peças tomadas em até 2 tempos. A partida abre no momento da captura."
+    },
+    {
+      "img": "estudo.webp",
+      "titulo": "Estudos mais completos",
+      "texto": "Cada capítulo pode ter um texto de abertura. Arraste para mudar a ordem, junte estudos e comece com um modelo pronto."
     }
   ]
 }

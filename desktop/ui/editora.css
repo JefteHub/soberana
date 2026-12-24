@@ -1,0 +1,45 @@
+/* Editora: a janela */
+#editora {width:100vw;height:100vh;max-width:none;max-height:none;padding:0;border:0;border-radius:0;background:#141517}
+#editora[open] {display:grid;grid-template:auto 1fr / 352px 1fr}
+#editora > header {grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:12px 18px;background:var(--cartao);border-bottom:1px solid var(--linha)}
+#editora > header h2 {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ed-opcoes {overflow-y:auto;background:var(--cartao);padding:16px 18px 40px;display:block}
+.ed-modelos {display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0 14px} .ed-modelos button {display:grid;justify-items:center;gap:6px;padding:8px 2px 7px;font-size:11.5px;border-radius:7px} .ed-modelos svg {width:38px;height:50px}
+#ed-opcoes details {border-top:1px solid var(--linha)} #ed-opcoes summary {list-style:none;cursor:pointer;padding:13px 2px;font-weight:600;color:var(--forte);font-size:15px;display:flex} #ed-opcoes summary::-webkit-details-marker {display:none} #ed-opcoes summary::after {content:'';margin:5px 4px 0 auto;width:7px;height:7px;border:solid var(--fraco);border-width:0 2px 2px 0;transform:rotate(45deg)} #ed-opcoes [open] > summary::after {transform:rotate(-135deg)}
+.ed-campos {display:grid;gap:11px;padding-bottom:18px} .ed-campos label {display:grid;grid-template-columns:1fr minmax(0,1.25fr);gap:10px;align-items:center} .ed-campos label.alto {grid-template-columns:1fr;gap:5px} .ed-campos label.liga {grid-template-columns:1fr auto}
+.ed-campos input:not([type=checkbox],[type=range],[type=color]) {width:100%;border:1px solid var(--linha);border-radius:4px;padding:6px 9px;background:var(--fundo);color:var(--forte);user-select:text} .ed-campos select {width:100%} .ed-campos input[type=color] {width:100%;height:32px;border:1px solid var(--linha);border-radius:4px;background:none;padding:2px}
+.ed-faixa {display:grid;grid-template-columns:1fr 44px;gap:8px;align-items:center} .ed-faixa input {width:100%;accent-color:var(--azul-c)} .ed-faixa output {text-align:right;font-size:13px}
+#ed-palco {overflow:auto;padding:26px;position:relative} #ed-caixa {margin:0 auto;position:relative} #ed-rolo {transform-origin:0 0}
+#ed-info {color:var(--fraco);font-size:13.5px;white-space:nowrap}
+/* As páginas */
+.prensa {display:flex;flex-wrap:wrap;gap:6mm;color:#111;font-family:var(--lf),Georgia,serif;font-size:var(--lc);line-height:var(--le);font-variant-ligatures:common-ligatures}
+.folha {position:relative;background:#fff;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;contain:strict;box-shadow:0 2px 14px #0008}
+.folha.capa > * {position:absolute;inset:0;width:100%;height:100%;display:block} .folha.capa > img {height:65%;object-fit:cover}
+.colunas {flex:1;min-height:0;display:flex;gap:var(--vao);position:relative} .colunas .col {flex:1;min-width:0;height:100%;overflow:hidden;position:relative} .colunas.fio::before {content:'';position:absolute;left:50%;top:0;bottom:0;border-left:.2mm solid #777}
+.prensa .alto-folha,.prensa .pe-folha {position:absolute;display:flex;justify-content:space-between;font:calc(var(--lc)*.84)/1.3 var(--lt),sans-serif;color:#333} .alto-folha.esq,.pe-folha.esq {flex-direction:row-reverse} .alto-folha span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .pe-folha.num-centro {justify-content:center} .pe-folha.num-centro span {position:absolute;left:0} .alto-folha b,.pe-folha b {font-weight:600}
+.prensa p {margin:0;hyphens:var(--hif);orphans:1;widows:1} .prensa.just p {text-align:justify} .prensa p.parte {text-align-last:justify} .prensa:not(.just) p.parte {text-align-last:auto} .prensa b {font-weight:700} .prensa .lc {white-space:nowrap;hyphens:manual}
+.prensa h1,.prensa h2,.prensa h3 {font-family:var(--lt),serif;color:#111;letter-spacing:0;margin:0}
+.prensa .p.t-com {margin-bottom:.45em} .prensa .p.t-lances {margin-bottom:.4em} .prensa .p.t-var {margin:0 0 .5em;padding-left:1.3em;font-size:.93em} .prensa .p.t-aviso {text-align:center;text-align-last:center;font-style:italic;margin:.2em 0 .9em} .prensa .p.t-sol {margin-bottom:.6em} .prensa .p.parte {margin-bottom:0}
+.prensa .cap h2 {font-size:1.9em;line-height:1.18} .prensa .topo-cap .cap {padding:0 0 6mm} .prensa .col .cap {padding:5mm 0 3mm} .prensa .col .cap:first-child {padding-top:0} .prensa .cap-n {font:700 1.9em/1.18 var(--lt),serif;color:var(--cor);float:left;margin-right:.45em}
+.prensa .sub {font-size:1.2em;line-height:1.3;padding:.7em 0 .35em}
+.prensa .ficha {padding:.3em 0 .8em;text-align:center;line-height:1.35} .fi-nomes {font:700 1.12em/1.35 var(--lt),serif} .fi-nomes em {font-style:normal;font-weight:400;margin:0 .5em} .fi-nomes small {font-weight:400;font-size:.82em} .fi-nomes i {display:none} .fi-onde,.fi-ab {font-style:italic;font-size:.92em}
+.prensa .dia {padding:.55em 0 .7em} .prensa figure {margin:0 auto} .prensa figure svg {display:block;width:100%} .prensa figcaption {text-align:center;font-size:.86em;font-style:italic;padding-top:.25em}
+.prensa .selo-livro svg {width:1.12em;height:1.12em;vertical-align:-.2em;margin-left:.14em}
+.prensa .ex {padding:0 0 5mm} .ex-t {padding-bottom:.35em;line-height:1.3} .ex-t span {color:#444} .ex-l {border-bottom:.25mm solid #888;height:2em}
+.prensa .li-sum {display:flex;align-items:baseline;gap:.4em;padding:.22em 0} .li-sum span b {display:inline-block;min-width:1.7em;color:var(--cor)} .li-sum i {flex:1;border-bottom:.3mm dotted #777} .li-sum em {font-style:normal}
+.folha.rosto .col {display:flex;flex-direction:column;align-items:center;text-align:center} .rosto h1 {font-size:2.9em;line-height:1.15;margin-top:18%!important;color:#111} .ro-autor {font-size:1.25em;padding-top:8%} .ro-sub {font-size:1.25em;font-style:italic;margin-top:.8em} .ro-ano {margin-top:auto}
+.dedic {font-style:italic;text-align:right;padding:30% 0 0 35%}
+.est-classico .cap {text-align:center} .est-classico .cap-n {float:none;display:block;margin:0 0 .2em;font-size:1.25em} .est-classico .topo-cap .cap {padding:9mm 0 8mm} .est-classico .cap h2 {font-size:1.6em} .est-classico .p.t-com + .p.t-com:not(.parte) {text-indent:1.3em} .est-classico .alto-folha {justify-content:center} .est-classico .alto-folha b {position:absolute;right:0} .est-classico .alto-folha.esq b {right:auto;left:0}
+.est-revista .topo-cap .cap,.est-caderno .topo-cap .cap {border-bottom:.8mm solid var(--cor);padding-bottom:2mm;margin-bottom:5mm} .est-revista .col .cap h2,.est-revista .col .cap-n {font-size:1.4em} .est-revista .ficha {border:solid #111;border-width:.3mm 0;padding:.35em 0;margin-bottom:.7em}
+.est-moderno .ficha,.est-soberana .ficha {text-align:left} .est-moderno .fi-nomes,.est-soberana .fi-nomes {border-bottom:.5mm solid var(--cor);padding-bottom:.25em;margin-bottom:.35em} .est-moderno .fi-nomes i,.est-soberana .fi-nomes i {display:inline-block;width:.72em;height:.72em;border:.28mm solid #111;border-radius:50%;margin-right:.35em} .fi-nomes .fi-p {background:#111} .est-moderno .fi-nomes em,.est-soberana .fi-nomes em {color:#777}
+.est-moderno .p.t-var,.est-soberana .p.t-var {border-left:.6mm solid color-mix(in srgb,var(--cor) 35%,white);padding-left:.8em}
+#impressao {display:none}
+@media print {
+  html.imprimindo,html.imprimindo body {display:block!important;margin:0!important;padding:0!important;border:0!important;height:auto!important;overflow:visible!important;background:#fff!important} html.imprimindo body > *:not(#impressao) {display:none!important}
+  html.imprimindo #impressao {display:block} html.imprimindo .prensa {display:block;width:auto} html.imprimindo .folha {box-shadow:none;break-after:page;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact} html.imprimindo .folha:last-child {break-after:auto}
+}
+/* Estudos */
+.estudos .mini-estudo {width:64px;height:64px;border-radius:4px;flex:none} .capitulos li.alvo {box-shadow:0 -2px 0 var(--azul-c)} .capitulos li.arrasta {opacity:.45} .cab-estudo .faz-livro {width:100%;margin-top:12px}
+.modelos-estudo {display:grid;grid-template-columns:1fr 1fr;gap:8px} .modelos-estudo button {text-align:left;display:grid;gap:3px;padding:12px 14px;border-radius:7px} .modelos-estudo strong {color:var(--forte)} .modelos-estudo small {color:var(--fraco)} .notas .marca-dia {margin-top:8px}
+#origem .cab-estudo .faz-livro {background:var(--alto);color:var(--forte);padding:9px;text-align:center;border-radius:6px;font-weight:600} #origem .cab-estudo .faz-livro:hover {background:#383b41}
+.estudos article>button:first-child:has(.mini-estudo) {grid-template-columns:84px minmax(0,1fr)} .estudos .mini-estudo {width:84px;height:84px}

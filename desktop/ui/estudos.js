@@ -8,6 +8,7 @@ const bancoLocal = {
   guarda(t, ...l) { return this.faz(t, 'readwrite', (o) => { for (const x of l) o.put(x); }); },
   apaga(t, id) { return this.faz(t, 'readwrite', (o) => o.delete(id)); },
 };
+const textoRico = (t) => esc(t).replace(/\*\*(\S.*?)\*\*/g, '<b>$1</b>').replace(/\*(\S.*?)\*/g, '<i>$1</i>'); // **negrito** e *itálico*
 // ---------- símbolos ----------
 // Os números são os do padrão PGN (NAG). 201 a 204 são nossos: não existe código para eles.
 const MARCAS = [
@@ -37,7 +38,7 @@ const escondeFuturo = () => lendo() && S.e.cap.modo !== 'normal' && !S.e.lic?.li
 const icEstudo = (k) => `<svg class="ic-estudo" viewBox="0 0 48 48" aria-hidden="true">${(TEMAS[k] || TEMAS.todos)[3]}</svg>`;
 async function carregaEstudos() { try { S.e.lista = await bancoLocal.todos('estudos'); } catch { avisa('Não foi possível abrir os estudos guardados.'); } }
 const salvaEstudo = (x) => { x.mudado = Date.now(); return bancoLocal.guarda('estudos', x).catch(() => avisa('Não foi possível guardar o estudo. Exporte uma cópia.')); };
-let timerCap;
+let timerCap, timerTexto;
 function guardaCap() { clearTimeout(timerCap); timerCap = setTimeout(guardaCapJa, 400); }
 function guardaCapJa() {
   if (!timerCap) return; clearTimeout(timerCap); timerCap = null;
@@ -91,9 +92,18 @@ function formulario(titulo, campos, botao, pronto) {
   $('[data-fecha]', f).onclick = () => d.close();
   d.showModal(); const p = $('input:not([type=radio]), textarea, select', f); if (p) { p.focus(); if (p.select) p.select(); }
 }
+// Pontos de partida para um estudo novo. O texto de cada capítulo já diz o que pôr ali.
+const PARTIDAS_ESTUDO = {
+  vazio: ['Em branco', [['Capítulo 1', '']]],
+  partida: ['Partida comentada', [['A partida', 'Quem jogou, onde e por que esta partida merece ser vista.'], ['O momento decisivo', 'A posição em que tudo mudou, com as variantes.']]],
+  abertura: ['Abertura', [['A ideia da abertura', 'O que cada lado procura.'], ['Linha principal', ''], ['Outras respostas', ''], ['Armadilhas', ''], ['Partidas modelo', '']]],
+  licoes: ['Lições', [['Lição 1', '', 'licao'], ['Lição 2', '', 'licao'], ['Lição 3', '', 'licao']]],
+  livro: ['Livro', [['Introdução', 'Para quem é este livro e como usar.'], ['Capítulo 1', ''], ['Capítulo 2', ''], ['Conclusão', 'O que o leitor deve levar daqui.']]],
+};
 function editaEstudo(x) {
   const n = x || novoEstudo();
-  formulario(x ? 'Editar estudo' : 'Novo estudo', [['nome', 'Nome', 'texto', n.nome], ['icone', 'Ícone', 'icone', ICONES, n.icone], ['sobre', 'Descrição', 'area', n.sobre], ['temas', 'Temas, separados por vírgula', 'texto', n.temas.join(', ')], ['fixo', 'Aviso que aparece em todos os capítulos', 'area', n.fixo]], x ? 'Salvar' : 'Criar estudo', (v) => {
+  formulario(x ? 'Editar estudo' : 'Novo estudo', [['nome', 'Nome', 'texto', n.nome], ...(x ? [] : [['molde', 'Começar com', 'escolha', Object.entries(PARTIDAS_ESTUDO).map(([k, v]) => [k, v[0]]), 'vazio']]), ['icone', 'Ícone', 'icone', ICONES, n.icone], ['sobre', 'Descrição', 'area', n.sobre], ['temas', 'Temas, separados por vírgula', 'texto', n.temas.join(', ')], ['fixo', 'Aviso que aparece em todos os capítulos', 'area', n.fixo]], x ? 'Salvar' : 'Criar estudo', (v) => {
+    const molde = PARTIDAS_ESTUDO[v.molde]; delete v.molde; if (molde) n.caps = molde[1].map(([nome, texto, modo = 'normal']) => novoCap({ nome, modo, texto }));
     Object.assign(n, v, { nome: v.nome || 'Meu estudo', temas: [...new Set(v.temas.split(',').map((t) => t.trim()).filter(Boolean))] });
     if (!x) S.e.lista.push(n); salvaEstudo(n); x ? pinta() : abreEstudo(n);
   });
@@ -119,13 +129,13 @@ const tituloDeLivro = (c) => { const v = (x) => (x || '').trim().replace(/^\?$/,
 // Texto com uma ou mais partidas -> capítulos. Entende os estudos que nós exportamos.
 function capsDe(t) {
   return dividePdn(t).map((x) => {
-    const a = lePdn(x, { marcas: true, vazio: true }), c = a.cab, r = { nome: c.ChapterName || tituloDeLivro(c) || nomePartida(a) || '', modo: MODO[c.ChapterMode] ? c.ChapterMode : 'normal', lado: { white: 1, black: -1 }[c.Orientation] || 0, fixo: c.ChapterNote || '' };
-    for (const k of ['ChapterName', 'ChapterMode', 'Orientation', 'ChapterNote', 'StudyName', 'StudyNote']) delete c[k];
+    const a = lePdn(x, { marcas: true, vazio: true }), c = a.cab, r = { nome: c.ChapterName || tituloDeLivro(c) || nomePartida(a) || '', modo: MODO[c.ChapterMode] ? c.ChapterMode : 'normal', lado: { white: 1, black: -1 }[c.Orientation] || 0, fixo: c.ChapterNote || '', texto: (c.ChapterText || '').replace(/\\n/g, '\n') };
+    for (const k of ['ChapterName', 'ChapterMode', 'Orientation', 'ChapterNote', 'ChapterText', 'StudyName', 'StudyNote']) delete c[k];
     return { ...r, pdn: pdn(a) };
   });
 }
 function textoEstudo(x, so = null) {
-  return (so ? [so] : x.caps).map((c) => { const a = lerCap(c.pdn); a.cab = { ...a.cab, StudyName: x.nome, ...(x.fixo && { StudyNote: x.fixo }), ChapterName: c.nome, ChapterMode: c.modo, ...(c.lado && { Orientation: c.lado === 1 ? 'white' : 'black' }), ...(c.fixo && { ChapterNote: c.fixo.replace(/\n/g, ' ') }) }; return pdn(a); }).join('\n');
+  return (so ? [so] : x.caps).map((c) => { const a = lerCap(c.pdn); a.cab = { ...a.cab, StudyName: x.nome, ...(x.fixo && { StudyNote: x.fixo }), ChapterName: c.nome, ChapterMode: c.modo, ...(c.lado && { Orientation: c.lado === 1 ? 'white' : 'black' }), ...(c.fixo && { ChapterNote: c.fixo.replace(/\n/g, ' ') }), ...(c.texto && { ChapterText: c.texto.replace(/\r?\n/g, '\\n') }) }; return pdn(a); }).join('\n');
 }
 function importaEstudo(t) {
   const caps = capsDe(t).map((c, i) => novoCap({ ...c, nome: c.nome || `Capítulo ${i + 1}` })); if (!caps.length) return avisa('Não achei partidas nesse arquivo.');
@@ -143,31 +153,37 @@ function paginaEstudos(P) {
     : `<div class="vazio">${icEstudo('brilhante')}<h2>Monte o seu primeiro estudo</h2><p>Junte partidas e posições em capítulos, marque os lances com símbolos, explique as ideias e desenhe no tabuleiro. Depois, transforme em lição e teste se você aprendeu.</p><div class="botoes"><button class="forte" data-acao="es-novo">Criar estudo</button><button data-acao="es-importa">Importar PDN</button></div></div>`}</div>`;
   listaEstudos();
 }
+// O tabuleiro do cartão mostra a primeira posição montada ou o fim do primeiro capítulo com lances.
+function miniEstudo(x) {
+  const c = x.caps.find((y) => y.pdn && (/\[FEN /.test(y.pdn) || /\d\. /.test(y.pdn))); if (!c) return icEstudo(x.icone);
+  try { const a = arvoreCap(c); return `<svg class="mini-estudo" viewBox="0 0 800 800" aria-hidden="true">${desenhoPosicao(a.base ? a.raiz.pos : caminho(ultimo(a.raiz)).slice(0, 21).at(-1).pos, c.lado === -1)}</svg>`; } catch { return icEstudo(x.icone); }
+}
 function listaEstudos() {
-  const e = $('.estudos'); if (!e) return; const b = semAcento(S.e.busca || ''), l = ordena(S.e.lista).filter((x) => (!S.e.tema || x.temas.includes(S.e.tema)) && semAcento([x.nome, x.sobre, ...x.temas, ...x.caps.map((c) => c.nome)].join(' ')).includes(b));
-  e.innerHTML = l.map((x) => `<article><button data-estudo="${x.id}">${icEstudo(x.icone)}<div><strong>${esc(x.nome)}</strong>${x.sobre ? `<p>${esc(x.sobre)}</p>` : ''}<ul>${x.caps.slice(0, 3).map((c) => `<li>${esc(c.nome)}</li>`).join('')}${x.caps.length > 3 ? `<li>e mais ${x.caps.length - 3}</li>` : ''}</ul><span>${x.caps.length} ${x.caps.length === 1 ? 'capítulo' : 'capítulos'}, ${new Date(x.mudado).toLocaleDateString('pt-BR')}</span></div></button><button class="mais" data-menu-estudo="${x.id}" aria-label="Opções de ${esc(x.nome)}" title="Opções">•••</button></article>`).join('') || '<p class="fraco">Nenhum estudo com esse nome.</p>';
+  const e = $('.estudos'); if (!e) return; const b = semAcento(S.e.busca || ''), l = ordena(S.e.lista).filter((x) => (!S.e.tema || x.temas.includes(S.e.tema)) && semAcento([x.nome, x.sobre, ...x.temas, ...x.caps.flatMap((c) => [c.nome, c.texto || '', ...((c.pdn || '').match(/\{[^}]*\}/g) || [])])].join(' ')).includes(b));
+  e.innerHTML = l.map((x) => `<article><button data-estudo="${x.id}">${miniEstudo(x)}<div><strong>${esc(x.nome)}</strong>${x.sobre ? `<p>${esc(x.sobre)}</p>` : ''}<ul>${x.caps.slice(0, 3).map((c) => `<li>${esc(c.nome)}</li>`).join('')}${x.caps.length > 3 ? `<li>e mais ${x.caps.length - 3}</li>` : ''}</ul><span>${x.caps.length} ${x.caps.length === 1 ? 'capítulo' : 'capítulos'}, ${new Date(x.mudado).toLocaleDateString('pt-BR')}</span></div></button><button class="mais" data-menu-estudo="${x.id}" aria-label="Opções de ${esc(x.nome)}" title="Opções">•••</button></article>`).join('') || '<p class="fraco">Nenhum estudo com esse nome.</p>';
 }
 
 // ---------- estudo aberto ----------
 function painelEstudo(P) {
   const { est: x, cap: c, arv: a } = S.e, ler = lendo(), n = a.atual;
-  $('#origem').innerHTML = `<div class="cartao cab-estudo"><button data-acao="es-fecha">‹ Todos os estudos</button><div class="titulo-tema">${icEstudo(x.icone)}<h2>${esc(x.nome)}</h2><button class="mais" data-menu-estudo="${x.id}" aria-label="Opções do estudo" title="Opções do estudo">•••</button></div>${x.fixo ? `<p class="descricao">${esc(x.fixo)}</p>` : ''}</div>
-    <div class="cartao capitulos"><ol>${x.caps.map((y, i) => `<li class="${y === c ? 'aqui' : ''}"><button data-cap="${i}" ${y === c ? 'aria-current="true"' : ''}><span>${i + 1}</span>${esc(y.nome)}</button><button class="mais" data-menu-cap="${i}" aria-label="Opções do capítulo ${i + 1}" title="Opções do capítulo">•••</button></li>`).join('')}</ol><button class="novo" data-acao="cap-novo">+ Novo capítulo</button></div>`;
+  $('#origem').innerHTML = `<div class="cartao cab-estudo"><button data-acao="es-fecha">‹ Todos os estudos</button><div class="titulo-tema">${icEstudo(x.icone)}<h2>${esc(x.nome)}</h2><button class="mais" data-menu-estudo="${x.id}" aria-label="Opções do estudo" title="Opções do estudo">•••</button></div>${x.fixo ? `<p class="descricao">${esc(x.fixo)}</p>` : ''}<button class="faz-livro" data-acao="es-livro">Fazer um livro</button></div>
+    <div class="cartao capitulos"><ol>${x.caps.map((y, i) => `<li draggable="true" data-arrasta-cap="${i}" class="${y === c ? 'aqui' : ''}"><button data-cap="${i}" ${y === c ? 'aria-current="true"' : ''}><span>${i + 1}</span>${esc(y.nome)}</button><button class="mais" data-menu-cap="${i}" aria-label="Opções do capítulo ${i + 1}" title="Opções do capítulo">•••</button></li>`).join('')}</ol><button class="novo" data-acao="cap-novo">+ Novo capítulo</button></div>`;
   const topo = `<div class="escolha modo-cap" role="group" aria-label="Modo"><button data-ler="" aria-pressed="${!ler}">Editar</button><button data-ler="1" aria-pressed="${ler}">${{ licao: 'Fazer a lição', treino: 'Praticar' }[c.modo] || 'Ler'}</button></div>`;
-  const fixo = c.fixo ? `<p class="aviso-cap">${esc(c.fixo)}</p>` : '', lista = htmlPartida(a, 'Mova as peças para começar o capítulo.');
+  const fixo = (c.fixo ? `<p class="aviso-cap">${esc(c.fixo)}</p>` : '') + (ler && c.texto ? `<div class="cartao leitura">${c.texto.split(/\n+/).filter((t) => t.trim()).map((t) => (/^#+\s/.test(t) ? `<h3>${esc(t.replace(/^#+\s*/, ''))}</h3>` : `<p>${textoRico(t)}</p>`)).join('')}</div>` : ''), lista = htmlPartida(a, 'Mova as peças para começar o capítulo.');
   P.innerHTML = topo + fixo + (ler ? painelLeitura() + (c.modo === 'licao' || c.modo === 'treino' ? '' : lista) : htmlMotor() + lista + painelNotas(n));
   $('.motor', P)?.classList.toggle('pausado', !cfg.motorOn);
 }
-const GUIAS_NOTA = { comentar: 'Comentário', marcas: 'Símbolos', licao: 'Lição', dados: 'Dados', enviar: 'Enviar' };
+const GUIAS_NOTA = { comentar: 'Comentário', texto: 'Texto', marcas: 'Símbolos', licao: 'Lição', dados: 'Dados', enviar: 'Enviar' };
 function painelNotas(n) {
   const c = S.e.cap, g = GUIAS_NOTA[S.e.guia] ? S.e.guia : 'comentar', { cab } = S.e.arv, onde = n.pai ? `${n.txt}` : 'a posição inicial';
   const corpo = {
-    comentar: () => `<textarea data-nota="com" rows="3" aria-label="Comentário" placeholder="Explique ${esc(onde)}">${esc(n.com || '')}</textarea>${n.pai ? `<div class="marcas rapidas">${botoesMarca(MARCAS[0], n, true)}</div>` : ''}`,
+    comentar: () => `<textarea data-nota="com" rows="3" aria-label="Comentário" placeholder="Explique ${esc(onde)}">${esc(n.com || '')}</textarea>${n.pai ? `<div class="marcas rapidas">${botoesMarca(MARCAS[0], n, true)}</div>` : ''}<button class="marca-dia" data-acao="no-diagrama" aria-pressed="${!!n.dia}" title="No livro, esta posição aparece desenhada">Pôr um diagrama aqui no livro</button>`,
+    texto: () => `<textarea data-texto-cap rows="8" aria-label="Texto do capítulo" placeholder="Uma introdução ou explicação deste capítulo">${esc(c.texto || '')}</textarea><p class="fraco">Aparece antes dos lances, na leitura e no livro. Uma linha com # no começo vira subtítulo. Use **negrito** e *itálico*.</p>`,
     marcas: () => (n.pai ? MARCAS.map((m) => `<h3>${m[0]}</h3><div class="marcas">${botoesMarca(m, n)}</div>`).join('') : '<p class="fraco">Escolha um lance na lista para marcar.</p>'),
     licao: () => (c.modo !== 'licao' ? '<p>Este capítulo ainda não é uma lição. Na lição, a pessoa tenta achar os lances da linha principal.</p><div class="botoes"><button data-acao="vira-licao">Transformar em lição</button></div>'
       : `<label>Dica nesta posição<textarea data-nota="dica" rows="2" placeholder="Uma ajuda, sem entregar o lance">${esc(n.dica || '')}</textarea></label><label>Resposta para qualquer lance errado<textarea data-nota="errado" rows="2" placeholder="Por que os outros lances não servem">${esc(n.errado || '')}</textarea></label><p class="fraco">Para explicar um erro específico, jogue esse lance como variante e escreva um comentário nele.</p>`),
     dados: () => `<div class="dados-cap">${[['White', 'Brancas'], ['Black', 'Pretas'], ['Event', 'Evento'], ['Date', 'Data'], ['Result', 'Resultado'], ['Annotator', 'Comentários de']].map(([k, t]) => `<label>${t}<input data-cab="${k}" value="${esc(cab[k] || '')}"></label>`).join('')}</div>`,
-    enviar: () => `<div class="comandos">${[['cap-pdn', 'Copiar o PDN do capítulo'], ['es-salva', 'Salvar o estudo inteiro em um arquivo'], ['copia', 'Copiar a posição em FEN'], ['cap-imagem', 'Copiar a imagem do tabuleiro'], ['cap-joga', 'Jogar daqui contra a Soberana']].map(([k, t]) => `<button data-acao="${k}">${t}</button>`).join('')}</div>` };
+    enviar: () => `<div class="comandos">${[['es-livro', 'Fazer um livro em Word ou PDF'], ['cap-pdn', 'Copiar o PDN do capítulo'], ['es-salva', 'Salvar o estudo inteiro em um arquivo'], ['copia', 'Copiar a posição em FEN'], ['cap-imagem', 'Copiar a imagem do tabuleiro'], ['cap-joga', 'Jogar daqui contra a Soberana']].map(([k, t]) => `<button data-acao="${k}">${t}</button>`).join('')}</div>` };
   return `<div class="cartao notas"><div class="guias" role="tablist">${Object.entries(GUIAS_NOTA).map(([k, t]) => `<button role="tab" data-guia-nota="${k}" aria-selected="${k === g}">${t}</button>`).join('')}</div><div class="corpo">${corpo[g]()}</div></div>`;
 }
 const botoesMarca = ([, , l], n, curto) => l.map(([k, s, nome, cor]) => `<button data-marca="${k}" aria-pressed="${!!n.gl?.includes(k)}" title="${nome}" ${curto ? `aria-label="${nome}"` : ''}>${cor ? selo('m' + k) : `<b>${s}</b>`}${curto ? '' : nome}</button>`).join('');
@@ -183,14 +199,24 @@ function abreMenu(x, y, itens) {
   posiciona(menu, x, y); menu.firstChild.focus({ preventScroll: true });
 }
 function menuEstudo(x, px, py) {
-  abreMenu(px, py, [['Editar', () => editaEstudo(x)], ['Duplicar', () => { guardaCapJa(); const y = novoEstudo({ ...structuredClone(x), id: novoId(), nome: x.nome + ' (cópia)', criado: Date.now() }); S.e.lista.push(y); salvaEstudo(y); if (S.e.est) abreEstudo(y); else pinta(); }], ['Salvar em um arquivo', () => salvaArquivo(x)],
+  abreMenu(px, py, [['Editar', () => editaEstudo(x)], ['Duplicar', () => { guardaCapJa(); const y = novoEstudo({ ...structuredClone(x), id: novoId(), nome: x.nome + ' (cópia)', criado: Date.now() }); S.e.lista.push(y); salvaEstudo(y); if (S.e.est) abreEstudo(y); else pinta(); }], ['Fazer um livro', () => abreEditora(x)], S.e.lista.length > 1 && ['Juntar outro estudo a este', () => juntaEstudo(x)], ['Salvar em um arquivo', () => salvaArquivo(x)],
     ['Excluir estudo', () => { S.e.lista = S.e.lista.filter((y) => y !== x); bancoLocal.apaga('estudos', x.id); if (S.e.est === x) { clearTimeout(timerCap); timerCap = null; fechaEstudo(); } else pinta(); avisa('Estudo excluído.'); }, 'Excluir tudo? Não dá para desfazer']]);
 }
+function juntaEstudo(x) {
+  guardaCapJa(); const l = ordena(S.e.lista).filter((y) => y !== x);
+  formulario(`Juntar a ${esc(x.nome)}`, [['qual', 'Estudo que vai entrar', 'escolha', l.map((y) => [y.id, y.nome]), l[0].id]], 'Juntar', (v) => { const y = l.find((z) => z.id === v.qual); x.caps.push(...y.caps.map((c) => ({ ...structuredClone(c), id: novoId() }))); salvaEstudo(x); pinta(); avisa(`Capítulos copiados. ${y.nome} continua guardado.`); });
+}
+// Arrastar um capítulo muda a ordem.
+let capArrasta = -1;
+document.addEventListener('dragstart', (e) => { const l = e.target.closest?.('[data-arrasta-cap]'); if (!l) return; capArrasta = +l.dataset.arrastaCap; l.classList.add('arrasta'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); });
+document.addEventListener('dragover', (e) => { if (capArrasta < 0) return; const l = e.target.closest?.('[data-arrasta-cap]'); for (const x of $$('.capitulos .alvo')) if (x !== l) x.classList.remove('alvo'); if (l) { e.preventDefault(); l.classList.add('alvo'); } });
+document.addEventListener('drop', (e) => { const l = e.target.closest?.('[data-arrasta-cap]'); if (capArrasta < 0 || !l) return; e.preventDefault(); const c = S.e.est.caps, [y] = c.splice(capArrasta, 1); c.splice(+l.dataset.arrastaCap, 0, y); salvaEstudo(S.e.est); pinta(); });
+document.addEventListener('dragend', () => { if (capArrasta < 0) return; capArrasta = -1; for (const x of $$('.capitulos .alvo, .capitulos .arrasta')) x.classList.remove('alvo', 'arrasta'); });
 function menuCap(i, px, py) {
   const x = S.e.est, c = x.caps[i], aqui = x.caps.indexOf(S.e.cap), move = (d) => { x.caps.splice(i, 1); x.caps.splice(i + d, 0, c); salvaEstudo(x); pinta(); };
   const limpa = (f) => { if (S.e.cap !== c) abreEstudo(x, i); const a = S.e.arv, anda = (n) => { f(n); n.filhos.forEach(anda); }; anda(a.raiz); if (!caminho(a.atual)[0].pai && !noArvore(a, a.atual)) a.atual = a.raiz; guardaCap(); pinta(); pensa(); };
   abreMenu(px, py, [['Editar', () => editaCap(c)], ['Duplicar', () => { guardaCapJa(); x.caps.splice(i + 1, 0, { ...c, id: novoId(), nome: c.nome + ' (cópia)' }); salvaEstudo(x); abreEstudo(x, i + 1); }], i > 0 && ['Mover para cima', () => move(-1)], i < x.caps.length - 1 && ['Mover para baixo', () => move(1)],
-    ['Limpar comentários e símbolos', () => limpa((n) => { n.com = n.gl = n.des = n.dica = n.errado = undefined; }), 'Limpar mesmo?'], ['Limpar variantes', () => limpa((n) => { n.filhos = n.filhos.slice(0, 1); }), 'Limpar mesmo?'],
+    ['Limpar comentários e símbolos', () => limpa((n) => { n.com = n.gl = n.des = n.dica = n.errado = n.dia = undefined; }), 'Limpar mesmo?'], ['Limpar variantes', () => limpa((n) => { n.filhos = n.filhos.slice(0, 1); }), 'Limpar mesmo?'],
     x.caps.length > 1 && ['Excluir capítulo', () => { clearTimeout(timerCap); timerCap = null; x.caps.splice(i, 1); salvaEstudo(x); if (S.e.cap === c) { S.e.arv = null; abreEstudo(x, Math.max(0, aqui - 1)); } else pinta(); }, 'Excluir mesmo?']]);
 }
 const noArvore = (a, n) => { for (; n.pai; n = n.pai) if (!n.pai.filhos.includes(n)) return false; return n === a.raiz; };
@@ -220,7 +246,7 @@ async function lanceNaLeitura(m, livre) {
   }
   const v = n.filhos.find((f) => f.txt === t) || no(n, m, Regras.aplica(n.pos, m)); l.erros++; l.estado = 'errado'; l.msg = v.com || n.errado || 'Esse não é o lance. Tente de novo.'; await vai(v, { livre });
 }
-const pontoLido = (n) => `<div class="fala">${seloDe(n) ? selo(seloDe(n)) : n.pai ? `<i class="disco ${n.pai.pos.vez < 0 ? 'p' : ''}"></i>` : ''}<div>${n.pai ? `<strong>${n.txt}${seloDe(n) ? ', ' + MARCA[n.gl.find((x) => MARCA[x].cor)].n.toLowerCase() : ''}</strong>` : `<strong>${esc(S.e.cap.nome)}</strong>`}${n.com ? `<p>${esc(n.com)}</p>` : ''}</div></div>`;
+const pontoLido = (n) => `<div class="fala">${seloDe(n) ? selo(seloDe(n)) : n.pai ? `<i class="disco ${n.pai.pos.vez < 0 ? 'p' : ''}"></i>` : ''}<div>${n.pai ? `<strong>${n.txt}${seloDe(n) ? ', ' + MARCA[n.gl.find((x) => MARCA[x].cor)].n.toLowerCase() : ''}</strong>` : `<strong>${esc(S.e.cap.nome)}</strong>`}${n.com ? `<p>${textoRico(n.com)}</p>` : ''}</div></div>`;
 function painelLeitura() {
   const { cap: c, arv: a, lic: l, est: x } = S.e, n = a.atual, i = x.caps.indexOf(c), prox = x.caps[i + 1] ? '<button class="forte" data-acao="cap-prox">Próximo capítulo</button>' : '';
   if (!l) return `<div class="cartao leitura">${pontoLido(n)}${n.filhos[0] ? '' : `<div class="botoes">${prox}<button data-acao="inicio">Ver de novo</button></div>`}</div>`;
@@ -234,7 +260,8 @@ function painelLeitura() {
 const ACAO_ESTUDOS = {
   estuda() { guardaEmEstudo(S.a.arv); }, 'es-novo'() { editaEstudo(); }, 'es-fecha': fechaEstudo, 'cap-novo'() { editaCap(); },
   async 'es-importa'() { const t = await motor.invoke('arquivo_abre'); if (t) importaEstudo(t); },
-  'es-salva'() { return salvaArquivo(S.e.est); },
+  'es-salva'() { return salvaArquivo(S.e.est); }, 'es-livro'() { abreEditora(S.e.est); },
+  'no-diagrama'() { const n = agora(); n.dia = n.dia ? undefined : true; guardaCap(); pinta(false); },
   async 'cap-pdn'() { guardaCapJa(); await navigator.clipboard.writeText(textoEstudo(S.e.est, S.e.cap)); avisa('PDN do capítulo copiado.'); },
   'cap-imagem'() { return copiaImagem(agora().pos); }, 'cap-joga'() { jogaDaqui(agora().pos); },
   'cap-prox'() { const x = S.e.est, i = x.caps.indexOf(S.e.cap) + 1; abreEstudo(x, i); modoLeitura(true); },
@@ -262,6 +289,7 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'es-busca') { S.e.busca = e.target.value; listaEstudos(); }
   if (e.target.id === 'es-ordem') { cfg.ordemEstudos = e.target.value; salvaCfg(); listaEstudos(); }
   if (S.aba !== 'estudos' || !S.e.arv || lendo()) return;
+  if (d.textoCap !== undefined) { S.e.cap.texto = e.target.value; clearTimeout(timerTexto); timerTexto = setTimeout(() => salvaEstudo(S.e.est), 400); }
   if (d.nota) { agora()[d.nota] = e.target.value.trim() ? e.target.value : undefined; guardaCap(); if (d.nota === 'com') atualizaNotas(); }
   if (d.cab) { if (e.target.value.trim()) S.e.arv.cab[d.cab] = e.target.value.trim(); else delete S.e.arv.cab[d.cab]; guardaCap(); pintaLados(); }
 });

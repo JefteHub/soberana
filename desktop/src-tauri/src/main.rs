@@ -190,12 +190,63 @@ async fn arquivo_salva(nome: String, texto: String) -> Result<bool, String> {
 #[tauri::command]
 async fn gif_salva(nome: String, dados: String) -> Result<bool, String> {
     let bytes = base64::engine::general_purpose::STANDARD.decode(dados).map_err(|e| e.to_string())?;
-    let (tipo, ext) = if nome.ends_with(".mp4") { ("Vídeo (MP4)", "mp4") } else { ("Imagem animada (GIF)", "gif") };
+    let (tipo, ext) = match nome.rsplit('.').next() {
+        Some("mp4") => ("Vídeo (MP4)", "mp4"),
+        Some("docx") => ("Documento do Word", "docx"),
+        _ => ("Imagem animada (GIF)", "gif"),
+    };
     let f = rfd::AsyncFileDialog::new().add_filter(tipo, &[ext]).set_file_name(nome).save_file().await;
     match f {
         Some(f) => f.write(&bytes).await.map(|_| true).map_err(|e| e.to_string()),
         None => Ok(false),
     }
+}
+
+// O livro em PDF: imprime a página atual do programa, que nessa hora mostra só as folhas do livro. Medidas em milímetros.
+#[tauri::command]
+async fn livro_pdf(janela: tauri::WebviewWindow, nome: String, largura: f64, altura: f64) -> Result<bool, String> {
+    use webview2_com::{Microsoft::Web::WebView2::Win32::*, PrintToPdfCompletedHandler};
+    use windows_core::{Interface, HSTRING};
+    if !(50.0..=600.0).contains(&largura) || !(50.0..=600.0).contains(&altura) {
+        return Err("Tamanho de papel inválido.".into());
+    }
+    let Some(f) = rfd::AsyncFileDialog::new().add_filter("PDF", &["pdf"]).set_file_name(nome).save_file().await else {
+        return Ok(false);
+    };
+    let destino = HSTRING::from(f.path().as_os_str());
+    let (envia, recebe) = std::sync::mpsc::channel::<Result<bool, String>>();
+    let aviso = envia.clone();
+    janela
+        .with_webview(move |w| {
+            let r = (|| -> windows_core::Result<()> {
+                unsafe {
+                    let nucleo = w.controller().CoreWebView2()?;
+                    let ajustes = w.environment().cast::<ICoreWebView2Environment6>()?.CreatePrintSettings()?;
+                    ajustes.SetPageWidth(largura / 25.4)?;
+                    ajustes.SetPageHeight(altura / 25.4)?;
+                    ajustes.SetMarginTop(0.0)?;
+                    ajustes.SetMarginBottom(0.0)?;
+                    ajustes.SetMarginLeft(0.0)?;
+                    ajustes.SetMarginRight(0.0)?;
+                    ajustes.SetShouldPrintBackgrounds(true)?;
+                    ajustes.SetShouldPrintHeaderAndFooter(false)?;
+                    let fim = PrintToPdfCompletedHandler::create(Box::new(move |erro, ok| {
+                        let _ = envia.send(erro.map(|_| ok).map_err(|e| e.message().to_string()));
+                        Ok(())
+                    }));
+                    nucleo.cast::<ICoreWebView2_7>()?.PrintToPdf(&destino, &ajustes, &fim)
+                }
+            })();
+            if let Err(e) = r {
+                let _ = aviso.send(Err(e.message().to_string()));
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    let r = tauri::async_runtime::spawn_blocking(move || recebe.recv_timeout(std::time::Duration::from_secs(300)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "O PDF demorou demais.".to_string())??;
+    if r { Ok(true) } else { Err("O Windows não conseguiu gravar o PDF. Se ele estiver aberto, feche e tente de novo.".into()) }
 }
 
 // Abre no navegador uma partida do Lidraughts (so aceita o codigo da partida).
@@ -350,7 +401,7 @@ fn main() {
             }
         })
         .manage(dxp::Canal::default())
-        .invoke_handler(tauri::generate_handler![dxp::dxp_abrir, dxp::dxp_enviar, dxp::dxp_fechar, verifica_processador, verifica_dados, escolhe_base, engine_liga, engine_envia, engine_desliga, arquivo_abre, arquivo_salva, gif_salva, abre_jogo, abre_link, abre_versao, base_falta, base_baixa, base_para, base_destino, atualizacao_espaco, atualizacao_baixa, atualizacao_instala, lidraughts_nomes, lidraughts_melhores, tela_cheia, sair, fechar_visto])
+        .invoke_handler(tauri::generate_handler![dxp::dxp_abrir, dxp::dxp_enviar, dxp::dxp_fechar, verifica_processador, verifica_dados, escolhe_base, engine_liga, engine_envia, engine_desliga, arquivo_abre, arquivo_salva, gif_salva, livro_pdf, abre_jogo, abre_link, abre_versao, base_falta, base_baixa, base_para, base_destino, atualizacao_espaco, atualizacao_baixa, atualizacao_instala, lidraughts_nomes, lidraughts_melhores, tela_cheia, sair, fechar_visto])
         .build(tauri::generate_context!())
         .expect("a janela nao abriu")
         .run(|app, ev| {
