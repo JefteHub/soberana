@@ -1,10 +1,35 @@
 {
-  "versao": "0.9.1",
+  "versao": "0.9.2",
   "itens": [
+    {
+      "img": "mestres.webp",
+      "titulo": "Jogue contra mestres brasileiros",
+      "texto": "São 12 campeões, como Lourival Mendes França, Augusto Carvalho e Douglas Diniz. Os sósias deles usam partidas de torneio em damas brasileiras."
+    },
+    {
+      "img": "estilo.webp",
+      "titulo": "O sósia está mais perto do jogador",
+      "texto": "Antes, ele seguia as partidas e alguns hábitos. Agora segue também o estilo: trocar, ocupar o centro, jogar pela borda. Isso vale até nas posições que o jogador nunca jogou."
+    },
+    {
+      "img": "marca.webp",
+      "titulo": "Veja quais lances são dele",
+      "texto": "Um símbolo no tabuleiro e na lista marca cada lance que veio das partidas do jogador."
+    },
+    {
+      "img": "sorteio.webp",
+      "titulo": "Saiba qual foi o sorteio",
+      "texto": "Em partidas com começo sorteado, aparecem o número da tabela oficial e os lances."
+    },
+    {
+      "img": "sorteios.webp",
+      "titulo": "Separe as partidas por sorteio",
+      "texto": "Na Busca avançada, abra Abertura e lances. Escolha Começo: Sorteado e depois o sorteio que quiser."
+    },
     {
       "img": "sosia.webp",
       "titulo": "Jogue contra um sósia, até o seu",
-      "texto": "Crie o seu, o de um amigo ou escolha um dos 18 mestres. Ele segue as partidas do jogador. Fora delas, joga no nível que você escolher, com os hábitos dele."
+      "texto": "Crie o seu, o de um amigo ou escolha um dos 31 mestres. Ele segue as partidas do jogador. Fora delas, joga no nível que você escolher, com os hábitos dele."
     },
     {
       "img": "comeco.webp",
@@ -15,21 +40,6 @@
       "img": "livro.webp",
       "titulo": "Transforme seu estudo em livro",
       "texto": "Escolha capa, fonte, papel, colunas e diagramas. As páginas aparecem na hora, em cinco modelos."
-    },
-    {
-      "img": "paginas.webp",
-      "titulo": "Salve em PDF ou Word",
-      "texto": "O PDF sai igual ao que você vê. No Word, o texto, os títulos e o sumário continuam editáveis."
-    },
-    {
-      "img": "capturas.webp",
-      "titulo": "Busque por capturas",
-      "texto": "Por exemplo: só partidas da Russa com 4 peças tomadas em até 2 tempos. A partida abre no momento da captura."
-    },
-    {
-      "img": "estudo.webp",
-      "titulo": "Estudos mais completos",
-      "texto": "Cada capítulo pode ter um texto de abertura. Arraste para mudar a ordem, junte estudos e comece com um modelo pronto."
     }
   ]
 }

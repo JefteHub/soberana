@@ -28,7 +28,7 @@ Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa
 
 ## 1. Instalar
 
-**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.9.1_x64-setup.exe`. É um arquivo só, com tudo dentro.
+**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.9.2_x64-setup.exe`. É um arquivo só, com tudo dentro.
 
 **Passo 2. Abra o arquivo.** Ele fica na sua pasta Downloads.
 
@@ -84,7 +84,7 @@ Clique em **Personalizar**. Você pode obrigar o adversário a jogar uma abertur
 
 ![Sósia](../desktop/ui/novidades/sosia.webp)
 
-O sósia joga o que uma pessoa costuma jogar. Digite o seu apelido do Lidraughts, o de um amigo, escolha um dos 200 melhores do site (com filtro por país) ou um dos 18 mestres que já vêm no programa. Você joga o que quiser. A cada lance seu, ele procura a posição nas partidas do jogador e responde com o que ele jogou ali. Se preferir, a Soberana escolhe o melhor entre os lances que ele costuma jogar. Quando sai disso, continua a Soberana no nível que você escolheu, com os hábitos dele. Os sósias ficam salvos no seu computador.
+O sósia joga o que uma pessoa costuma jogar. Digite o seu apelido do Lidraughts, o de um amigo, escolha um dos 200 melhores do site (com filtro por país) ou um dos 31 mestres que já vêm no programa, 12 deles brasileiros. Você joga o que quiser. A cada lance seu, ele procura a posição nas partidas do jogador e responde com o que ele jogou ali. Se preferir, a Soberana escolhe o melhor entre os lances que ele costuma jogar. Nas posições novas, ele segue o estilo do jogador: se troca muito, se vai para o centro ou para a borda. Quando sai disso, continua a Soberana no nível que você escolheu, com os hábitos dele. Os sósias ficam salvos no seu computador.
 
 ---
 
@@ -171,7 +171,7 @@ Com o estudo aberto, transforme-o em livro. Escolha o modelo, a capa, as fontes,
 
 ## 8. Procurar partidas
 
-A **Busca avançada** tem dezenas de milhares de partidas. Filtre por jogador, resultado, abertura, pontos, data e relógio, e clique numa partida para abrir. Também dá para filtrar por **capturas**: por exemplo, 4 peças tomadas em até 2 tempos.
+A **Busca avançada** tem dezenas de milhares de partidas. Filtre por jogador, resultado, abertura, pontos, data e relógio, e clique numa partida para abrir. Também dá para filtrar por **capturas**: por exemplo, 4 peças tomadas em até 2 tempos. Em **Abertura e lances**, separe as partidas de começo sorteado e escolha um sorteio pelo número da tabela oficial.
 
 ![Busca avançada](../assets/programa-busca.png)
 

@@ -1,19 +1,19 @@
 'use strict';
 // Busca avançada nas partidas que vêm com o programa (partidas/banco.txt), nas importadas e nas jogadas aqui.
 // Cada partida é um objeto: c = campos da linha (a ordem está em ferramentas/gera_partidas.js), q = lances, d = data em segundos.
-const VAZIA = { base: '', j1: '', cor: '', j2: '', fonte: '', abertura: '', res: '', fim: '', vale: '', pts1: '', pts2: '', lan1: '', lan2: '', dur1: '', dur2: '', ini1: '', ini2: '', inc1: '', inc2: '', dia1: '', dia2: '', puzzle: '', mbp: '', mbd: '', mpp: '', mpd: '', posicao: '', ordem: 'data', sentido: 'desc' };
+const VAZIA = { base: '', j1: '', cor: '', j2: '', fonte: '', abertura: '', comeco: '', sorteio: '', res: '', fim: '', vale: '', pts1: '', pts2: '', lan1: '', lan2: '', dur1: '', dur2: '', ini1: '', ini2: '', inc1: '', inc2: '', dia1: '', dia2: '', puzzle: '', mbp: '', mbd: '', mpp: '', mpd: '', posicao: '', ordem: 'data', sentido: 'desc' };
 const FONTE = { L: 'Lidraughts', P: 'PlayOK', I: 'Importada', M: 'Jogada aqui' };
 const FIM_BUSCA = { d: 'fim por desistência', t: 'fim por tempo', e: 'empate por regra ou acordo', m: 'jogada até o fim' };
 const SENTIDO = { data: ['Mais novas', 'Mais antigas'], pontos: ['Mais fortes', 'Mais fracas'], lances: ['Mais longas', 'Mais curtas'], duracao: ['Mais demoradas', 'Mais rápidas'] };
 // Grupos do painel de filtros e o que cada etiqueta mostra quando o filtro está ativo.
-const GRUPOS_BUSCA = { jog: ['j1', 'cor', 'j2'], res: ['res', 'fim'], abl: ['abertura', 'pts1', 'pts2', 'lan1', 'lan2'], rit: ['dia1', 'dia2', 'ini1', 'ini2', 'inc1', 'inc2', 'dur1', 'dur2'], ori: ['base', 'fonte', 'vale', 'puzzle'], pos: ['mbp', 'mbd', 'mpp', 'mpd', 'posicao'] };
+const GRUPOS_BUSCA = { jog: ['j1', 'cor', 'j2'], res: ['res', 'fim'], abl: ['abertura', 'comeco', 'sorteio', 'pts1', 'pts2', 'lan1', 'lan2'], rit: ['dia1', 'dia2', 'ini1', 'ini2', 'inc1', 'inc2', 'dur1', 'dur2'], ori: ['base', 'fonte', 'vale', 'puzzle'], pos: ['mbp', 'mbd', 'mpp', 'mpd', 'posicao'] };
 const temFiltro = () => Object.values(GRUPOS_BUSCA).flat().some((k) => S.b.f[k] !== VAZIA[k]);
 function etiquetasBusca() {
   const f = S.b.f, txt = (k) => $(`#bu-${k}`)?.selectedOptions?.[0]?.textContent || f[k];
   const faixa = (k, nome, uni = '') => (f[k + '1'] || f[k + '2']) && [[k + '1', k + '2'], `${nome}: ${f[k + '1'] || '…'}–${f[k + '2'] || '…'}${uni}`];
   const data = (v) => v && v.split('-').reverse().join('/');
   const l = [f.j1 && [['j1'], `Jogador: ${f.j1}`], f.cor && [['cor'], f.cor === 'b' ? 'De brancas' : 'De pretas'], f.j2 && [['j2'], `Contra: ${f.j2}`],
-    f.res && [['res'], txt('res')], f.fim && [['fim'], txt('fim')], f.abertura && [['abertura'], f.abertura],
+    f.res && [['res'], txt('res')], f.fim && [['fim'], txt('fim')], f.abertura && [['abertura'], f.abertura], f.comeco && !f.sorteio && [['comeco'], txt('comeco')], f.sorteio && [['comeco', 'sorteio'], 'Sorteio ' + f.sorteio.slice(2)],
     faixa('pts', 'Pontos'), faixa('lan', 'Lances'), (f.dia1 || f.dia2) && [['dia1', 'dia2'], `Data: ${data(f.dia1) || '…'} a ${data(f.dia2) || '…'}`],
     faixa('ini', 'Relógio', ' min'), faixa('inc', 'Acréscimo', ' s'), faixa('dur', 'Duração', ' min'),
     f.base && [['base'], 'Base: ' + txt('base')], f.fonte && [['fonte'], FONTE[f.fonte]], f.vale && [['vale'], f.vale === '1' ? 'Valendo pontos' : 'Amistosas'],
@@ -28,6 +28,7 @@ function marcaFiltros() {
     let c = $('.conta', s); if (!n) c?.remove(); else { if (!c) { c = document.createElement('span'); c.className = 'conta'; s.append(c); } c.textContent = n; }
   }
   const lb = $('#bu-form [data-acao=bu-limpa]'); if (lb) lb.hidden = !temFiltro();
+  for (const x of $$('.so-sorteio')) x.hidden = f.comeco !== 's';
   const e = $('#bu-etiquetas'); if (e) e.innerHTML = etiquetasBusca();
 }
 document.addEventListener('click', (e) => {
@@ -101,7 +102,7 @@ function procura() {
   const quem = (t) => { t = t.trim().toLowerCase(); return !t ? null : b.nomes.has(t) ? (x) => x === t : (x) => x.includes(t); };
   const j1 = quem(f.j1), j2 = quem(f.j2), lados = (x) => [['b', x.b, x.p], ['p', x.p, x.b]].filter(([k, eu, ele]) => (!f.cor || f.cor === k) && (!j1 || j1(eu)) && (!j2 || j2(ele)));
   const inicio = f.abertura && ABERTURAS.filter((a) => a[0] === f.abertura).map((a) => codifica(Regras.inicial(), a[1].split(' ')));
-  const extra = filtroPosicional(f), naBase = filtroBase(f);
+  const comeco = filtroComeco(f), extra = filtroPosicional(f), naBase = filtroBase(f);
   const de = f.dia1 ? Date.parse(f.dia1 + 'T00:00:00Z') / 1000 : 0, ate = f.dia2 ? Date.parse(f.dia2 + 'T23:59:59Z') / 1000 : Infinity, pessoa = j1 || j2 || f.cor;
   b.achadas = b.todas.filter((x) => {
     const c = x.c; let l = null;
@@ -115,6 +116,7 @@ function procura() {
     if (f.fim && c[6] !== f.fim) return false;
     if (f.vale && c[8] !== f.vale) return false;
     if (inicio && (c[11] || !inicio.some((s) => c[12].startsWith(s)))) return false;
+    if (comeco && !comeco(x)) return false;
     if (!entre(c[3] && c[4] ? (+c[3] + +c[4]) / 2 : null, 'pts1', 'pts2')) return false;
     if (!entre(Math.ceil(x.q / 2), 'lan1', 'lan2') || !entre(c[10] ? c[10] / 60 : null, 'dur1', 'dur2')) return false;
     const t = c[7] ? c[7].split('+') : null;
@@ -151,7 +153,7 @@ function desenhaBusca(P) {
     ${grupo('jog', 'Jogadores', `${campo('j1', 'Jogador', nome('j1', 'Apelido'))}${campo('cor', 'Jogou de', esc1('cor', [['', 'Qualquer cor'], ['b', 'Brancas'], ['p', 'Pretas']]))}${campo('j2', 'Adversário', nome('j2', 'Apelido'))}
       <div class="online inteira" id="bu-online" hidden><div><b>Lidraughts</b><span id="bu-online-txt"></span></div><button type="button" class="forte" data-acao="bu-lid" id="bu-lid"></button></div>`)}
     ${grupo('res', 'Resultado', `${campo('res', 'Resultado', esc1('res', [['', 'Qualquer'], ['ganhou', 'O jogador venceu'], ['perdeu', 'O jogador perdeu'], ['b', 'Brancas venceram'], ['p', 'Pretas venceram'], ['e', 'Empate']]))}${campo('fim', 'Terminou por', esc1('fim', [['', 'Qualquer motivo'], ['m', 'Jogada até o fim'], ['d', 'Desistência'], ['t', 'Tempo'], ['e', 'Empate por regra ou acordo']]))}`)}
-    ${grupo('abl', 'Abertura e lances', `${campo('abertura', 'Abertura', esc1('abertura', [['', 'Qualquer'], ...aberturasEmOrdem().map(([n]) => [n, n])]))}${campo('pts1', 'Pontos, em média', faixa('pts', 'number', 'Pontos'))}${campo('lan1', 'Lances', faixa('lan', 'number', 'Lances'))}`)}
+    ${grupo('abl', 'Abertura e lances', `${campo('abertura', 'Abertura', esc1('abertura', [['', 'Qualquer'], ...aberturasEmOrdem().map(([n]) => [n, n])]))}${campo('comeco', 'Começo', esc1('comeco', [['', 'Qualquer'], ['n', 'Normal'], ['s', 'Sorteado'], ['p', 'Posição montada']]))}${campo('sorteio', 'Sorteio', htmlSorteios(f.sorteio)).replace('<label', '<label class="so-sorteio"').replace('<select', '<select class="so-sorteio"')}${campo('pts1', 'Pontos, em média', faixa('pts', 'number', 'Pontos'))}${campo('lan1', 'Lances', faixa('lan', 'number', 'Lances'))}`)}
     ${grupo('rit', 'Data e ritmo', `${campo('dia1', 'Data', faixa('dia', 'date', 'Data').replace('faixa', 'faixa datas'))}${campo('ini1', 'Relógio, em minutos', faixa('ini', 'number', 'Minutos'))}${campo('inc1', 'Acréscimo, em segundos', faixa('inc', 'number', 'Segundos'))}${campo('dur1', 'Duração, em minutos', faixa('dur', 'number', 'Duração'))}`)}
     ${grupo('ori', 'Origem', `${htmlCampoBase(f)}${campo('fonte', 'De onde veio', esc1('fonte', [['', 'Todas'], ...Object.entries(FONTE)]))}${campo('vale', 'Tipo', esc1('vale', [['', 'Qualquer'], ['1', 'Valendo pontos'], ['0', 'Amistosa']]))}<label class="linha inteira">Só partidas que viraram puzzle<input type="checkbox" name="puzzle" ${f.puzzle ? 'checked' : ''}></label>`)}
     ${grupo('pos', 'Posição e material', htmlFiltroPosicional(f).replace(/^<section class="material">/, '<div class="material inteira">').replace(/<\/section>$/, '</div>'))}
@@ -169,7 +171,7 @@ function listaBusca() {
   $('#bu-conta').innerHTML = `<h2>${l.length === 1 ? '1 partida' : num(l.length) + ' partidas'}</h2>${l.length ? `<div class="placar-busca" role="img" aria-label="Brancas venceram ${pc(t[1])}, empates ${pc(t[0])}, pretas venceram ${pc(t[2])}">${[[1, 'br', 'Brancas'], [0, 'em', 'Empates'], [2, 'pr', 'Pretas']].map(([k, c, n]) => `<i class="${c}" style="flex:${t[k]}" title="${n}: ${num(t[k])}">${t[k] / soma > .12 ? pc(t[k]) : ''}</i>`).join('')}</div>` : ''}`;
   $('#bu-lista').innerHTML = (l.length ? l.slice(0, b.mostra).map((x, i) => {
     const c = x.c, lado = (n, r, k) => `<span class="${String(c[5]) === String(k) ? 'venceu' : ''}"><i class="disco ${k === 2 ? 'p' : ''}"></i><b>${esc(n)}</b>${r ? `<small>${r}</small>` : ''}</span>`;
-    return `<article><button data-jogada="${i}"><div class="pares-jogo">${lado(c[1], c[3], 1)}${lado(c[2], c[4], 2)}</div><output>${c[5] === '' ? '–' : ['1–1', '2–0', '0–2'][c[5]]}</output><div class="sobre-jogo"><span>${esc(aberturaDe(x)) || (c[11] ? (c[11].split(',').length === 23 ? 'Abertura sorteada' : 'Posição montada') : 'Abertura sem nome')}</span><small>${[textoCaptura(x), Math.ceil(x.q / 2) + ' lances', FIM_BUSCA[c[6]]].filter(Boolean).join(', ')}</small></div><div class="quando"><span>${dia(x.d)}</span><small>${[FONTE[c[0][0]], relogioCurto(c[7])].filter(Boolean).join(' ')}</small></div></button><button class="mais" data-menu-jogada="${i}" aria-label="Opções da partida" title="Opções">•••</button></article>`;
+    return `<article><button data-jogada="${i}"><div class="pares-jogo">${lado(c[1], c[3], 1)}${lado(c[2], c[4], 2)}</div><output>${c[5] === '' ? '–' : ['1–1', '2–0', '0–2'][c[5]]}</output><div class="sobre-jogo"><span>${comecoDe(x) !== 'n' ? `<span title="${esc(sorteios.de(x) ? dicaSorteio(sorteios.de(x)) : '')}">${esc(nomeComeco(x))}</span>` : esc(aberturaDe(x)) || 'Abertura sem nome'}</span><small>${[textoCaptura(x), Math.ceil(x.q / 2) + ' lances', FIM_BUSCA[c[6]]].filter(Boolean).join(', ')}</small></div><div class="quando"><span>${dia(x.d)}</span><small>${[FONTE[c[0][0]], relogioCurto(c[7])].filter(Boolean).join(' ')}</small></div></button><button class="mais" data-menu-jogada="${i}" aria-label="Opções da partida" title="Opções">•••</button></article>`;
   }).join('') + (l.length > b.mostra ? `<button class="mais-jogos" data-acao="bu-mais">Mostrar mais ${Math.min(50, l.length - b.mostra)}</button>` : '')
     : lid.valido(b.f.j1.trim()) && !b.nomes.has(b.f.j1.trim().toLowerCase()) ? `<div class="vazio"><h2>Nenhuma partida de ${esc(b.f.j1.trim())} neste computador</h2><p>Se essa pessoa joga no Lidraughts, as partidas vêm do site e ficam guardadas aqui.</p><div class="botoes"><button class="forte" data-acao="bu-lid">Buscar no Lidraughts</button></div></div>`
     : '<div class="vazio"><h2>Nenhuma partida com esses filtros</h2><p>Tire um dos filtros ou aumente as faixas. Para buscar nas suas partidas do PlayOK ou de outro site, importe o arquivo PDN. Para buscar alguém do Lidraughts, digite o apelido completo em Jogador.</p></div>');
@@ -180,6 +182,7 @@ document.addEventListener('input', (e) => {
   S.b.f[k] = e.target.type === 'checkbox' ? (e.target.checked ? '1' : '') : e.target.value;
   if (k === 'j1' || k === 'j2') { botaoLid(); sugereLid(e.target); }
   if (['cor', 'dia1', 'dia2', 'vale'].includes(k)) botaoLid();
+  if (k === 'comeco' && S.b.f.comeco !== 's' && S.b.f.sorteio) { S.b.f.sorteio = ''; $('#bu-sorteio').value = ''; }
   marcaFiltros();
   if (k === 'posicao') S.b.posFen = e.target.checked ? Regras.fen(noDaAnalise().pos) : '';
   if (k === 'ordem') [...$('#bu-sentido').options].forEach((o, i) => { o.textContent = SENTIDO[e.target.value][i]; });

@@ -120,7 +120,7 @@ async function paginaPerfil(P) {
     for (const [i,{x,lado}] of lista.entries()) {
       const resultado = x.c[5], r = resultado === '' ? -1 : +resultado===lado ? 0 : +resultado===0 ? 1 : 2;
       if (r >= 0) placar[r]++;
-      const abertura = aberturaDe(x) || (x.c[11] ? (x.c[11].split(',').length===23 ? 'Abertura sorteada' : 'Posição montada') : decodifica('', x.c[12].slice(0,2)).lances.map(Regras.nota).join(' '));
+      const abertura = aberturaDe(x) || (x.c[11] ? (comecoDe(x)==='s' ? 'Abertura sorteada' : 'Posição montada') : decodifica('', x.c[12].slice(0,2)).lances.map(Regras.nota).join(' '));
       if (!linhas.has(abertura)) linhas.set(abertura,[]);
       linhas.get(abertura).push({i,r});
       if (x.c[0][0]==='L') ids.set(x.c[0].slice(1),i);

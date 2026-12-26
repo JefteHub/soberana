@@ -2,7 +2,7 @@
 // Revisao da partida: classifica cada lance pela perda de pontos esperados e explica o que aconteceu.
 const tatica = taticaRevisao(Regras);
 const SELO = {
-  l: ['#93734F',''],
+  l: ['#93734F',''], s: ['#5E4FB8',''], // s: lance que veio das partidas do jogador copiado (sosia.js)
   b: ['#1098AD','!!'], u: ['#476AB1','!'], t: ['#38834D','★'],
   o: ['#527254','✓'], f: ['#606875','→'], i: ['#B58700','?!'], m: ['#9950B3','×'],
   ok: ['#38834D','✓'], x: ['#CF3038','×'], e: ['#D6520C','?'], g: ['#CF3038','??']
@@ -10,7 +10,9 @@ const SELO = {
 const TIPO = { l: 'Teórico', b: 'Brilhante', u: 'Excelente', t: 'Melhor lance', o: 'Bom', f: 'Forçado', i: 'Imprecisão', m: 'Chance perdida', e: 'Erro', g: 'Erro grave' };
 const FRASE = { l: 'é teórico', b: 'é brilhante', u: 'é excelente', t: 'é o melhor lance', o: 'é um bom lance', f: 'era forçado', i: 'é uma imprecisão', m: 'perde uma chance', e: 'é um erro', g: 'é um erro grave' };
 function desenhoSelo(k) {
-  const simbolo=k==='l'||k==='m204' // m204: lance de livro marcado num estudo
+  const simbolo=k==='s'
+    ? '<g fill="white"><g opacity=".5"><circle cx="6" cy="-6" r="5"/><path d="M-2 11Q-2 1 6 1T15 11Z"/></g><g stroke="#5E4FB8" stroke-width="2"><circle cx="-4" cy="-4" r="6.500"/><path d="M-15 14Q-15 3-4 3T7 14Z"/></g></g>'
+    : k==='l'||k==='m204' // m204: lance de livro marcado num estudo
     ? '<path class="livro" fill="white" d="M-14-10Q-7-12-1-8V12Q-7 8-14 10ZM14-10Q7-12 1-8V12Q7 8 14 10Z"/>'
     : `<text class="selo" y="9">${SELO[k][1]}</text>`;
   return `<circle r="21" fill="${SELO[k][0]}"/>${simbolo}`;

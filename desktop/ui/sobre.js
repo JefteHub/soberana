@@ -18,14 +18,15 @@ const SOBRE = [
   ['Puzzles e partidas', [
     ['Puzzles', () => `${S.banco.length.toLocaleString('pt-BR')} exercícios tirados de partidas reais e conferidos pela Soberana.`],
     ['Partidas', `Jogadas no ${LINK('lidraughts', 'Lidraughts')}, e algumas no PlayOK. Os nomes são os apelidos que cada pessoa usa nesses sites.`],
-    ['Nomes das aberturas', `A maior parte vem da ${LINK('aberturas', 'lista de aberturas das damas russas')}, que usam o mesmo tabuleiro e a mesma posição inicial. Alguns nomes foram traduzidos por nós e podem ser diferentes no seu clube.`]]],
+    ['Nomes das aberturas', `A maior parte vem da ${LINK('aberturas', 'lista de aberturas das damas russas')}, que usam o mesmo tabuleiro e a mesma posição inicial. Alguns nomes foram traduzidos por nós e podem ser diferentes no seu clube.`],
+    ['Números dos sorteios', 'Das tabelas oficiais de damas 64 da FMJD e da IDF, as mesmas usadas no Lidraughts.']]],
   ['Agradecimentos', [
     ['Lidraughts', 'Por manter um site livre de damas, receber bots e oferecer as partidas.'],
     ['Stockfish', 'Pelas técnicas de busca e de rede neural, estudadas e reescritas do zero.'],
     ['Scan, de Fabien Letouzey', 'Pelo conhecimento público sobre engines de damas.'],
     ['Lichess, En Croissant e Lucas Chess', 'Pelas ideias de interface. Nenhum código foi copiado.'],
     ['Quicksand e Nunito', 'Fontes do programa, livres sob a licença OFL.'],
-    ['Partidas dos mestres', 'Coleção de damas russas do programa RU64 (ru64.sibhost.ru).'],
+    ['Partidas dos mestres', 'Dos brasileiros, partidas públicas de torneios. Dos outros, coleção de damas russas do programa RU64 (ru64.sibhost.ru).'],
     ['Fotos dos mestres', 'Do Wikimedia Commons, recortadas. Shvartsman: Villem Lüüs, CC BY-SA 3.0. Kolesov: НВК Саха, CC BY 3.0. Amrilloev: Rustam Shayakhmetov, CC BY-SA 3.0. Vigman: DamEditor, CC BY-SA 4.0. Kuperman: Harry Pot, Anefo, Nationaal Archief, CC BY 4.0.'],
     ['Tauri', 'Base da janela do programa.']]],
   ['Atalhos', [

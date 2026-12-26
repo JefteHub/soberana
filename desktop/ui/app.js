@@ -210,7 +210,7 @@ async function vai(n, { livre = false, jogado = false } = {}) {
   }
   if (S.aba === 'estudos') guardaCap();
   if (n !== antes && n.m) som(n.m.cap.length);
-  if (n.pai === antes && !livre) { tab.setas = []; pinta(false); if (!await tab.anima(antes.pos, n.m, n.pos, emRevisao() && !S.tenta ? n.cl : null) || agora() !== n) return; }
+  if (n.pai === antes && !livre) { tab.setas = []; pinta(false); if (!await tab.anima(antes.pos, n.m, n.pos, emRevisao() && !S.tenta ? n.cl : seloSosia(n)) || agora() !== n) return; }
   pinta();
   if (!jogaUnico(jogado)) pensa();
 }
@@ -330,7 +330,7 @@ function pinta(tabuleiro = true) {
   if (paginas) return ({ busca: paginaBusca, perfil: paginaPerfil, treino: paginaTreino, sobre: paginaSobre, estudos: paginaEstudos, aberturas: paginaAberturas, inicio: paginaInicio })[S.aba]($('#pagina'));
   document.body.classList.toggle('relatando', S.aba === 'analisar' && cfg.guia === 'relatorio' && !!S.a.resumo && !S.rev && !S.edit);
   const n = agora(), analisa = temAnalise();
-  if (tabuleiro && n) { tab.virado = cfg.virado; tab.obriga = cfg.obriga; tab.mostra(S.edit ? S.edit.pos : n.pos, S.edit ? null : n.m, false, S.edit ? null : S.aba === 'aberturas' ? null : emRevisao() ? (S.tenta ? null : n.cl) : seloDe(n)); tab.fixas = S.aba === 'estudos' && !lendo(); if (!S.edit) { tab.minhas = (n.des || []).slice(); tab.pintaSetas(); } }
+  if (tabuleiro && n) { tab.virado = cfg.virado; tab.obriga = cfg.obriga; tab.mostra(S.edit ? S.edit.pos : n.pos, S.edit ? null : n.m, false, S.edit ? null : S.aba === 'aberturas' ? null : emRevisao() ? (S.tenta ? null : n.cl) : seloSosia(n) || seloDe(n)); tab.fixas = S.aba === 'estudos' && !lendo(); if (!S.edit) { tab.minhas = (n.des || []).slice(); tab.pintaSetas(); } }
   for (const [k, v] of [['setas', cfg.setas], ['ameaca', cfg.ameaca]]) { const b = $(`.navega [data-acao=${k}]`); b.hidden = !analisa; b.setAttribute('aria-pressed', v); }
   $('.navega [data-acao=gira]').hidden = S.aba === 'puzzles';
   pintaLados(); pintaFerrTab();
@@ -499,7 +499,7 @@ function painelJogar(P) {
   }
   P.innerHTML = `<div class="cartao jogo-atual">${j.fim ? `<h2>${j.fim.vence ? (j.fim.vence === j.eu ? 'Você venceu' : doRival(j, 'A Soberana venceu')) : 'Empate'}</h2><p>${esc(j.fim.motivo === 'desistência' ? 'Você desistiu.' : textoFim(j.fim))}</p>
       <div class="botoes"><button class="forte" data-acao="revisa-partida" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>Revisar partida</button>${botaoDesfaz(j)}<button data-acao="comeca">Jogar de novo</button><button data-acao="gif" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>GIF ou vídeo</button><button data-acao="nova">Mudar partida</button></div>`
-    : `<h2>${j.pensando ? doRival(j, 'A Soberana está pensando') : 'Sua vez'}</h2>${j.tablita ? `<p class="tablita">${j.tablita.escolhida ? 'Abertura' : 'Tablita'}: <b>${esc(j.tablita.nome)}</b>, ${esc(j.tablita.linha)}</p>` : ''}${j.sparring ? `<p class="tablita">${j.sosia && !j.sparring.dentro ? '<b>Fora do livro.</b>' : j.sparring.dentro ? '<b>No livro.</b> A Soberana joga só a sua teoria.' : j.sparring.saiu ? `<b>Fora do livro</b> com ${esc(verLance(j.sparring.saiu))}. A Soberana joga com força total.` : '<b>Fim do livro.</b> Daqui em diante é partida normal.'}</p>` : ''}<div class="botoes"><button data-acao="dica" ${j.pensando ? 'disabled' : ''}>${IC_JOGO.dica}Dica</button>${botaoDesfaz(j)}${botaoEmpate(j)}<button data-acao="desiste">${IC_JOGO.desiste}Desistir</button></div>`}</div>
+    : `<h2>${j.pensando ? doRival(j, 'A Soberana está pensando') : 'Sua vez'}</h2>${j.tablita ? `<p class="tablita">${j.tablita.escolhida ? 'Abertura' : 'Tablita'}: <b>${esc(j.tablita.nome)}</b>, ${esc(j.tablita.linha)}${j.tablita.numero ? ` (sorteio ${j.tablita.numero})` : ''}</p>` : ''}${j.sparring ? `<p class="tablita">${j.sosia && !j.sparring.dentro ? '<b>Fora do livro.</b>' : j.sparring.dentro ? '<b>No livro.</b> A Soberana joga só a sua teoria.' : j.sparring.saiu ? `<b>Fora do livro</b> com ${esc(verLance(j.sparring.saiu))}. A Soberana joga com força total.` : '<b>Fim do livro.</b> Daqui em diante é partida normal.'}</p>` : ''}<div class="botoes"><button data-acao="dica" ${j.pensando ? 'disabled' : ''}>${IC_JOGO.dica}Dica</button>${botaoDesfaz(j)}${botaoEmpate(j)}<button data-acao="desiste">${IC_JOGO.desiste}Desistir</button></div>`}</div>
     ${j.fim ? `${htmlMotor()}` : ''}
     ${htmlPartida(j.arv, 'Os lances aparecem aqui.')}`;
 }
@@ -516,7 +516,7 @@ function comeca() {
   if (cfg.comeco === 't' && !base) { // sorteio da abertura: os lances entram na partida e no PDN
     const t = sorteiaTablita(); let n = arv.raiz;
     for (const x of t.lances) n = joga(n, Regras.acha(n.pos, x));
-    arv.atual = S.j.ponta = n; S.j.tablita = { nome: t.nome, linha: t.lances.join(' ') };
+    arv.atual = S.j.ponta = n; S.j.tablita = { nome: t.nome, linha: t.lances.join(' '), numero: sorteios.daLinha(t.lances.join(' '))?.nome }; arv.cab.Tablita = t.lances.join(' ');
   }
   cfg.virado = eu === -1; salvaCfg(); S.vivo = S.dica = null; pinta();
   if (S.j.ponta.pos.vez !== eu) vezDaEngine(); else pensa();
@@ -552,7 +552,7 @@ async function vezDaEngine() {
   const instantaneo = cfg.unico && ls.length === 1;
   if (!instantaneo) await espera(Math.max(0, pausa - (Date.now() - t0)));
   if (!vale() || !registraTempo(j)) return;
-  const naPonta = j.arv.atual === n, novo = j.ponta = joga(n, m); if (fonte) novo.fonte = fonte;
+  const naPonta = j.arv.atual === n, novo = j.ponta = joga(n, m); if (!fonte && j.sosia && ls.length === 1 && n.pai?.fonte?.vezes) fonte = { vezes: 1 }; if (fonte) novo.fonte = fonte; // lance único: ele também jogaria
   j.pensando = false; fecha(j);
   if (naPonta && S.aba === 'jogar') return vai(novo, {livre: instantaneo});
   if (naPonta) j.arv.atual = novo; else if (S.aba === 'jogar') pinta(false);
@@ -678,7 +678,7 @@ const FERR = [['desfaz', 'Voltar lance (Ctrl+Z)', '<path d="M9 5 3 11l6 6M4 11h1
 // Torneios do Lidraughts podem sortear a posição inicial: 12 pedras de cada lado, fora do lugar de sempre.
 const sorteada = (a) => a.base && !a.base.includes('K') && a.base.split(',').length === 23 && a.base.slice(2) !== INICIAL.slice(2);
 const INICIAL = Regras.fen(Regras.inicial());
-const htmlPartida = (a, vazio, ferr = '') => `<div class="cartao partida ${ferr ? '' : 'so'}">${ferr}<div class="cresce">${sorteada(a) ? '<p class="sorteada"><b>Começo sorteado.</b> Em alguns torneios, a posição inicial é sorteada. Esta partida já começou assim.</p>' : ''}${a.raiz.filhos.length ? htmlLances(a) : `<p class="fraco">${vazio}</p>`}</div></div>`;
+const htmlPartida = (a, vazio, ferr = '') => `<div class="cartao partida ${ferr ? '' : 'so'}">${ferr}<div class="cresce">${htmlSorteio(a)}${a.raiz.filhos.length ? htmlLances(a) : `<p class="fraco">${vazio}</p>`}</div></div>`;
 function painelAnalisar(P) {
   const a = S.a.arv;
   const r = S.rev, v = S.a.resumo, rel = cfg.guia === 'relatorio' || r, banco = !rel && cfg.guia === 'banco', liv = !rel && cfg.guia === 'livro', off = { desfaz: !a.atual.pai || r || S.tenta, apaga: !a.atual.pai || r, monta: r, estuda: r };

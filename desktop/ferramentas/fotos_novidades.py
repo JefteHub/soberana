@@ -1,6 +1,6 @@
 """Fotos dos cartões de novidades (ui/novidades/), tiradas da interface com a engine real. Refaça a cada versão.
-uso: python ferramentas/fotos_novidades.py        Depois ajuste os textos em ui/novidades/novidades.json."""
-import io
+uso: python ferramentas/fotos_novidades.py [--todas]        Depois ajuste os textos em ui/novidades/novidades.json."""
+import io, sys
 from PIL import Image
 from ponte import D, abre
 SAI = D / 'ui/novidades'
@@ -31,9 +31,23 @@ ESTUDO = r"""async () => {
   const e = novoEstudo({ nome: 'Damas passo a passo', sobre: 'Partidas comentadas para quem quer melhorar', caps });
   e.livro = { autor: 'Ana Lima', ano: '2026' }; S.e.lista.push(e); await salvaEstudo(e); abreEstudo(e);
 }"""
+RESPONDE = """async()=>{const E=await sosias.conta(S.j.sosia.id),n=S.j.ponta,ls=Regras.lances(n.pos),v=m=>{const e=Conta.noLivro(E,Regras.aplica(n.pos,m));return e?Object.values(e).reduce((a,b)=>a+b,0):0};
+ const m=ls.slice().sort((a,b)=>v(b)-v(a))[0];return lanceHumano(m)}"""
 with abre(1280, 800, CFG) as (g, erros):
     j = g.evaluate; g.set_default_timeout(30000)
     j("baseFinais.oferece=()=>{};novidades.inicio=()=>{};document.querySelectorAll('dialog[open]').forEach(d=>d.close())"); g.wait_for_timeout(1200)
+    # mestres brasileiros, estilo e sorteios
+    j("troca('jogar');abrePersonaliza('rival');0"); g.click('[data-ps-rival=c]'); g.select_option('[data-ps-filtro=pais]', 'Brasil'); g.wait_for_timeout(300); j("$('.filtros-gente').scrollIntoView();0"); g.wait_for_timeout(300); foto(g, 'mestres', 150, 36, 980)
+    g.click('[data-ps-mestre="Oziel Souza Carvalho"]'); g.wait_for_selector('.marcas-sosia', timeout=60000); j("$('.ficha-sosia').scrollIntoView();0"); g.wait_for_timeout(500); foto(g, 'estilo', 150, 36, 980); g.click('.ps-topo button')
+    # partida com os lances dele marcados: eu jogo o que os adversários dele mais jogaram
+    j("cfg.cor='p';cfg.nivel=3;cfg.comeco='n';cfg.sosiaModo='c';S.j=montagem();comeca();0")
+    for _ in range(4):
+        g.wait_for_function("!S.j.pensando&&S.j.ponta.pos.vez===S.j.eu&&!tab.animando")
+        j(RESPONDE)
+    g.wait_for_function("!S.j.pensando&&S.j.ponta.pos.vez===S.j.eu&&!tab.animando"); g.mouse.move(700, 8); g.wait_for_timeout(700); print('marcas', j("caminho(S.j.ponta).map(n=>n.fonte?.vezes||0).join()")); foto(g, 'marca', 52, 30, 1228)
+    j("troca('busca');0"); g.wait_for_selector('#bu-form'); j("S.b.f={...VAZIA,comeco:'s',sorteio:'F:9-III'};S.b.abertos=new Set(['abl']);procura();desenhaBusca($('#pagina'));0"); g.wait_for_timeout(500); foto(g, 'sorteios', 52, 30, 1228)
+    g.locator('[data-jogada]').first.click(); g.wait_for_selector('.sorteada'); g.mouse.move(700, 8); g.wait_for_timeout(3000); foto(g, 'sorteio', 52, 30, 1228)
+    if '--todas' not in sys.argv: assert not erros, erros; sys.exit()
     # sósia de um mestre
     j("troca('jogar');abrePersonaliza('rival');0"); g.click('[data-ps-rival=c]'); g.click('[data-ps-mestre="Alexander Shvartsman"]'); g.wait_for_selector('.ficha-sosia', timeout=60000)
     j("$('.ps-corpo').scrollTop=310;0"); g.wait_for_timeout(500); foto(g, 'sosia', 150, 36, 980)

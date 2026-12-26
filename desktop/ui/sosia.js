@@ -9,8 +9,14 @@ const sosias = {
   async abre() { this.l = (await this.faz('fichas', 'readonly', (o) => o.getAll()).catch(() => [])).sort((a, b) => b.criado - a.criado); },
   acha(id) { return this.l.find((x) => x.id === id); },
   async conta(id) {
-    if (!this.contas.has(id)) { const c = await this.faz('contas', 'readonly', (o) => o.get(id)); if (!c) throw Error('Este sósia não está mais guardado. Crie de novo.'); this.contas.clear(); this.contas.set(id, c.E); }
+    if (!this.contas.has(id)) { const c = await this.faz('contas', 'readonly', (o) => o.get(id)); if (!c) throw Error('Este sósia não está mais guardado. Crie de novo.'); await this.completa(id, c); this.contas.clear(); this.contas.set(id, c.E); }
     return this.contas.get(id);
+  },
+  // Sósia de mestre feito numa versão antiga: ganha o estilo na primeira vez que joga.
+  async completa(id, c) {
+    const f = this.acha(id), m = !c.E.jeito && f?.mestre && (await this.listaMestres()).find((x) => x.nome === f.nome); if (!m) return;
+    const { E, medida, marcas } = await trabalhaSosia(m.jogos, () => {}, new AbortController().signal); c.E = E; Object.assign(f, { medida, marcas });
+    await this.faz('contas', 'readwrite', (o) => o.put({ id, E })); await this.faz('fichas', 'readwrite', (o) => o.put(f));
   },
   async apaga(id) { await this.faz('fichas', 'readwrite', (o) => o.delete(id)); await this.faz('contas', 'readwrite', (o) => o.delete(id)); this.contas.delete(id); this.l = this.l.filter((x) => x.id !== id); if (cfg.sosia === id) { cfg.sosia = ''; cfg.rival = 's'; salvaCfg(); } },
   // Os mestres vêm em mestres.txt: só as partidas. As contas são feitas quando a pessoa escolhe um deles.
@@ -84,8 +90,8 @@ async function criaSosia({ nome, mestre = null, quantas = 1000 }) {
     }
     if (L.length < MIN_SOSIA) throw Error(`Achei só ${L.length} ${L.length === 1 ? 'partida' : 'partidas'} de ${nome}. O sósia precisa de pelo menos ${MIN_SOSIA}.`);
     mostra(`Estudando ${num(L.length)} partidas`, .82);
-    const { E, medida } = await trabalhaSosia(L, (f) => mostra(`Estudando ${num(L.length)} partidas`, .82 + f * .18), c.signal);
-    const id = (mestre ? 'mestre:' : 'jogador:') + nome.toLowerCase(), ficha = { id, nome, mestre: !!mestre, ...dados, quantas, criado: Date.now(), jogos: L.length, posicoes: E.livro.size, medida, ...fichaSosia(L) };
+    const { E, medida, marcas } = await trabalhaSosia(L, (f) => mostra(`Estudando ${num(L.length)} partidas`, .82 + f * .18), c.signal);
+    const id = (mestre ? 'mestre:' : 'jogador:') + nome.toLowerCase(), ficha = { id, nome, mestre: !!mestre, ...dados, quantas, criado: Date.now(), jogos: L.length, posicoes: E.livro.size, medida, marcas, ...fichaSosia(L) };
     await sosias.faz('contas', 'readwrite', (b) => b.put({ id, E })); await sosias.faz('fichas', 'readwrite', (b) => b.put(ficha));
     sosias.contas.clear(); sosias.contas.set(id, E); sosias.l = [ficha, ...sosias.l.filter((x) => x.id !== id)]; cfg.sosia = id; cfg.rival = 'c'; salvaCfg();
     if (!$('#personaliza').open) avisa(`${nomeSosia(ficha)}: pronto para jogar.`);
@@ -94,6 +100,8 @@ async function criaSosia({ nome, mestre = null, quantas = 1000 }) {
 }
 
 // ---------- na partida ----------
+// O símbolo só marca, durante a partida, o lance que está nas partidas dele. Quando a Soberana assume, não há marca nem aviso.
+const seloSosia = (n) => (S.aba === 'jogar' && n?.fonte?.vezes ? 's' : null);
 const nomeSosia = (x) => 'Sósia de ' + x.nome;
 const sosiaAtivo = () => (cfg.rival === 'c' ? sosias.acha(cfg.sosia) : null);
 const esperado = (cp, pos) => { const w = WDL.posicao(cp, pos); return w.vitoria + w.empate / 2; };
@@ -176,13 +184,19 @@ function resumoPersonal() {
 const tituloCurto = (t) => { const n = (t.match(/\b(?:19|20)\d\d\b/g) || []).length; return /^(Vice-c|C)ampeão mundial/.test(t) ? `${n > 1 ? n + ' vezes ' + t[0].toLowerCase() + t.slice(1, t.indexOf(' em ')) : t.slice(0, t.indexOf(' em '))}` : /^Campeão do/.test(t) ? 'Primeiro campeão mundial' : t; };
 function abrePersonaliza(guia) { if (guia) pers.guia = guia; sosias.erro = ''; $('#personaliza').showModal(); pintaPersonaliza(); sosias.listaMestres().then(pintaPersonaliza).catch(() => {}); }
 const pcS = (v) => Math.round(100 * v) + '%';
+const TRACO = { troca: 'troca peças', borda: 'joga pela borda', centro: 'ocupa o centro', avanca: 'avança as pedras', mesma: 'joga de novo com a mesma pedra', base: 'solta a base', juntas: 'deixa as pedras juntas', contato: 'encosta nas pedras do outro', amparo: 'protege a pedra que jogou' };
+function htmlMarcas(l) {
+  const t = [[1, 'Mais que os outros jogadores'], [-1, 'Menos que os outros jogadores']].map(([s, r]) => [r, (l || []).filter((x) => x[1] === s).map((x) => TRACO[x[0]])]).filter((x) => x[1].length);
+  return t.length ? `<div class="marcas-sosia"><h4>O estilo dele</h4>${t.map(([r, m]) => `<p><b>${r}:</b> ${m.join(', ')}.</p>`).join('')}</div>` : '';
+}
 function htmlFichaSosia(x) {
   const t = x.placar.reduce((a, b) => a + b, 0) || 1, ab = (n, l) => `<div><h4><i class="pedrinha ${n === 'b' ? 'clara' : ''}"></i>${n === 'b' ? 'De brancas' : 'De pretas'}</h4>${l.length ? `<ul>${l.map(([a, p]) => `<li><span>${esc(verLance(a))}</span><i style="--p:${p}%"></i><b>${p}%</b></li>`).join('')}</ul>` : '<p class="fraco">Sem partidas.</p>'}</div>`;
   return `<div class="ficha-sosia"><header>${pedraSosia(x.nome)}<div><h3>${esc(x.nome)}</h3><p>${esc(x.titulo || (x.pontos ? `${num(x.pontos)} pontos no Lidraughts` : 'Partidas deste computador'))}</p></div>
       <button type="button" data-ps="apaga" title="Apagar sósia" aria-label="Apagar sósia">${IC('<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>')}</button></header>
     <div class="placar-busca" role="img" aria-label="${x.placar[0]} vitórias, ${x.placar[1]} empates, ${x.placar[2]} derrotas"><i class="br" style="flex:${x.placar[0]}">${x.placar[0] / t > .14 ? pcS(x.placar[0] / t) : ''}</i><i class="em" style="flex:${x.placar[1]}">${x.placar[1] / t > .14 ? pcS(x.placar[1] / t) : ''}</i><i class="pr" style="flex:${x.placar[2]}">${x.placar[2] / t > .14 ? pcS(x.placar[2] / t) : ''}</i></div>
     <div class="ab-sosia">${ab('b', x.brancas)}${ab('p', x.pretas)}</div>
-    <p>${num(x.jogos)} partidas estudadas, ${num(x.posicoes)} posições conhecidas.${x.mestre ? ' São de damas russas. Cada uma entra só até onde os lances valem também na regra brasileira.' : x.jogos < 200 ? ' Com mais partidas, ele conhece mais posições.' : ''}</p>
+    ${htmlMarcas(x.marcas)}
+    <p>${num(x.jogos)} partidas estudadas, ${num(x.posicoes)} posições conhecidas.${x.mestre ? x.pais === 'Brasil' ? ' São partidas de torneio, em damas brasileiras.' : ' São de damas russas. Cada uma entra só até onde os lances valem também na regra brasileira.' : x.jogos < 200 ? ' Com mais partidas, ele conhece mais posições.' : ''}</p>
     <h4>Quando ele já jogou mais de um lance na mesma posição</h4><div class="ps-dois">${[['c', 'Como ele joga', 'Sai mais o que ele joga mais.'], ['m', 'A Soberana escolhe', 'O melhor entre os que ele costuma jogar.']].map(([k, a, b]) => `<button type="button" data-ps-modo-sosia="${k}" aria-pressed="${(cfg.sosiaModo || 'c') === k}"><strong>${a}</strong><small>${b}</small></button>`).join('')}</div>
     ${x.mestre ? '' : `<label class="linha">Repetir os erros dele<input type="checkbox" role="switch" data-ps-liga="sosiaErros" ${cfg.sosiaErros !== false ? 'checked' : ''}></label><p class="fraco">Só o erro que ele joga na maioria das vezes naquela posição. Os outros a Soberana corta, com mais rigor nos níveis altos.</p>`}
     ${x.ritmo ? `<label class="linha">Jogar no ritmo dele<input type="checkbox" role="switch" data-ps-liga="sosiaRitmo" ${cfg.sosiaRitmo !== false ? 'checked' : ''}></label>` : ''}

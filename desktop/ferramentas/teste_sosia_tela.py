@@ -82,6 +82,16 @@ with abre(1366, 768, inicio="""localStorage.setItem('sob.boas','true');localStor
     g.select_option('[data-ps-filtro=ordem]', 'jogos'); assert g.evaluate(CARTAS) == 'Caio,Ana_1'; g.select_option('[data-ps-filtro=titulo]', 't'); assert g.evaluate(CARTAS) == 'Ana_1'
     assert g.evaluate("!lid.linha({variant:'russian',status:'draw',moves:'c3-d4',players:{white:{},black:{}}})")
     assert g.evaluate("(()=>{const p=Regras.inicial(),ls=Regras.lances(p),d={pos:p,ls},t=ls.map(Regras.nota),E=Conta.nova(),perde=ls.map((m,i)=>i===0?.3:0),k=(o,l)=>{E.livro.set(Conta.chavePos(p),o);return Conta.daLinha(E,d,perde,{sorte:0,...l}).i};return [k({[t[0]]:2,[t[1]]:3}),k({[t[0]]:3,[t[1]]:2}),k({[t[0]]:1}),k({[t[0]]:3},{repete:false})].join()})()") == '1,0,-1,-1'
+    # símbolo: só nos lances das partidas dele, só em Jogar. Fora delas, nada aparece
+    g.evaluate("motor.para();cfg.rival='c';cfg.sosia=sosias.l[0].id;cfg.comeco='n';cfg.cor='p';cfg.nivel=2;$('#personaliza').close();troca('jogar');S.j=montagem();comeca();0")
+    MARCAS = "[$$('.lances .do-sosia').length, caminho(S.j.ponta).filter(n=>n.fonte?.vezes).length, $('#selos').children.length, seloSosia(S.j.ponta)?1:0]"
+    vez = "S.j.fim||(!S.j.pensando&&S.j.ponta.pos.vez===S.j.eu&&!tab.animando)"; viu = set()
+    for _ in range(14):
+        g.wait_for_function(vez); g.wait_for_timeout(120); m = g.evaluate(MARCAS); assert m[0] == m[1] and m[2] == m[3], m; viu.add(m[3])
+        if g.evaluate("!!S.j.fim") or viu == {0, 1}: break
+        g.evaluate("(()=>{const l=Regras.lances(S.j.ponta.pos);return lanceHumano(l[Math.floor(l.length/2)])})()")
+    assert viu == {0, 1}, viu
+    g.evaluate("abreTexto(pdn(S.j.arv))"); g.wait_for_timeout(300); assert g.evaluate("S.aba==='analisar' && !$('.do-sosia')")
     # fica guardado ao reabrir
     g.reload(); g.wait_for_function('motor.ligado'); assert g.evaluate("sosias.l.length") == 1 and g.evaluate("sosias.conta(sosias.l[0].id).then(E=>E.livro.size>50)")
     assert not erros, erros
