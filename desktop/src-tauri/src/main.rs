@@ -297,6 +297,7 @@ fn abre_link(nome: String) -> Result<(), String> {
         "soberana3" => "https://github.com/JefteHub/soberana/blob/main/docs/SOBERANA3.md",
         "bot" => "https://lidraughts.org/@/Soberana",
         "lidraughts" => "https://lidraughts.org",
+        "idf" => "https://idf64.org",
         "gpl" => "https://www.gnu.org/licenses/gpl-3.0.html",
         "aberturas" => "https://ru.wikipedia.org/wiki/%D0%A1%D0%BF%D0%B8%D1%81%D0%BE%D0%BA_%D0%B4%D0%B5%D0%B1%D1%8E%D1%82%D0%BE%D0%B2_(%D1%80%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B5_%D1%88%D0%B0%D1%88%D0%BA%D0%B8)",
         _ => return Err("Endereço desconhecido.".into()),

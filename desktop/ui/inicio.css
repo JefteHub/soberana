@@ -9,7 +9,7 @@
 .convite-texto em {display:flex;align-items:center;gap:9px;margin-top:auto;padding:12px 22px;border-radius:8px;background:var(--azul);color:#fff;font-style:normal;font-weight:700;font-size:16px}
 .convite-texto em svg {width:15px;height:15px;fill:currentColor}
 .convite>svg {width:100%;height:100%;min-height:300px;display:block;background:var(--clara)}
-.convite>svg rect {fill:var(--escura)}
+.convite>svg rect {fill:var(--casa,var(--escura))}
 .caminhos {grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-radius:12px;overflow:hidden;background:var(--cartao)}
 .caminhos button {display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:2px 16px;padding:20px 22px;border-radius:0;background:none;text-align:left}
 .caminhos button:hover:not(:disabled) {background:#2a2c31}
@@ -35,7 +35,7 @@
 #tema-inicial {position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 #boas #tema-inicial label {display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:10px;height:auto;padding:0;background:none;font-size:14px;white-space:nowrap;color:#aeb5bf}
 #tema-inicial i {position:relative;pointer-events:none;display:block;width:100%;aspect-ratio:4/3;border-radius:7px;overflow:hidden;background:var(--clara)}
-#tema-inicial i svg {display:block;width:100%;height:100%} #tema-inicial i rect {fill:var(--escura)}
+#tema-inicial i svg {display:block;width:100%;height:100%} #tema-inicial i rect {fill:var(--casa,var(--escura))}
 #tema-inicial .dama {opacity:0}
 #tema-inicial label:hover .salta,#tema-inicial label:has(:checked) .salta {transform:translate(200px,-200px)}
 #tema-inicial label:hover .presa,#tema-inicial label:has(:checked) .presa {opacity:0}

@@ -1,5 +1,5 @@
 """Fotos dos cartões de novidades (ui/novidades/), tiradas da interface com a engine real. Refaça a cada versão.
-uso: python ferramentas/fotos_novidades.py [--todas]        Depois ajuste os textos em ui/novidades/novidades.json."""
+uso: python ferramentas/fotos_novidades.py [--antigas | --todas]        Depois ajuste os textos em ui/novidades/novidades.json."""
 import io, sys
 from PIL import Image
 from ponte import D, abre
@@ -36,6 +36,12 @@ RESPONDE = """async()=>{const E=await sosias.conta(S.j.sosia.id),n=S.j.ponta,ls=
 with abre(1280, 800, CFG) as (g, erros):
     j = g.evaluate; g.set_default_timeout(30000)
     j("baseFinais.oferece=()=>{};novidades.inicio=()=>{};document.querySelectorAll('dialog[open]').forEach(d=>d.close())"); g.wait_for_timeout(1200)
+    # ranking, página do jogador e estilos
+    j("troca('ranking');0"); g.wait_for_selector('#rk-lista button'); g.select_option('#rk-pais', 'Brasil'); g.wait_for_timeout(300); foto(g, 'ranking', 52, 30, 1228)
+    g.select_option('#rk-pais', ''); g.fill('#rk-busca', 'dosca'); g.click('[data-rk]'); g.wait_for_selector('[data-rk-jogo]', timeout=30000); g.mouse.move(700, 8); g.wait_for_timeout(6000); foto(g, 'jogador', 52, 30, 1228)
+    j("$('#pagina').scrollTop=600;0"); g.wait_for_timeout(300); r = g.locator('[data-rk-jogo="3"]').bounding_box(); g.mouse.move(r['x'] + 480, r['y'] - 20); g.mouse.move(r['x'] + 500, r['y'] + 10); g.wait_for_timeout(300); foto(g, 'partidas', 52, 30, 1228); g.mouse.move(700, 8)
+    g.click('[data-rk-jogo="3"]'); j("vai(caminho(ultimo(S.a.arv.raiz))[22]);cfg.pecas='livro';cfg.tema='livro';document.body.dataset.tema='livro';aplicaAparencia();pinta();0"); g.wait_for_timeout(3000); foto(g, 'estilos', 52, 30, 1228)
+    if '--antigas' not in sys.argv and '--todas' not in sys.argv: assert not erros, erros; sys.exit()
     # mestres brasileiros, estilo e sorteios
     j("troca('jogar');abrePersonaliza('rival');0"); g.click('[data-ps-rival=c]'); g.select_option('[data-ps-filtro=pais]', 'Brasil'); g.wait_for_timeout(300); j("$('.filtros-gente').scrollIntoView();0"); g.wait_for_timeout(300); foto(g, 'mestres', 150, 36, 980)
     g.click('[data-ps-mestre="Oziel Souza Carvalho"]'); g.wait_for_selector('.marcas-sosia', timeout=60000); j("$('.ficha-sosia').scrollIntoView();0"); g.wait_for_timeout(500); foto(g, 'estilo', 150, 36, 980); g.click('.ps-topo button')

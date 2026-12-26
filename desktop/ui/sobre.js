@@ -17,7 +17,8 @@ const SOBRE = [
     ['Licença', `GNU GPL 3.0. Você pode usar, estudar, modificar e distribuir a engine, mantendo o código aberto. ${LINK('gpl', 'Ler a licença')}`]]],
   ['Puzzles e partidas', [
     ['Puzzles', () => `${S.banco.length.toLocaleString('pt-BR')} exercícios tirados de partidas reais e conferidos pela Soberana.`],
-    ['Partidas', `Jogadas no ${LINK('lidraughts', 'Lidraughts')}, e algumas no PlayOK. Os nomes são os apelidos que cada pessoa usa nesses sites.`],
+    ['Partidas', `Jogadas no ${LINK('lidraughts', 'Lidraughts')}, e algumas no PlayOK. Os nomes são os apelidos que cada pessoa usa nesses sites. As de campeonatos foram publicadas pela federação internacional, ${LINK('idf', 'IDF')}, pelos organizadores e em coleções públicas brasileiras e russas.`],
+    ['Ranking', `Lista oficial da ${LINK('idf', 'IDF')}.`],
     ['Nomes das aberturas', `A maior parte vem da ${LINK('aberturas', 'lista de aberturas das damas russas')}, que usam o mesmo tabuleiro e a mesma posição inicial. Alguns nomes foram traduzidos por nós e podem ser diferentes no seu clube.`],
     ['Números dos sorteios', 'Das tabelas oficiais de damas 64 da FMJD e da IDF, as mesmas usadas no Lidraughts.']]],
   ['Agradecimentos', [

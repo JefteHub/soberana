@@ -1,0 +1,38 @@
+.ranking {font-size:15px;max-width:1080px;margin:0 auto}
+.ranking header p {color:var(--fraco);margin:4px 0 18px}
+.rk-filtros {display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.rk-filtros>div {display:flex;gap:4px} .rk-filtros>div button[aria-pressed=true] {background:#1d4d86;color:#fff}
+#rk-busca {flex:1 1 200px;min-width:0} #rk-pais {width:auto}
+.rk-filtros label {display:flex;gap:8px;align-items:center;white-space:nowrap}
+.rk-corpo {display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px;align-items:start}
+.rk-corpo section,.rk-corpo aside {background:var(--cartao);border-radius:8px;padding:8px}
+.rk-corpo aside {position:sticky;top:0;padding:18px} .rk-corpo aside h2 {margin:0 0 12px;font-size:18px} .rk-corpo aside p {color:var(--fraco);line-height:1.5}
+.rk-cabeca,#rk-lista button[data-rk] {display:grid;grid-template-columns:52px minmax(0,1fr) 150px 70px 84px;gap:8px;align-items:center;width:100%;text-align:left;padding:9px 12px}
+.rk-cabeca {color:var(--fraco);font-size:13px} .rk-cabeca span:nth-child(n+4),#rk-lista strong,#rk-lista button[data-rk]>span:last-child {text-align:right}
+#rk-lista button[data-rk] {background:transparent;border-radius:6px;font-variant-numeric:tabular-nums} #rk-lista button[data-rk]:nth-child(odd) {background:#ffffff08} #rk-lista button[data-rk]:hover {background:var(--alto)} #rk-lista button[data-rk][aria-pressed=true] {background:#1d3a57}
+#rk-lista b {font-weight:600;color:var(--forte);overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #rk-lista span {color:var(--fraco)} #rk-lista strong {color:var(--forte)}
+#rk-lista em {display:inline-block;min-width:38px;margin-right:9px;padding:1px 5px;border-radius:3px;background:#8a2a2a;color:#fff;font:600 11px/1.5 inherit;font-style:normal;font-size:11px;text-align:center}
+#rk-lista .sobe {color:#51cf8a} #rk-lista .desce {color:#ff7b7b} #rk-mais,#rk-todos {width:100%;margin-top:8px;padding:11px} #rk-lista>p {padding:18px 12px;color:var(--fraco)}
+#rk-compara div:not(.rk-barra) {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;margin-bottom:8px} #rk-compara button {padding:4px 9px;font-size:13px}
+.rk-barra {height:12px;border-radius:6px;background:#5c636d;overflow:hidden;margin-top:16px} .rk-barra i {display:block;height:100%;background:var(--azul)}
+#rk-compara .rk-conta {display:flex;justify-content:space-between;margin:6px 0 10px;font-size:22px;color:var(--forte)}
+@media (max-width:1000px) {.rk-corpo {grid-template-columns:minmax(0,1fr)} .rk-corpo aside {position:static;order:-1}}
+
+.rk-corpo.so {grid-template-columns:minmax(0,1fr)} #rk-compara[hidden] {display:none}
+.rk-selo {display:inline-block;margin-right:10px;padding:2px 7px;border-radius:4px;background:#8a2a2a;color:#fff;font-size:14px;font-style:normal;font-weight:600;vertical-align:middle}
+.rk-pagina {display:grid;gap:14px} .rk-cartao {background:var(--cartao);border-radius:8px;padding:18px;min-width:0} .rk-cartao h2 {margin:0 0 12px;font-size:18px}
+.rk-volta {justify-self:start;display:flex;align-items:center;gap:6px;background:transparent;padding-left:4px} .rk-volta .ic {width:18px;height:18px}
+.ranking .rk-topo {display:flex;gap:18px;align-items:center} .rk-topo .pedra-sosia {width:84px;height:84px;flex:none;border-radius:50%} .rk-topo>div:nth-child(2) {flex:1;min-width:0} .rk-topo h1 {margin:0;line-height:1.25} .ranking .rk-topo p {margin:4px 0 0} .rk-topo p:empty {display:none} .rk-topo .botoes {display:flex;flex-wrap:wrap;gap:8px}
+.rk-cartas {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px} .rk-cartas .rk-cartao {display:grid;gap:2px;padding:14px 18px} .rk-cartas strong {font-size:26px;color:var(--forte)} .rk-cartas small {font-size:15px;margin-left:8px} .rk-cartas span {color:var(--fraco)} .rk-cartas .sobe {color:#51cf8a} .rk-cartas .desce {color:#ff7b7b}
+.rk-meio {display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:start} #rk-resumo {display:grid;gap:14px} .rk-meio>#rk-resumo:first-child {grid-column:1/-1} #rk-resumo:empty {display:none}
+.rk-evolucao svg {display:block;width:100%;height:auto} .rk-evolucao .grade line {stroke:var(--linha)} .rk-evolucao text {fill:var(--fraco);font-size:13px;font-variant-numeric:tabular-nums} .rk-evolucao polyline {fill:none;stroke:var(--azul-c);stroke-width:2;stroke-linejoin:round}
+.rk-evolucao .ponto rect {fill:transparent} .rk-evolucao .ponto circle {fill:var(--azul-c);stroke:var(--cartao);stroke-width:2} .rk-evolucao .ponto:hover circle {r:6px}
+#rk-dica {position:fixed;z-index:30;padding:5px 10px;border-radius:5px;background:#111214;color:#fff;font-weight:600;pointer-events:none} #rk-dica[hidden] {display:none}
+.rk-placar {display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden} .rk-placar .v {background:#2f9e6b} .rk-placar .e {background:#7f8893} .rk-placar .d {background:#c9484d} .rk-vde {display:flex;justify-content:space-between;margin-top:10px;color:var(--fraco)} .rk-vde b {color:var(--forte)}
+.rk-aberturas {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px} .rk-aberturas h2 {grid-column:1/-1} .rk-aberturas h3 {margin-bottom:6px} .rk-aberturas p {display:flex;justify-content:space-between;gap:8px;padding:3px 0} .rk-aberturas p span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rk-aberturas p b {color:var(--fraco);font-weight:500}
+#rk-jogos header {display:flex;justify-content:space-between;align-items:center;margin-bottom:8px} #rk-jogos header h2 {margin:0} #rk-jogos>p {color:var(--fraco)}
+.rk-cj,#rk-jogos button[data-rk-jogo] {display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr) 80px 60px 52px;gap:12px;align-items:center;width:100%;padding:9px 12px;text-align:left} .rk-cj {color:var(--fraco);font-size:13px}
+.rk-cj span:nth-child(n+3),#rk-jogos button[data-rk-jogo]>:nth-child(n+3) {text-align:right;font-variant-numeric:tabular-nums} #rk-jogos output {color:var(--forte);font-weight:600} #rk-jogos button[data-rk-jogo]>span {color:var(--fraco);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rk-jogos button[data-rk-jogo] {background:transparent;border-radius:6px} #rk-jogos button[data-rk-jogo]:nth-child(odd) {background:#ffffff08} #rk-jogos button[data-rk-jogo]:hover {background:var(--alto)} .rk-todas {width:100%;margin-top:10px;padding:11px}
+@media (max-width:900px) {.rk-meio {grid-template-columns:minmax(0,1fr)} .rk-topo {flex-wrap:wrap}}
+.rk-nota {margin:0 0 10px}

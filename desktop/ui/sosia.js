@@ -251,7 +251,7 @@ function pintaPersonaliza() {
 const erroLances = () => { let p = Regras.inicial(); const l = (cfg.abLances || '').match(LANCE_SOLTO) || []; for (const t of l) { const m = Regras.acha(p, t); if (!m) return `${t} não é possível depois dos lances anteriores.`; p = Regras.aplica(p, m); } return cfg.abLances && !l.length ? 'Escreva os lances assim: c3-d4 d6-c5' : ''; };
 // Um tabuleiro parado, com as cores do programa.
 function desenhoPosicao(pos, virado = false) {
-  let h = ''; for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) h += `<rect x="${c * 100}" y="${r * 100}" width="100.5" height="100.5" style="fill:var(--${(r + c) % 2 ? 'escura' : 'clara'})"/>`;
+  let h = ''; for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) h += `<rect x="${c * 100}" y="${r * 100}" width="100.5" height="100.5" style="fill:var(--${(r + c) % 2 ? 'casa,var(--escura)' : 'clara'})"/>`;
   pos?.p.forEach((v, s) => { if (v) { const [r, c] = Regras.RC[s]; h += `<g transform="translate(${virado ? 750 - c * 100 : c * 100 + 50} ${virado ? 750 - r * 100 : r * 100 + 50})">${Tabuleiro.peca(v)}</g>`; } });
   return h;
 }

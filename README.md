@@ -54,6 +54,7 @@ As brancas estão quase na dama, mas são as pretas que ganham. Um golpe de uma 
 | **Vídeo e GIF**<br>Transforme a partida em vídeo para o WhatsApp ou em GIF. | **Abrir e salvar**<br>Partidas em PDN e posições em FEN ou em imagem. |
 | **Sósia**<br>Jogue contra a cópia de um jogador, feita com as partidas dele. | **Personalizar a partida**<br>Escolha a abertura ou a posição em que a Soberana começa. |
 | **Perfil de jogo**<br>Digite um apelido do Lidraughts e veja resultados, aberturas e erros mais comuns. | **Finais perfeitos**<br>O programa baixa a base de 6 peças para você, se quiser. |
+| **Ranking mundial**<br>A lista oficial das damas de 64 casas, com a página de cada jogador. | **Partidas de campeonato**<br>Mais de 22 mil, de mundiais, europeus e Campeonatos Brasileiros. |
 
 <details>
 <summary><strong>Ver mais telas</strong></summary>
@@ -75,13 +76,13 @@ Há dois jeitos. Os dois têm o programa completo.
 
 **Sem instalar (ZIP)**
 
-1. Baixe `Soberana_0.5.4_sem_instalar.zip` em [Releases](../../releases/latest).
+1. Baixe `Soberana_0.9.3_sem_instalar.zip` em [Releases](../../releases/latest).
 2. Clique nele com o botão direito e escolha **Extrair tudo**.
 3. Abra a pasta `Soberana` e dê dois cliques em `Soberana.exe`.
 
 **Com instalador**
 
-1. Baixe `Soberana_0.5.4_x64-setup.exe` em [Releases](../../releases/latest).
+1. Baixe `Soberana_0.9.3_x64-setup.exe` em [Releases](../../releases/latest).
 2. Abra o arquivo.
 3. Clique em **Próximo** até o fim. Ele cria o atalho e abre o programa.
 
@@ -185,6 +186,6 @@ Soberana é software livre, distribuído sob a **GNU General Public License v3.0
 
 Soberana is a Brazilian draughts engine (international draughts rules on an 8x8 board). Soberana 3 is +32 Elo over Soberana 2 at slow time control and +52 at fast, see [docs/SOBERANA3.md](docs/SOBERANA3.md). It uses its own NNUE network (embedded in the binary, trained purely from self-play), a Stockfish-style alpha-beta search (PVS, LMR, singular extensions, IIR, Lazy SMP) and endgame tablebases of up to 6 pieces with distance-to-win that honour the official FMJD draw-counting rules. It has no opening book. Every new version is measured against the previous one in thousands of paired games.
 
-There is also a free Windows app (interface in Portuguese): play against the engine, analyse, get a move-by-move game review, learn openings with an explanation for every move, solve puzzles from real games, build studies and export them as a PDF or Word book, play against a copy of a real player built from their games, search a game database and see a profile of any Lidraughts player. It can download the 6-piece endgame base and update itself. Download `Soberana_0.9.2_x64-setup.exe` from [Releases](../../releases). Windows may warn about an unsigned app: choose "More info", then "Run anyway".
+There is also a free Windows app (interface in Portuguese): play against the engine, analyse, get a move-by-move game review, learn openings with an explanation for every move, solve puzzles from real games, build studies and export them as a PDF or Word book, play against a copy of a real player built from their games, search a game database that includes over 22,000 championship games, browse the official world ranking of 64-square draughts and see a profile of any Lidraughts player. It can download the 6-piece endgame base and update itself. Download `Soberana_0.9.3_x64-setup.exe` from [Releases](../../releases). Windows may warn about an unsigned app: choose "More info", then "Run anyway".
 
 On Lidraughts it is rated about 2260 in Brazilian draughts and has beaten the strongest bots on the site. It speaks a subset of UCI (see *Como usar*). Build with `make` in `src/` (Linux/macOS) or `scripts/build_windows.ps1` (Windows). Licensed under GPL-3.0.

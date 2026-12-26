@@ -1,7 +1,7 @@
 /* Aberturas: lista de cursos, mapa e treinador. */
 .pag-ab { max-width: 1240px; margin: 0 auto; }
 .pag-ab .ic { flex: none; } .pag-ab em { font-style: normal; } .pag-ab em b { font-weight: inherit; }
-.mini-ab { display: block; aspect-ratio: 1; background: var(--clara); } .casas-ab { fill: var(--escura); shape-rendering: crispEdges; } .pecas-mini g[data-q] { transition: transform .26s ease-in-out; }
+.mini-ab { display: block; aspect-ratio: 1; background: var(--clara); } .casas-ab { fill: var(--casa, var(--escura)); shape-rendering: crispEdges; } .pecas-mini g[data-q] { transition: transform .26s ease-in-out; }
 .trechos { display: flex; gap: 3px; } .trechos i { flex: 1; height: 5px; border-radius: 3px; background: #3B3E45; } .trechos .vista { background: var(--azul); } .trechos .firme { background: #51CF8A; }
 
 .destaque-ab { display: grid; grid-template-columns: minmax(0, 1fr) 312px; margin-top: 20px; min-height: 312px; background: var(--cartao); border-radius: 12px; overflow: hidden; }

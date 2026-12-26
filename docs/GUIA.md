@@ -17,10 +17,11 @@
 7. [Montar estudos](#7-montar-estudos)
 8. [Procurar partidas](#8-procurar-partidas)
 9. [Ver o perfil de um jogador](#9-ver-o-perfil-de-um-jogador)
-10. [Baixar a base de 6 peças](#10-baixar-a-base-de-6-peças)
-11. [Atualizar](#11-atualizar)
-12. [Atalhos do teclado](#atalhos-do-teclado)
-13. [Se algo der errado](#se-algo-der-errado)
+10. [Ver o ranking mundial](#ver-o-ranking-mundial)
+11. [Baixar a base de 6 peças](#10-baixar-a-base-de-6-peças)
+12. [Atualizar](#11-atualizar)
+13. [Atalhos do teclado](#atalhos-do-teclado)
+14. [Se algo der errado](#se-algo-der-errado)
 
 Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa ter senha de administrador.
 
@@ -28,7 +29,7 @@ Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa
 
 ## 1. Instalar
 
-**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.9.2_x64-setup.exe`. É um arquivo só, com tudo dentro.
+**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.9.3_x64-setup.exe`. É um arquivo só, com tudo dentro.
 
 **Passo 2. Abra o arquivo.** Ele fica na sua pasta Downloads.
 
@@ -189,6 +190,19 @@ Também dá para trazer as suas partidas com **Importar PDN**.
 ![Perfil de jogo](../assets/programa-perfil.png)
 
 O programa usa a internet aqui para buscar partidas novas. As que já baixou ficam guardadas no seu computador.
+
+---
+
+## Ver o ranking mundial
+
+1. Abra **Ranking mundial**, o troféu na barra da esquerda.
+2. Escolha homens ou mulheres e, se quiser, um país. A contagem começa no 1º lugar daquele país.
+3. Clique num jogador para ver a página dele: posição, evolução do rating, resultados, aberturas e partidas.
+4. Clique numa partida para analisar com a Soberana. **Comparar** mostra quantos pontos cada jogador deve fazer contra o outro.
+
+![Página de um jogador](../desktop/ui/novidades/jogador.webp)
+
+A lista é a oficial da federação internacional (IDF) para damas de 64 casas. Nem todos os jogadores têm partidas no programa. Muitas são de damas russas: nessas, os lances param onde a regra brasileira não permite.
 
 ---
 

@@ -11,6 +11,7 @@
 [data-destaque=rosa] { --ult: #E879A6; --ult-op: .5; }
 [data-destaque=cinza] { --ult: #2F3640; --ult-op: .32; }
 [data-coords=nao] .coord { display: none; }
+[data-alvos=nao] circle.alvo { display: none; }
 [data-tema=grafite] { --clara: #B9BDC2; --escura: #6B727A; --coord: #D5D8DB; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -53,8 +54,9 @@ svg.ic { width: 20px; height: 20px; display: block; fill: none; stroke: currentC
 #tab { width: var(--lado); height: var(--lado); display: block; touch-action: none; }
 
 /* tabuleiro */
-#casas { shape-rendering: crispEdges; } .c { fill: var(--clara); } .e { fill: var(--escura); }
+#casas { shape-rendering: crispEdges; } .c { fill: var(--clara); } .e { fill: var(--casa, var(--escura)); }
 .coord { font: 600 13px "Segoe UI", sans-serif; fill: var(--coord); pointer-events: none; }
+.coord { paint-order: stroke; stroke: var(--volta-coord, none); stroke-width: 5px; }
 .ult { fill: var(--ult, #9BC700); opacity: var(--ult-op, .41); } .ult.i { fill: #E0B020; opacity: .5; } .ult.e { fill: #E8832A; opacity: .55; } .ult.g { fill: var(--verm); opacity: .55; } .ult.b { fill: #20B08A; opacity: .6; }
 .sel { fill: #14551E; opacity: .5; } .alvo { fill: #14551E; opacity: .5; } .obriga { fill: none; stroke: #9BC700; stroke-width: 6; }
 .peca { cursor: pointer; }
@@ -152,7 +154,7 @@ dialog form { display: grid; gap: 14px; } dialog input[type=number], select, tex
 #previa {position:fixed;width:min(260px,36vh);z-index:6;pointer-events:none;box-shadow:0 6px 22px #0009;border-radius:3px;overflow:hidden}
 #previa[hidden] {display:none}
 #previa .c {fill:var(--clara)}
-#previa .e {fill:var(--escura)}
+#previa .e {fill:var(--casa,var(--escura))}
 #previa .coord {display:none}
 
 #previa svg {display:block}
@@ -557,6 +559,7 @@ body.sem-trilho { --trilho: 0px; } .sem-trilho .trilho { visibility: hidden; ove
 .escolhas button:hover { background: #383b42; }
 .escolhas button[aria-checked=true] { background: #1d3a57; box-shadow: inset 0 0 0 2px var(--azul-c); }
 .escolhas i { display: block; width: 100%; height: 30px; border-radius: 3px; background: linear-gradient(90deg, var(--clara) 50%, var(--escura) 50%); }
+.escolhas i[data-tema=hachura] { background: linear-gradient(90deg, #fff 50%, transparent 50%), repeating-linear-gradient(135deg, #fff 0 3px, #333 3px 4px); }
 .escolhas svg { width: 100%; height: 46px; background: #8d939b; border-radius: 3px; }
 
 #aj-fabrica.perigo { background: var(--verm); color: #fff; }

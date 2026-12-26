@@ -141,7 +141,7 @@ const NIVEIS = [1,2,3,4,6,8,11,21].map((prof, i) => ({
   n: String(i+1), go: 'depth ' + prof, ms: [50,100,150,200,300,400,500,1000][i],
   m: [60,45,30,20,10,0,0,0][i], d: ['Primeiros passos.', 'Vê capturas simples.', 'Calcula trocas curtas.', 'Arma golpes pequenos.', 'Aproveita descuidos.', 'Vê combinações longas.', 'Calcula em profundidade.', 'Desafio avançado.'][i]
 })).concat({ n: 'Força total', m: 0, d: 'A Soberana usa o tempo disponível.' });
-const CFG_PADRAO = { abNotas: 'auto', abSetas: 'notas', abBarra: true, abFesta: true, ranqueada: true, automatico: false, minutos: 5, incremento: 0, cronometro: false, tema: 'lidraughts', threads: 0, hash: 256, tempo: 8, tempoJogo: 2, zoom: 100, tp: 'todos', revisao: 300, som: true, obriga: true, unico: false, confirmaSair: true, nivel: 3, cor: 'b', ajuda: false, setas: true, ameaca: false, linhas: 3, motorOn: true, dif: 0, virado: false, comeco: 'n', rival: 's', sosia: '', sosiaErros: true, sosiaRitmo: true, sosiaModo: 'c', jeito: 'n', abQuem: 'eu', abNome: '', abLances: '', abModo: 'segue', pMin: 0, pMax: 0, pAdapta: false, pEsconde: true, pOrdem: false, pecas: 'chapada', destaque: 'verde', coords: true, notacao: 'alg', somTipo: 'madeira', volume: 100 };
+const CFG_PADRAO = { abNotas: 'auto', abSetas: 'notas', abBarra: true, abFesta: true, ranqueada: true, automatico: false, minutos: 5, incremento: 0, cronometro: false, tema: 'lidraughts', threads: 0, hash: 256, tempo: 8, tempoJogo: 2, zoom: 100, tp: 'todos', revisao: 300, som: true, obriga: true, unico: false, confirmaSair: true, nivel: 3, cor: 'b', ajuda: false, setas: true, ameaca: false, linhas: 3, motorOn: true, dif: 0, virado: false, comeco: 'n', rival: 's', sosia: '', sosiaErros: true, sosiaRitmo: true, sosiaModo: 'c', jeito: 'n', abQuem: 'eu', abNome: '', abLances: '', abModo: 'segue', pMin: 0, pMax: 0, pAdapta: false, pEsconde: true, pOrdem: false, pecas: 'chapada', destaque: 'verde', coords: true, alvos: true, notacao: 'alg', somTipo: 'madeira', volume: 100 };
 const cfg = { ...CFG_PADRAO, ...dado('cfg') };
 // j: partida contra a engine; a: analise; p: puzzle. Cada um tem a sua arvore.
 const S = { aba: dado('aba') || 'jogar', j: null, a: { arv: arvore() }, p: null, vivo: null, ameaca: null, ameacaDe: null, dica: null, edit: null, tenta: null, teste: null, get rev() { return this.aba === 'analisar' ? this.a?.rev || null : null; }, banco: [], e: { lista: [], est: null, arv: null }, b: null, o: null };
@@ -319,7 +319,7 @@ function pinta(tabuleiro = true) {
   if (S.explicando) encerraExplicacao(false);
   pintaDocs();
   oculta(); nos.clear();
-  const pag = S.aba === 'puzzles' && S.temas, paginas = ['busca', 'perfil', 'treino', 'sobre', 'inicio'].includes(S.aba) || (S.aba === 'estudos' && !S.e.arv) || (S.aba === 'aberturas' && !S.o?.c);
+  const pag = S.aba === 'puzzles' && S.temas, paginas = ['busca', 'perfil', 'ranking', 'treino', 'sobre', 'inicio'].includes(S.aba) || (S.aba === 'estudos' && !S.e.arv) || (S.aba === 'aberturas' && !S.o?.c);
   $('#pagina').hidden = !paginas; if (!paginas) $('#pagina').textContent = '';
   if (document.body.classList.toggle('montando', !!S.edit) !== !!pinta.montando) { pinta.montando = !!S.edit; mede(); }
   document.body.classList.toggle('estudando', S.aba === 'estudos' && !paginas && !S.edit); $('#temas').hidden = !pag; $('.palco').hidden = $('.direita').hidden = pag || paginas;
@@ -327,7 +327,7 @@ function pinta(tabuleiro = true) {
   document.body.classList.toggle('resolvendo', S.aba === 'puzzles' && !pag && !!S.p?.z);
   $('#origem').hidden = !/resolvendo|estudando/.test(document.body.className);
   if (pag) return paginaTemas();
-  if (paginas) return ({ busca: paginaBusca, perfil: paginaPerfil, treino: paginaTreino, sobre: paginaSobre, estudos: paginaEstudos, aberturas: paginaAberturas, inicio: paginaInicio })[S.aba]($('#pagina'));
+  if (paginas) return ({ busca: paginaBusca, perfil: paginaPerfil, ranking: paginaRanking, treino: paginaTreino, sobre: paginaSobre, estudos: paginaEstudos, aberturas: paginaAberturas, inicio: paginaInicio })[S.aba]($('#pagina'));
   document.body.classList.toggle('relatando', S.aba === 'analisar' && cfg.guia === 'relatorio' && !!S.a.resumo && !S.rev && !S.edit);
   const n = agora(), analisa = temAnalise();
   if (tabuleiro && n) { tab.virado = cfg.virado; tab.obriga = cfg.obriga; tab.mostra(S.edit ? S.edit.pos : n.pos, S.edit ? null : n.m, false, S.edit ? null : S.aba === 'aberturas' ? null : emRevisao() ? (S.tenta ? null : n.cl) : seloSosia(n) || seloDe(n)); tab.fixas = S.aba === 'estudos' && !lendo(); if (!S.edit) { tab.minhas = (n.des || []).slice(); tab.pintaSetas(); } }
@@ -1060,7 +1060,7 @@ $('#colar').addEventListener('close', () => { const d = $('#colar'), t = $('#col
 
 // ---------- ajustes e partida do programa ----------
 const AJ_TEXTO = new Set(['abNotas', 'abSetas', 'tema', 'pecas', 'destaque', 'notacao', 'somTipo']);
-const AJ = { abNotas: '#aj-ab-notas', abSetas: '#aj-ab-setas', abBarra: '#aj-ab-barra', abFesta: '#aj-ab-festa', pecas: '#aj-pecas', destaque: '#aj-destaque', coords: '#aj-coords', notacao: '#aj-notacao', somTipo: '#aj-som-tipo', volume: '#aj-volume', tema: '#aj-tema', threads: '#aj-threads', hash: '#aj-hash', revisao: '#aj-revisao', som: '#aj-som', obriga: '#aj-obriga', unico: '#aj-unico', confirmaSair: '#aj-sair' };
+const AJ = { abNotas: '#aj-ab-notas', abSetas: '#aj-ab-setas', abBarra: '#aj-ab-barra', abFesta: '#aj-ab-festa', pecas: '#aj-pecas', destaque: '#aj-destaque', coords: '#aj-coords', alvos: '#aj-alvos', notacao: '#aj-notacao', somTipo: '#aj-som-tipo', volume: '#aj-volume', tema: '#aj-tema', threads: '#aj-threads', hash: '#aj-hash', revisao: '#aj-revisao', som: '#aj-som', obriga: '#aj-obriga', unico: '#aj-unico', confirmaSair: '#aj-sair' };
 let trocandoBase = false;
 const baseOcupada = () => fundo.ativo() || S.j?.pensando || S.p?.estado === 'confere' || S.tenta;
 function mostraBase() {

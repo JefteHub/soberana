@@ -27,6 +27,39 @@ const ESTILO_PECA = {
     const [cor, sulco, marca] = claro ? ['#ecd9b2', '#c9ad7c', '#6b3a1f'] : ['#6b3a1f', '#4b2814', '#ecd9b2'];
     return `<circle r="39" fill="${cor}"/><circle r="30" fill="none" stroke="${sulco}" stroke-width="3"/>` + (dama ? `<path d="M-17 10h34l3-20-11 8-8-13-8 13-11-8z" fill="${marca}"/>` : '');
   },
+  // Como na PlayOK: brancas e vermelhas, luz na borda, sombra embaixo e um anel fino no meio.
+  playok: (f, d, dama, claro) => {
+    const [cor, borda, luz, risco] = claro ? ['#F7FBF8', '#B4C4B9', '#fff', '#C3CFC7'] : ['#EA2A18', '#B01A0C', '#FFE9E2', '#B01A0C'];
+    return `<circle r="38" cx="4" cy="5" opacity=".28"/><circle r="38" fill="${borda}"/><circle r="36.500" cx="-1" cy="-1.500" fill="${cor}"/>` +
+      `<path d="M-7-37A37.600 37.600 0 0 1 32-19.800M-34 16A37.600 37.600 0 0 1-36.800-8" fill="none" stroke="${luz}" stroke-width="3" stroke-linecap="round"/>` +
+      (dama ? `<path d="M-20 12h40l3-23-13 9-10-16-10 16-13-9z" fill="${claro ? '#EA2A18' : '#fff'}"/>`
+        : `<path d="M-12 10A16 16 0 1 1 11-11.500" fill="none" stroke="${risco}" stroke-width="2.500"/><path d="M14-7A16 16 0 0 1-8 14" fill="none" stroke="${claro ? '#DDE6E0' : '#FF9384'}" stroke-width="2.500"/>`);
+  },
+  // Disco grosso visto um pouco de cima; a dama são dois discos.
+  volume: (f, d, dama, claro) => {
+    const [topo, lado, fundo, sulco, luz] = claro ? ['#F1EFEC', '#D3CFCA', '#A9A49E', '#BDB8B2', '#fff'] : ['#232427', '#131416', '#000', '#000', '#74777D'];
+    const disco = (y) => `<path d="M-39 ${y}v13a39 27 0 0 0 78 0v-13z" fill="${fundo}"/><path d="M-39 ${y}v9a39 27 0 0 0 78 0v-9z" fill="${lado}"/><ellipse cy="${y}" rx="39" ry="27" fill="${topo}"/>` +
+      `<path d="M-37 ${y - 5}A38 26 0 0 1 20 ${y - 22.500}" fill="none" stroke="${luz}" stroke-width="2" stroke-linecap="round"/><ellipse cy="${y}" rx="27" ry="17.500" fill="none" stroke="${sulco}" stroke-width="2.500"/><path d="M-25.500 ${y + 1}A26 16.500 0 0 1 12 ${y - 14}" fill="none" stroke="${luz}" stroke-width="1.500" opacity=".8"/>`;
+    return `<ellipse cx="3" cy="${dama ? 21 : 14}" rx="40" ry="27" opacity=".22"/>` + (dama ? disco(5) + disco(-15) : disco(-6));
+  },
+  // Cinza-escuro e branco suaves, com contorno e sombra na parte de baixo.
+  suave: (f, d, dama, claro) => {
+    const [cor, baixo, borda] = claro ? ['#F9F9F9', '#DCDAD7', '#8B8987'] : ['#5C5957', '#474543', '#2F2D2B'];
+    return `<circle r="37.500" fill="${baixo}" stroke="${borda}" stroke-width="3"/><path d="M-36 0A36 36 0 0 1 36 0A36 31 0 0 1-36 0z" fill="${cor}"/>` +
+      (dama ? `<path d="M-20 13h40l4-25-14 10-10-18-10 18-14-10z" fill="${claro ? '#5C5957' : '#F9F9F9'}" stroke-linejoin="round" stroke="${claro ? '#5C5957' : '#F9F9F9'}" stroke-width="3"/>` : `<circle r="22" cy="-2" fill="none" stroke="${baixo}" stroke-width="4"/>`);
+  },
+  // Traço preto forte nas brancas; linha branca por dentro nas pretas.
+  contorno: (f, d, dama, claro) => `<circle r="37" fill="${f}" stroke="#000" stroke-width="5"/>` +
+    (dama ? `<path d="M-21 13h42l4-25-14 10-11-17-11 17-14-10z" fill="${d}"/>` : `<circle r="27" fill="none" stroke="${d}" stroke-width="3"/>`),
+  // Como nos diagramas impressos: só preto e branco.
+  livro: (f, d, dama, claro) => `<circle r="37" fill="${claro ? '#fff' : '#111'}" stroke="#111" stroke-width="4"/>` + (claro ? '' : '<circle r="40" fill="none" stroke="#fff" stroke-width="2.500"/>') +
+    (dama ? `<path d="M-19 11h38l3-22-12 9-10-15-10 15-12-9z" fill="${claro ? '#111' : '#fff'}"/>` : ''),
+  // Sulcos em volta, como as pedras de torneio torneadas em madeira.
+  sulcos: (f, d, dama, claro) => {
+    const [cor, sulco, marca] = claro ? ['#F6EBD0', '#CDB88C', '#8E2318'] : ['#8E2318', '#5E130B', '#F6EBD0'];
+    return `<circle r="39" fill="${sulco}"/><circle r="37" fill="${cor}"/>` + (dama ? [31] : [31, 23, 15, 7]).map((r) => `<circle r="${r}" fill="none" stroke="${sulco}" stroke-width="2.500"/>`).join('') +
+      (dama ? `<path d="M-18 11h36l3-21-12 8-9-14-9 14-12-8z" fill="${marca}"/>` : '');
+  },
 };
 // Tablita: os três primeiros lances de cada abertura conhecida (aberturas.js), sem repetir.
 let TABLITA = null;
@@ -39,7 +72,7 @@ function sorteiaTablita() {
   const lances = TABLITA[Math.floor(Math.random() * TABLITA.length)], t = lances.join(' ');
   return { lances, nome: nomeAbertura(t) || ABERTURAS.find(([, s]) => s.startsWith(t))?.[0] || 'Sem nome' };
 }
-const NOMES_PECA = { chapada: 'Chapadas', aro: 'Com aro', relevo: 'Com relevo', brilho: 'Polidas', pilha: 'De lado', coroa: 'Com coroa', madeira: 'Madeira' };
+const NOMES_PECA = { chapada: 'Chapadas', aro: 'Com aro', relevo: 'Com relevo', brilho: 'Polidas', pilha: 'De lado', coroa: 'Com coroa', madeira: 'Madeira', playok: 'PlayOK', volume: 'Em 3D', suave: 'Suaves', contorno: 'Contorno', livro: 'Livro', sulcos: 'Torneadas' };
 
 // Cores do tabuleiro: [nome, casa clara, casa escura, coordenada]. As quatro primeiras são as de sempre.
 const TEMAS_TAB = {
@@ -62,12 +95,20 @@ const TEMAS_TAB = {
   cinza: ['Cinza', '#C8C8C8', '#8E8E8E', '#E0E0E0'],
   pedra: ['Pedra', '#CFCABA', '#8F8A78', '#E2DED2'],
   roxo: ['Roxo', '#C3A9D6', '#8452A3', '#DCCDE7'],
+  playok: ['PlayOK', '#F2F2E0', '#58AA6A', '#F2F2E0'],
+  mar: ['Azul-mar', '#D5DFE4', '#6F93AC', '#E6EDF1'],
+  livro: ['Livro', '#FFFFFF', '#C4C7CA', '#33373C'],
+  hachura: ['Livro antigo', '#FFFFFF', '#CFCFCF', '#111111'],
+  papel: ['Papel', '#F6EEDC', '#CDB992', '#5B4A2C'],
 };
+// Casas escuras com desenho no lugar da cor lisa. Onde o desenho não cabe (GIF, amostras pequenas) vale a cor de cima.
+const DESENHO_CASA = { hachura: '<pattern id="casa-hachura" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="#fff"/><path d="M-5 5L5-5M-5 25L25-5M15 25L25 15" stroke="#333" stroke-width="2.600"/></pattern>' };
 const TEMAS_INICIO = new Set(['lidraughts', 'verde', 'madeira', 'grafite']);
 { // regras de cor para [data-tema=...], usadas no tabuleiro, nas miniaturas e nas boas-vindas
   const st = document.createElement('style');
-  st.textContent = Object.entries(TEMAS_TAB).map(([k, [, c, e, t]]) => `[data-tema=${k}]{--clara:${c};--escura:${e};--coord:${t}}`).join('\n');
+  st.textContent = Object.entries(TEMAS_TAB).map(([k, [, c, e, t]]) => `[data-tema=${k}]{--clara:${c};--escura:${e};--coord:${t};--casa:${DESENHO_CASA[k] ? `url(#casa-${k})` : 'initial'};--volta-coord:${DESENHO_CASA[k] ? '#fff' : 'none'}}`).join('\n');
   document.head.append(st);
+  document.body.insertAdjacentHTML('beforeend', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.values(DESENHO_CASA).join('')}</defs></svg>`);
 }
 
 // Troca as listas de cor e de peças por grades de miniaturas. As listas continuam lá, escondidas, guardando o valor.
@@ -110,7 +151,7 @@ function trocaNotacao(raiz) {
 let vigiaNotacao = null;
 function aplicaAparencia() {
   const b = document.body.dataset;
-  b.destaque = cfg.destaque || 'verde'; b.coords = cfg.coords === false ? 'nao' : 'sim';
+  b.destaque = cfg.destaque || 'verde'; b.coords = cfg.coords === false ? 'nao' : 'sim'; b.alvos = cfg.alvos === false ? 'nao' : 'sim';
   if (cfg.notacao === 'num' && !vigiaNotacao) {
     vigiaNotacao = new MutationObserver((ms) => { for (const m of ms) m.type === 'characterData' ? trocaNotacao(m.target) : m.addedNodes.forEach(trocaNotacao); });
     vigiaNotacao.observe(document.body, { childList: true, subtree: true, characterData: true });

@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="estilo.css">
 <link rel="stylesheet" href="telas.css">
 <link rel="stylesheet" href="perfil.css">
+<link rel="stylesheet" href="ranking.css">
 <link rel="stylesheet" href="reacao.css">
 <link rel="stylesheet" href="inicio.css">
 <link rel="stylesheet" href="treinador.css">
@@ -28,6 +29,7 @@
   <button role="tab" data-aba="estudos" title="Estudos" aria-label="Estudos"><svg class="ic" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 4.5v14C7 18.5 10 19 12 20.5c2-1.5 5-2 8.5-2v-14C17 4.5 14 5 12 6.5zM12 6.5v14"/></svg></button>
   <button role="tab" data-aba="busca" title="Busca avançada" aria-label="Busca avançada"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 11h7M4 16h5"/><g class="lente"><circle cx="15.5" cy="14.5" r="4"/><path d="M18.5 17.5L21 20"/></g></svg></button>
   <button role="tab" data-aba="perfil" title="Perfil de jogo" aria-label="Perfil de jogo"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2 20v-2a7 6 0 0 1 11-5"/><path class="barra-ic" pathLength="1" d="M14 20v-3"/><path class="barra-ic" pathLength="1" d="M18 20v-6"/><path class="barra-ic" pathLength="1" d="M22 20v-9"/></svg></button>
+  <button role="tab" data-aba="ranking" title="Ranking mundial" aria-label="Ranking mundial"><svg class="ic" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.5H4c0 3.5 1 5 3.5 5.5M17 5.5h3c0 3.5-1 5-3.5 5.5M12 14v4M8 20.5h8"/></svg></button>
   <span class="vao"></span>
   <button role="tab" data-aba="sobre" title="Informações" aria-label="Informações"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path class="pingo" d="M12 7.5v.2"/></svg></button>
   <button id="abre-ajustes" title="Ajustes" aria-label="Ajustes"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle class="botao-a" cx="16" cy="7" r="2.6"/><circle class="botao-b" cx="8" cy="17" r="2.6"/></svg></button>
@@ -111,6 +113,7 @@
     </section>
     <section id="aj-s-lances"><h3>Lances</h3><p class="aj-sub">Como as jogadas acontecem no tabuleiro</p>
       <div class="aj-linha"><div><strong>Notação</strong><small>Como os lances aparecem: pelas letras e números das casas, ou só pelos números de 1 a 32. Arquivos PDN continuam iguais.</small></div><select id="aj-notacao"><option value="alg">Letras (c3-d4)</option><option value="num">Números (22-18)</option></select></div>
+      <div class="aj-linha"><div><strong>Mostrar para onde a peça pode ir</strong><small>As bolinhas nas casas livres quando você escolhe uma peça.</small></div><input id="aj-alvos" type="checkbox" role="switch"></div>
       <div class="aj-linha"><div><strong>Marcar captura obrigatória</strong><small>Destaca as peças que são obrigadas a capturar.</small></div><input id="aj-obriga" type="checkbox" role="switch"></div>
       <div class="aj-linha"><div><strong>Jogar sozinho o único lance</strong><small>Quando só existe um lance possível, ele é feito na hora.</small></div><input id="aj-unico" type="checkbox" role="switch"></div>
     </section>
@@ -221,6 +224,7 @@
 <script src="lidraughts.js"></script>
 <script src="erros.js"></script>
 <script src="perfil.js"></script>
+<script src="ranking.js"></script>
 <script src="desempenho.js"></script>
 <script src="baixador.js"></script>
 <script src="novidades.js"></script>

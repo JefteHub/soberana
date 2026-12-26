@@ -1,30 +1,30 @@
 {
-  "versao": "0.9.2",
+  "versao": "0.9.3",
   "itens": [
+    {
+      "img": "ranking.webp",
+      "titulo": "Ranking mundial das damas de 64 casas",
+      "texto": "A lista oficial da federação internacional está no programa. Filtre por país e a contagem começa no 1º lugar de lá."
+    },
+    {
+      "img": "jogador.webp",
+      "titulo": "Cada jogador tem a sua página",
+      "texto": "Veja a posição, a evolução do rating desde 2012, os resultados e as aberturas mais jogadas. Compare com outro jogador ou jogue contra o sósia do mestre."
+    },
+    {
+      "img": "partidas.webp",
+      "titulo": "Mais de 22 mil partidas de campeonato",
+      "texto": "São partidas de mundiais, europeus e Campeonatos Brasileiros. Clique em uma delas para analisar com a Soberana. Todas estão também na Busca avançada."
+    },
+    {
+      "img": "estilos.webp",
+      "titulo": "Peças e tabuleiros novos",
+      "texto": "São seis estilos de peças e cinco tabuleiros, como o de livro. Nos ajustes, você também pode esconder as bolinhas que mostram para onde a peça vai."
+    },
     {
       "img": "mestres.webp",
       "titulo": "Jogue contra mestres brasileiros",
       "texto": "São 12 campeões, como Lourival Mendes França, Augusto Carvalho e Douglas Diniz. Os sósias deles usam partidas de torneio em damas brasileiras."
-    },
-    {
-      "img": "estilo.webp",
-      "titulo": "O sósia está mais perto do jogador",
-      "texto": "Antes, ele seguia as partidas e alguns hábitos. Agora segue também o estilo: trocar, ocupar o centro, jogar pela borda. Isso vale até nas posições que o jogador nunca jogou."
-    },
-    {
-      "img": "marca.webp",
-      "titulo": "Veja quais lances são dele",
-      "texto": "Um símbolo no tabuleiro e na lista marca cada lance que veio das partidas do jogador."
-    },
-    {
-      "img": "sorteio.webp",
-      "titulo": "Saiba qual foi o sorteio",
-      "texto": "Em partidas com começo sorteado, aparecem o número da tabela oficial e os lances."
-    },
-    {
-      "img": "sorteios.webp",
-      "titulo": "Separe as partidas por sorteio",
-      "texto": "Na Busca avançada, abra Abertura e lances. Escolha Começo: Sorteado e depois o sorteio que quiser."
     },
     {
       "img": "sosia.webp",
@@ -32,9 +32,9 @@
       "texto": "Crie o seu, o de um amigo ou escolha um dos 31 mestres. Ele segue as partidas do jogador. Fora delas, joga no nível que você escolher, com os hábitos dele."
     },
     {
-      "img": "comeco.webp",
-      "titulo": "Você escolhe como a partida começa",
-      "texto": "Em Jogar, clique em Personalizar. Escolha a abertura, sorteie ou comece de uma posição sua."
+      "img": "sorteios.webp",
+      "titulo": "Separe as partidas por sorteio",
+      "texto": "Na Busca avançada, abra Abertura e lances. Escolha Começo: Sorteado e depois o sorteio que quiser."
     },
     {
       "img": "livro.webp",

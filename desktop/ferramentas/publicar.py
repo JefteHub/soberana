@@ -93,7 +93,7 @@ def pacote(v):
         nome=p.relative_to(src).as_posix()
         exige(p.resolve().is_relative_to(src.resolve()) and
               (nome in ('README.md','docs/GUIA.md','desktop/ui/novidades/novidades.json') or FOTO.fullmatch(nome) or ENGINE.fullmatch(nome) or REDE.fullmatch(nome) or nome in FONTES or nome in LICENCAS or re.fullmatch(
-              r'desktop/(?:ui/[\w.-]+\.(?:js|css|html|txt)|src-tauri/(?:Cargo\.toml|Cargo\.lock|tauri\.conf\.json|src/[\w-]+\.rs)|ferramentas/[\w.-]+\.(?:py|md|js|rs)|PUBLICAR\.md|(?:PUBLICAR|ENTRAR-GITHUB)\.bat)',nome)),
+              r'desktop/(?:ui/[\w.-]+\.(?:js|css|html|txt)|ui/partidas/campeonatos\.txt|src-tauri/(?:Cargo\.toml|Cargo\.lock|tauri\.conf\.json|src/[\w-]+\.rs)|ferramentas/[\w.-]+\.(?:py|md|js|rs)|PUBLICAR\.md|(?:PUBLICAR|ENTRAR-GITHUB)\.bat)',nome)),
               'Arquivo fora da lista de envio: '+nome)
         data=p.read_bytes()
         if nome.startswith('desktop/'):

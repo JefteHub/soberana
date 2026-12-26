@@ -2,7 +2,7 @@
 // Busca avançada nas partidas que vêm com o programa (partidas/banco.txt), nas importadas e nas jogadas aqui.
 // Cada partida é um objeto: c = campos da linha (a ordem está em ferramentas/gera_partidas.js), q = lances, d = data em segundos.
 const VAZIA = { base: '', j1: '', cor: '', j2: '', fonte: '', abertura: '', comeco: '', sorteio: '', res: '', fim: '', vale: '', pts1: '', pts2: '', lan1: '', lan2: '', dur1: '', dur2: '', ini1: '', ini2: '', inc1: '', inc2: '', dia1: '', dia2: '', puzzle: '', mbp: '', mbd: '', mpp: '', mpd: '', posicao: '', ordem: 'data', sentido: 'desc' };
-const FONTE = { L: 'Lidraughts', P: 'PlayOK', I: 'Importada', M: 'Jogada aqui' };
+const FONTE = { L: 'Lidraughts', C: 'Campeonatos', P: 'PlayOK', I: 'Importada', M: 'Jogada aqui' };
 const FIM_BUSCA = { d: 'fim por desistência', t: 'fim por tempo', e: 'empate por regra ou acordo', m: 'jogada até o fim' };
 const SENTIDO = { data: ['Mais novas', 'Mais antigas'], pontos: ['Mais fortes', 'Mais fracas'], lances: ['Mais longas', 'Mais curtas'], duracao: ['Mais demoradas', 'Mais rápidas'] };
 // Grupos do painel de filtros e o que cada etiqueta mostra quando o filtro está ativo.
@@ -50,7 +50,8 @@ async function aosPoucos(lista, faz) {
 }
 async function carregaBusca() {
   const b = S.b = { f: { ...VAZIA }, todas: null, achadas: [], mostra: 50, abertos: new Set(['jog']) };
-  const texto = await fetch('partidas/banco.txt').then((r) => { if (!r.ok) throw Error('Não achei o arquivo de partidas.'); return r.text(); });
+  const arquivo = (n) => fetch('partidas/' + n).then((r) => { if (!r.ok) throw Error('Não achei o arquivo de partidas.'); return r.text(); });
+  const texto = await arquivo('banco.txt') + '\n' + await arquivo('campeonatos.txt');
   const guardadas = await bancoLocal.todos('partidas').catch(() => []);
   const banco = []; b.idsL = new Set();
   await aosPoucos(texto.split('\n'), (l) => { if (l) { const x = lePartida(l); banco.push(x); b.idsL.add(x.c[0]); } });
@@ -90,7 +91,7 @@ function arvoreDe(x) {
   if (x.pdn) return lePdn(x.pdn);
   const c = x.c, a = c[11] ? arvore(Regras.deFen(c[11]), c[11]) : arvore(); let n = a.raiz;
   for (const m of decodifica(c[11], c[12]).lances) n = joga(n, m);
-  a.cab = { White: c[1], Black: c[2], ...(c[3] && { WhiteElo: c[3] }), ...(c[4] && { BlackElo: c[4] }), ...(x.d && { Date: new Date(x.d * 1000).toISOString().slice(0, 10).replace(/-/g, '.') }), ...(c[7] && { TimeControl: c[7] }), ...(c[0][0] === 'L' && { Site: 'lidraughts.org/' + c[0].slice(1) }), ...(c[5] !== '' && { Result: ['1-1', '2-0', '0-2'][c[5]] }) };
+  a.cab = { White: c[1], Black: c[2], ...(c[3] && { WhiteElo: c[3] }), ...(c[4] && { BlackElo: c[4] }), ...(c[13] && { Event: c[13] }), ...(x.d && { Date: c[13] ? new Date(x.d * 1000).getUTCFullYear() + '.??.??' : new Date(x.d * 1000).toISOString().slice(0, 10).replace(/-/g, '.') }), ...(c[7] && { TimeControl: c[7] }), ...(c[0][0] === 'L' && { Site: 'lidraughts.org/' + c[0].slice(1) }), ...(c[5] !== '' && { Result: ['1-1', '2-0', '0-2'][c[5]] }) };
   return a;
 }
 const aberturaDe = (x) => (x.c[11] ? '' : x.ab ??= nomeAbertura(decodifica('', x.c[12].slice(0, 14)).lances.map(Regras.nota).join(' ')));
@@ -171,7 +172,7 @@ function listaBusca() {
   $('#bu-conta').innerHTML = `<h2>${l.length === 1 ? '1 partida' : num(l.length) + ' partidas'}</h2>${l.length ? `<div class="placar-busca" role="img" aria-label="Brancas venceram ${pc(t[1])}, empates ${pc(t[0])}, pretas venceram ${pc(t[2])}">${[[1, 'br', 'Brancas'], [0, 'em', 'Empates'], [2, 'pr', 'Pretas']].map(([k, c, n]) => `<i class="${c}" style="flex:${t[k]}" title="${n}: ${num(t[k])}">${t[k] / soma > .12 ? pc(t[k]) : ''}</i>`).join('')}</div>` : ''}`;
   $('#bu-lista').innerHTML = (l.length ? l.slice(0, b.mostra).map((x, i) => {
     const c = x.c, lado = (n, r, k) => `<span class="${String(c[5]) === String(k) ? 'venceu' : ''}"><i class="disco ${k === 2 ? 'p' : ''}"></i><b>${esc(n)}</b>${r ? `<small>${r}</small>` : ''}</span>`;
-    return `<article><button data-jogada="${i}"><div class="pares-jogo">${lado(c[1], c[3], 1)}${lado(c[2], c[4], 2)}</div><output>${c[5] === '' ? '–' : ['1–1', '2–0', '0–2'][c[5]]}</output><div class="sobre-jogo"><span>${comecoDe(x) !== 'n' ? `<span title="${esc(sorteios.de(x) ? dicaSorteio(sorteios.de(x)) : '')}">${esc(nomeComeco(x))}</span>` : esc(aberturaDe(x)) || 'Abertura sem nome'}</span><small>${[textoCaptura(x), Math.ceil(x.q / 2) + ' lances', FIM_BUSCA[c[6]]].filter(Boolean).join(', ')}</small></div><div class="quando"><span>${dia(x.d)}</span><small>${[FONTE[c[0][0]], relogioCurto(c[7])].filter(Boolean).join(' ')}</small></div></button><button class="mais" data-menu-jogada="${i}" aria-label="Opções da partida" title="Opções">•••</button></article>`;
+    return `<article><button data-jogada="${i}"><div class="pares-jogo">${lado(c[1], c[3], 1)}${lado(c[2], c[4], 2)}</div><output>${c[5] === '' ? '–' : ['1–1', '2–0', '0–2'][c[5]]}</output><div class="sobre-jogo"><span>${comecoDe(x) !== 'n' ? `<span title="${esc(sorteios.de(x) ? dicaSorteio(sorteios.de(x)) : '')}">${esc(nomeComeco(x))}</span>` : esc(aberturaDe(x)) || 'Abertura sem nome'}</span><small>${[textoCaptura(x), Math.ceil(x.q / 2) + ' lances', FIM_BUSCA[c[6]]].filter(Boolean).join(', ')}</small></div><div class="quando"><span>${c[13] ? new Date(x.d * 1000).getUTCFullYear() : dia(x.d)}</span><small${c[13] ? ` title="${esc(c[13])}"` : ''}>${[c[13] ? esc(c[13].replace(/ \d{4}\b.*/, '')) : FONTE[c[0][0]], relogioCurto(c[7])].filter(Boolean).join(' ')}</small></div></button><button class="mais" data-menu-jogada="${i}" aria-label="Opções da partida" title="Opções">•••</button></article>`;
   }).join('') + (l.length > b.mostra ? `<button class="mais-jogos" data-acao="bu-mais">Mostrar mais ${Math.min(50, l.length - b.mostra)}</button>` : '')
     : lid.valido(b.f.j1.trim()) && !b.nomes.has(b.f.j1.trim().toLowerCase()) ? `<div class="vazio"><h2>Nenhuma partida de ${esc(b.f.j1.trim())} neste computador</h2><p>Se essa pessoa joga no Lidraughts, as partidas vêm do site e ficam guardadas aqui.</p><div class="botoes"><button class="forte" data-acao="bu-lid">Buscar no Lidraughts</button></div></div>`
     : '<div class="vazio"><h2>Nenhuma partida com esses filtros</h2><p>Tire um dos filtros ou aumente as faixas. Para buscar nas suas partidas do PlayOK ou de outro site, importe o arquivo PDN. Para buscar alguém do Lidraughts, digite o apelido completo em Jogador.</p></div>');
