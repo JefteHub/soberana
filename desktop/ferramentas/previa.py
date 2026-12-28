@@ -1,6 +1,16 @@
 """Prévia visível da interface no Edge, com a engine real e um perfil descartável. Feche a janela para encerrar."""
 from playwright.sync_api import Browser, BrowserType
-from ponte import abre
+from ponte import abre, EXTRA
+import re, urllib.request
+
+
+def lidraughts(c):  # as mesmas consultas do main.rs
+    r = urllib.request.Request('https://lidraughts.org/player/' + c, headers={'Accept': 'application/vnd.lidraughts.v3+json', 'User-Agent': 'SoberanaDesktop'})
+    return urllib.request.urlopen(r, timeout=15).read().decode('utf-8')
+
+
+EXTRA['lidraughts_melhores'] = lambda a: lidraughts('top/200/brazilian')
+EXTRA['lidraughts_nomes'] = lambda a: lidraughts('autocomplete?term=%s&object=1' % re.sub(r'[^\w-]', '', a['termo']))
 
 lanca, nova = BrowserType.launch, Browser.new_page
 BrowserType.launch = lambda s, **k: lanca(s, **k, headless=False, args=['--start-maximized'])

@@ -3,6 +3,7 @@ uso: python ferramentas/teste_variante.py <pasta das fotos>"""
 import json, sys
 from pathlib import Path
 from ponte import D, abre
+CARTOES = json.loads((D / 'ui/novidades/novidades.json').read_text(encoding='utf-8'))['itens']
 SAI = Path(sys.argv[1]); SAI.mkdir(parents=True, exist_ok=True)
 INICIO = """localStorage.setItem('sob.boas','true');
 if(!localStorage.getItem('sob.cfg'))localStorage.setItem('sob.cfg',JSON.stringify({versao:3,threads:2,hash:32,revisao:300,som:false,baseLimite:4,buscaAtualizacoes:false}));
@@ -16,14 +17,14 @@ with abre(1280, 820, INICIO) as (g, erros):
     def ate(c, s=20): g.wait_for_function(c, timeout=s * 1000)
     ate('motor.ligado', 30)
     # quem atualizou vê os cartões uma vez
-    ate("$('#nova-versao').open"); assert j("$$('.novidades figure').length") == 6
+    ate("$('#nova-versao').open"); quantas = j("$$('.novidades figure').length"); assert quantas == len(CARTOES)
     ate("[...$$('.novidades img')].every(i=>i.complete&&i.naturalWidth===1280)")
     g.screenshot(path=SAI / 'novidades.png')
     g.keyboard.press('ArrowRight'); assert j("+$('.novidades').dataset.i") == 1
-    [g.click('[data-nv="1"]') for _ in range(4)]; assert j("$('[data-nv=\"1\"]').disabled")
+    [g.click('[data-nv="1"]') for _ in range(quantas - 2)]; assert j("$('[data-nv=\"1\"]').disabled")
     g.click('#nova-versao .forte'); assert j('cfg.vista===VERSAO && !novidades.inicio() && !document.querySelector("dialog[open]")')
     # aviso de uma versão futura: com fotos, e só com texto quando elas não chegam
-    j("atualiza.mostra({v:'0.6.9',texto:'- Um\\n- Dois'})"); ate("$('#nova-versao').open"); assert j("$$('.novidades img').length===6 && $('.novidades img').src.startsWith('blob:')")
+    j("atualiza.mostra({v:'0.6.9',texto:'- Um\\n- Dois'})"); ate("$('#nova-versao').open"); assert j("n=>$$('.novidades img').length===n && $('.novidades img').src.startsWith('blob:')", min(6, quantas))
     ate("[...$$('.novidades img')].every(i=>i.naturalWidth===1280)"); g.screenshot(path=SAI / 'aviso.png'); j("$('#nova-versao').close();window.__semFotos=true")
     j("atualiza.mostra({v:'0.6.9',texto:'- Um\\n- Dois'})"); ate("$('#nova-versao').open"); assert j("!$('.novidades') && $$('#nova-versao li').length===2"); j("$('#nova-versao').close()")
     # revisão de uma partida com erros
@@ -32,12 +33,12 @@ with abre(1280, 820, INICIO) as (g, erros):
       for(let k=0;k<22;k++){const l=Regras.lances(n.pos);if(!l.length)break;n=joga(n,l[r(l.length)])}
       a.cab={White:'Ana',Black:'Bruno'};window.__a=a;revisa(a,0)}""")
     ate('S.a.resumo&&!S.rev', 60); g.wait_for_timeout(300); g.screenshot(path=SAI / 'resumo.png')
-    # a classificação é a mesma da versão anterior para as mesmas análises
-    velho = D / 'fotos/v064/ui-antes/revisao.js'
+    # a classificação é a mesma da versão publicada para as mesmas análises (copie o revisao.js dela para fotos/antes)
+    velho = D / 'fotos/antes/revisao.js'
     if velho.exists():
-        t = velho.read_text('utf8'); t = t[t.index('function resume('):t.index('const sozinho')]
+        t = velho.read_text('utf8'); t = t[t.index('function resume('):t.index('const sozinho')].replace('nomeAbertura(livro.sequencia)', 'aberturaNo(n)')
         igual = j("""t=>{const L=S.a.resumo.L,q=L.map(n=>S.a.resumo.an.get(n)),foto=()=>JSON.stringify([L.map(n=>[n.cl,n.rv&&{...n.rv}]),S.a.resumo.cont]);
-          const novo=foto(),guarda=S.a.resumo;const f=new Function('return ('+t.trim()+')')();f(__a,L,q,0);const antigo=foto();S.a.resumo=guarda;return [novo===antigo,L.length]}""", t)
+          const novo=foto(),guarda=S.a.resumo;const f=new Function('return ('+t.trim()+')')();f(S.a,L,q,0);const antigo=foto();S.a.resumo=guarda;return [novo===antigo,L.length]}""", t)
         assert igual[0], igual; print('classificação idêntica em', igual[1] - 1, 'lances')
     # ícone no mesmo quadro do clique, em todos os lances
     r = j("""async()=>{const L=S.a.resumo.L,ruins=[];S.a.arv.atual=L[0];pinta();

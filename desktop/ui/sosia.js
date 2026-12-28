@@ -9,7 +9,7 @@ const sosias = {
   async abre() { this.l = (await this.faz('fichas', 'readonly', (o) => o.getAll()).catch(() => [])).sort((a, b) => b.criado - a.criado); },
   acha(id) { return this.l.find((x) => x.id === id); },
   async conta(id) {
-    if (!this.contas.has(id)) { const c = await this.faz('contas', 'readonly', (o) => o.get(id)); if (!c) throw Error('Este sósia não está mais guardado. Crie de novo.'); await this.completa(id, c); this.contas.clear(); this.contas.set(id, c.E); }
+    if (!this.contas.has(id)) { const c = await this.faz('contas', 'readonly', (o) => o.get(id)); if (!c) throw Error('Este sósia não está mais guardado. Crie de novo.'); await this.completa(id, c); while (this.contas.size > 2) this.contas.delete(this.contas.keys().next().value); this.contas.set(id, c.E); } // três de cada vez: dois do autojogo ou do torneio e o da partida da pessoa
     return this.contas.get(id);
   },
   // Sósia de mestre feito numa versão antiga: ganha o estilo na primeira vez que joga.
@@ -18,12 +18,18 @@ const sosias = {
     const { E, medida, marcas } = await trabalhaSosia(m.jogos, () => {}, new AbortController().signal); c.E = E; Object.assign(f, { medida, marcas });
     await this.faz('contas', 'readwrite', (o) => o.put({ id, E })); await this.faz('fichas', 'readwrite', (o) => o.put(f));
   },
-  async apaga(id) { await this.faz('fichas', 'readwrite', (o) => o.delete(id)); await this.faz('contas', 'readwrite', (o) => o.delete(id)); this.contas.delete(id); this.l = this.l.filter((x) => x.id !== id); if (cfg.sosia === id) { cfg.sosia = ''; cfg.rival = 's'; salvaCfg(); } },
+  // Deixa um mestre pronto sem mudar o adversário escolhido (torneios).
+  async preparaMestre(nome) {
+    const m = (await this.listaMestres()).find((x) => x.nome === nome); if (!m) return null;
+    const { E, medida, marcas } = await trabalhaSosia(m.jogos, () => {}, new AbortController().signal), id = 'mestre:' + nome.toLowerCase(), ficha = { id, nome, mestre: true, pais: m.pais, titulo: m.titulo, quantas: 0, criado: Date.now(), jogos: m.jogos.length, posicoes: E.livro.size, medida, marcas, ...fichaSosia(m.jogos) };
+    await this.faz('contas', 'readwrite', (b) => b.put({ id, E })); await this.faz('fichas', 'readwrite', (b) => b.put(ficha)); this.l = [...this.l.filter((x) => x.id !== id), ficha]; return ficha;
+  },
+  async apaga(id) { await this.faz('fichas', 'readwrite', (o) => o.delete(id)); await this.faz('contas', 'readwrite', (o) => o.delete(id)); this.contas.delete(id); this.l = this.l.filter((x) => x.id !== id); for (const c of [1, -1]) if (cfg.auto?.[c].quem === id) cfg.auto[c].quem = ''; if (cfg.sosia === id) { cfg.sosia = ''; if (cfg.rival === 'c') cfg.rival = 's'; } salvaCfg(); },
   // Os mestres vêm em mestres.txt: só as partidas. As contas são feitas quando a pessoa escolhe um deles.
   async listaMestres() {
     if (this.mestres) return this.mestres;
     const l = []; for (const x of (await fetch('mestres.txt').then((r) => r.text())).split('\n')) {
-      if (x[0] === '#') { const [nome, pais, titulo] = x.slice(1).split('\t'); l.push({ nome, pais, titulo, jogos: [] }); }
+      if (x[0] === '#') { const [nome, pais, titulo, lenda] = x.slice(1).split('\t'); l.push({ nome, pais, titulo, lenda: lenda === 'L', jogos: [] }); }
       else if (x) { const [k, res, ano, s] = x.split('\t'), m = l.at(-1); m.jogos.push({ id: 'T' + m.jogos.length + s.slice(0, 12), fen: '', s, lado: k === 'b' ? 1 : -1, res, ano: +ano }); }
     }
     return this.mestres = l;
@@ -67,7 +73,7 @@ function trabalhaSosia(L, avanca, sinal) {
 // Uma criação por vez. Continua com a janela fechada.
 async function criaSosia({ nome, mestre = null, quantas = 1000 }) {
   if (sosias.obra) return avisa('Espere o outro sósia ficar pronto.');
-  const c = new AbortController(), o = sosias.obra = { nome, c, etapa: 'Procurando as partidas', f: 0 }; sosias.erro = '';
+  const lado = Autojogo.ligado() ? pers.lado : 0, c = new AbortController(), o = sosias.obra = { nome, c, etapa: 'Procurando as partidas', f: 0 }; sosias.erro = '';
   const mostra = (etapa, f) => { o.etapa = etapa; o.f = f; pintaObra(); }; pintaPersonaliza(); mostraNoCorpo('.obra-sosia');
   try {
     let L, dados = {};
@@ -93,7 +99,7 @@ async function criaSosia({ nome, mestre = null, quantas = 1000 }) {
     const { E, medida, marcas } = await trabalhaSosia(L, (f) => mostra(`Estudando ${num(L.length)} partidas`, .82 + f * .18), c.signal);
     const id = (mestre ? 'mestre:' : 'jogador:') + nome.toLowerCase(), ficha = { id, nome, mestre: !!mestre, ...dados, quantas, criado: Date.now(), jogos: L.length, posicoes: E.livro.size, medida, marcas, ...fichaSosia(L) };
     await sosias.faz('contas', 'readwrite', (b) => b.put({ id, E })); await sosias.faz('fichas', 'readwrite', (b) => b.put(ficha));
-    sosias.contas.clear(); sosias.contas.set(id, E); sosias.l = [ficha, ...sosias.l.filter((x) => x.id !== id)]; cfg.sosia = id; cfg.rival = 'c'; salvaCfg();
+    sosias.contas.clear(); sosias.contas.set(id, E); sosias.l = [ficha, ...sosias.l.filter((x) => x.id !== id)]; if (lado) Autojogo.escolha(lado).quem = id; else { cfg.sosia = id; cfg.rival = 'c'; } salvaCfg();
     if (!$('#personaliza').open) avisa(`${nomeSosia(ficha)}: pronto para jogar.`);
   } catch (e) { if (e.name !== 'AbortError') { sosias.erro = String(e.message || e); if (!$('#personaliza').open) avisa(sosias.erro); } }
   sosias.obra = null; pintaPersonaliza(); mostraNoCorpo(sosias.erro ? '.ps-corpo .errado' : '.ficha-sosia'); if (S.aba === 'jogar' && S.j?.montando) pinta(false);
@@ -106,18 +112,26 @@ const nomeSosia = (x) => 'Sósia de ' + x.nome;
 const sosiaAtivo = () => (cfg.rival === 'c' ? sosias.acha(cfg.sosia) : null);
 const esperado = (cp, pos) => { const w = WDL.posicao(cp, pos); return w.vitoria + w.empate / 2; };
 const perdas = (cps, pos) => { const m = esperado(Math.max(...cps), pos); return cps.map((cp) => Math.max(0, m - esperado(cp, pos))); };
+// Nos duelos (autojogo e torneios) o sósia varia entre os lances dele, para as partidas não saírem iguais.
+// Guarda os últimos seis lances de cada posição do começo; vale de um torneio para o outro.
+const variaSosia = {
+  chave: (j, n) => j.sosia.id + '|' + Regras.fen(n.pos), vale: (j, n) => !!j.auto && caminho(n).length <= 20,
+  usos(j, n, ls) { this.l ??= new Map(dado('variaSosia') || []); const u = this.l.get(this.chave(j, n)) || []; return ls.map((m) => u.filter((x) => x === Regras.nota(m)).length); },
+  anota(j, n, m) { const k = this.chave(j, n), u = this.l.get(k) || []; this.l.delete(k); this.l.set(k, [...u, Regras.nota(m)].slice(-6)); while (this.l.size > 1500) this.l.delete(this.l.keys().next().value); dado('variaSosia', [...this.l]); },
+};
 // Posição em que ele já esteve: joga o que ele jogou. Fora disso, a Soberana no nível escolhido, com os hábitos dele.
 // Devolve o lance e de onde ele veio, ou null quando a busca foi interrompida.
-async function lanceSosia(j, n, ls) {
+async function lanceSosia(j, n, ls, M = motor) {
   const E = await sosias.conta(j.sosia.id), c = caminho(n), k = n.pos.vez, N = NIVEIS[j.nivel], d = { pos: n.pos, ls, ant: c.at(-1).m, meu: c.at(-2)?.m || null };
   const olha = async (o) => {
-    const b = await motor.busca(posUci(j.arv, n), o); if (!b) return null;
+    const b = await M.busca(posUci(j.arv, n), o); if (!b) return null; if (j.auto && b.linhas[0]) n.cp = b.linhas[0].cp;
     const nota = new Map(b.linhas.filter(Boolean).map((l) => [Regras.nota(Regras.acha(n.pos, l.pv[0]) || ls[0]), l.cp * k]));
     return ls.map((m) => nota.get(Regras.nota(m)) ?? -21000);
   };
   if (Conta.noLivro(E, n.pos)) {
-    const cps = await olha({ ms: j.relogio ? Math.min(500, restante(j, k) / 40) : 500, multi: Math.min(32, ls.length), base: 6 }); if (!cps) return null;
-    const r = Conta.daLinha(E, d, perdas(cps, n.pos), { melhor: cfg.sosiaModo === 'm', ...(j.sosia.mestre ? { repete: false } : { repete: cfg.sosiaErros !== false, limite: .1 + .015 * (NIVEIS.length - 1 - j.nivel) }) }); // quanto mais alto o nível, menos ele perdoa
+    const cps = await olha({ ms: j.auto && !j.relogio && !N.go ? Math.max(500, (j.segundos || cfg.tempoJogo) * 500) : j.relogio ? Math.min(500, restante(j, k) / 40) : 500, multi: Math.min(32, ls.length), base: 6 }); if (!cps) return null;
+    const r = Conta.daLinha(E, d, perdas(cps, n.pos), { usos: variaSosia.vale(j, n) ? variaSosia.usos(j, n, ls) : null, melhor: cfg.sosiaModo === 'm' && !j.torneio, ...(j.sosia.mestre ? { repete: false } : { repete: cfg.sosiaErros !== false, limite: .1 + .015 * (NIVEIS.length - 1 - j.nivel) }) }); // quanto mais alto o nível, menos ele perdoa
+    if (r.i >= 0 && variaSosia.vale(j, n)) variaSosia.anota(j, n, ls[r.i]);
     if (r.i >= 0) return { m: ls[r.i], fonte: { vezes: r.vezes, de: r.de, erro: r.erro } };
   }
   const cps = await olha({ go: N.go || comandoTempo(j), ms: N.ms, multi: Math.min(N.go ? 8 : 5, ls.length), limpa: j.nivel < 6, base: N.go ? 4 : 6 }); if (!cps) return null;
@@ -134,7 +148,9 @@ const linhasAbertura = () => {
   if (cfg.abNome === '*') { const l = (cfg.abLances || '').match(LANCE_SOLTO) || []; return l.length ? [l] : []; }
   return linhasDe(cfg.abNome);
 };
-const linhasDe = (nome) => ABERTURAS.filter((a) => a[0] === nome).map((a) => a[1].split(' '));
+const ruimPara = (nome) => { const l = ABERTURAS.filter((a) => a[0] === nome); return l.every((a) => a[2]) ? ` (ruim para as ${l[0][2] > 0 ? 'pretas' : 'brancas'})` : ''; };
+// O terceiro campo marca as linhas em que um lado já sai perdendo: só valem para quem pede a abertura pelo nome e não há outra.
+const linhasDe = (nome) => { const l = ABERTURAS.filter((a) => a[0] === nome), boas = l.filter((a) => !a[2]); return (boas.length ? boas : l).map((a) => a[1].split(' ')); };
 // A Soberana joga do jeito dela e o sósia joga as aberturas dele. Outra abertura, só se a pessoa pedir pelo nome ou por sorteio.
 const quemAbre = () => (cfg.abQuem === 'r' && !sosiaAtivo() ? 'r' : 'eu');
 function acertaComeco() {
@@ -149,7 +165,7 @@ const fraseAbertura = () => ((quemAbre() === 'r' && 'Abertura sorteada') || (cfg
 // Decide a abertura desta partida.
 function decideAbertura() {
   if (quemAbre() === 'eu') return { nome: cfg.abNome === '*' ? 'Sua linha' : cfg.abNome, linhas: linhasAbertura() };
-  const nome = sorteiaDe([...new Set(ABERTURAS.map((a) => a[0]))]); return { nome, linhas: linhasDe(nome) };
+  const nome = sorteiaDe([...new Set(ABERTURAS.filter((a) => !a[2]).map((a) => a[0]))]); return { nome, linhas: linhasDe(nome) };
 }
 function abreForcada(j, { nome, linhas: L }) { // devolve o nó de onde a partida começa
   if (!L.length) return j.arv.raiz;
@@ -165,21 +181,23 @@ function lanceForcado(j, n) { const p = j.forca?.lances.get(Conta.chavePos(n.pos
 // ---------- jeito da Soberana ----------
 const JEITO = { n: ['Natural', 'O melhor lance que ela achar.'], t: ['Trocadora', 'Gosta de trocar peças e simplificar.'], c: ['Fechada', 'Evita trocas e segura as peças.'], a: ['Avança', 'Vai para a frente sempre que dá.'], v: ['Variada', 'Muda de caminho a cada partida.'] };
 // Entre lances quase iguais ao melhor (a nota já foi filtrada), fica com os que combinam com o jeito.
-function porJeito(pos, l) {
-  const nota = (m) => { const r = Regras.lances(Regras.aplica(pos, m)), toma = r.length && r[0].cap.length ? 1 : 0; return cfg.jeito === 't' ? m.cap.length + toma : cfg.jeito === 'c' ? -m.cap.length - toma : cfg.jeito === 'a' ? (Regras.RC[m.cam[0]][0] - Regras.RC[m.cam.at(-1)][0]) * pos.vez * 2 + (pos.vez === 1 ? 7 - Regras.RC[m.cam.at(-1)][0] : Regras.RC[m.cam.at(-1)][0]) : 0; };
+function porJeito(pos, l, jeito = cfg.jeito) {
+  const nota = (m) => { const r = Regras.lances(Regras.aplica(pos, m)), toma = r.length && r[0].cap.length ? 1 : 0; return jeito === 't' ? m.cap.length + toma : jeito === 'c' ? -m.cap.length - toma : jeito === 'a' ? (Regras.RC[m.cam[0]][0] - Regras.RC[m.cam.at(-1)][0]) * pos.vez * 2 + (pos.vez === 1 ? 7 - Regras.RC[m.cam.at(-1)][0] : Regras.RC[m.cam.at(-1)][0]) : 0; };
   const x = l.map((m) => [nota(m), m]), m = Math.max(...x.map((y) => y[0])), b = x.filter((y) => y[0] === m); return b[Math.floor(Math.random() * b.length)][1];
 }
 
 // ---------- janela Personalizar ----------
-const pers = { lista: 'm', f: { pais: '', titulo: '', ordem: 'pontos' }, gente: null, falhaGente: '', guia: 'rival', busca: '', quantas: 1000 };
+const pers = { lista: 'g', f: { pais: '', titulo: '', ordem: 'pontos' }, gente: null, falhaGente: '', guia: 'rival', busca: '', quantas: 1000, lado: 1 };
+// O sósia que a janela está mostrando: o adversário ou, no autojogo, o do lado marcado.
+const sosiaNaJanela = () => (Autojogo.ligado() ? Autojogo.lado(pers.lado).sosia : sosiaAtivo());
 const temPersonal = () => cfg.comeco === 'a' || !!S.j?.arv?.base;
-const htmlNiveis = () => `<div class="niveis" role="group" aria-label="Nível">${NIVEIS.map((x, i) => `<button type="button" data-nivel="${i}" title="${x.go ? 'Nível ' + x.n : x.n} · ${x.d}" aria-label="${x.go ? 'Nível ' + x.n : x.n}" aria-pressed="${i === cfg.nivel}">${x.go ? x.n : IC('<path d="M12 12C9 8 8 7 6 7a5 5 0 0 0 0 10c4 0 8-10 12-10a5 5 0 0 1 0 10c-2 0-3-1-6-5Z"/>')}</button>`).join('')}</div>`;
-const rotuloNivel = () => (NIVEIS[cfg.nivel].go ? 'Nível ' + NIVEIS[cfg.nivel].n : 'Força total');
+const htmlNiveis = (v = cfg.nivel) => `<div class="niveis" role="group" aria-label="Nível">${NIVEIS.map((x, i) => `<button type="button" data-nivel="${i}" title="${x.go ? 'Nível ' + x.n : x.n} · ${x.d}" aria-label="${x.go ? 'Nível ' + x.n : x.n}" aria-pressed="${i === v}">${x.go ? x.n : IC('<path d="M12 12C9 8 8 7 6 7a5 5 0 0 0 0 10c4 0 8-10 12-10a5 5 0 0 1 0 10c-2 0-3-1-6-5Z"/>')}</button>`).join('')}</div>`;
+const rotuloNivel = (v = cfg.nivel) => (NIVEIS[v].go ? 'Nível ' + NIVEIS[v].n : 'Força total');
 // Uma frase com tudo o que está escolhido, no pé da janela.
 function resumoPersonal() {
-  const x = sosiaAtivo(), jeito = cfg.jeito && cfg.jeito !== 'n' ? `, jeito ${JEITO[cfg.jeito][0].toLowerCase()}` : '', falta = cfg.rival === 'c' && !x ? 'Escolha um jogador para o sósia.' : pers.posicao && !S.j?.arv?.base ? 'Escolha a posição.' : faltaAbertura();
+  const x = sosiaAtivo(), jeito = cfg.jeito && cfg.jeito !== 'n' ? `, jeito ${JEITO[cfg.jeito][0].toLowerCase()}` : '', auto = Autojogo.ligado(), falta = auto && Autojogo.falta() ? Autojogo.falta() : cfg.rival === 'c' && !x ? 'Escolha um jogador para o sósia.' : pers.posicao && !S.j?.arv?.base ? 'Escolha a posição.' : faltaAbertura();
   const comeco = S.j?.arv?.base ? 'Posição personalizada' : cfg.comeco === 'a' ? `${fraseAbertura()}${cfg.abModo === 'depois' ? ', com os lances já feitos' : ''}` : { t: 'Tablita', l: 'Meu livro' }[cfg.comeco] || 'Começo normal';
-  return falta ? `<span class="falta">${esc(falta)}</span>` : `<strong>${x ? esc(nomeSosia(x)) : 'Soberana'}, ${nomeNivel(cfg.nivel)}${x ? '' : jeito}</strong><span>${esc(comeco)}</span>`;
+  return falta ? `<span class="falta">${esc(falta)}</span>` : auto ? `<strong>${esc(Autojogo.frase())}</strong><span>${esc(comeco)}</span>` : `<strong>${x ? esc(nomeSosia(x)) : 'Soberana'}, ${nomeNivel(cfg.nivel)}${x ? '' : jeito}</strong><span>${esc(comeco)}</span>`;
 }
 const tituloCurto = (t) => { const n = (t.match(/\b(?:19|20)\d\d\b/g) || []).length; return /^(Vice-c|C)ampeão mundial/.test(t) ? `${n > 1 ? n + ' vezes ' + t[0].toLowerCase() + t.slice(1, t.indexOf(' em ')) : t.slice(0, t.indexOf(' em '))}` : /^Campeão do/.test(t) ? 'Primeiro campeão mundial' : t; };
 function abrePersonaliza(guia) { if (guia) pers.guia = guia; sosias.erro = ''; $('#personaliza').showModal(); pintaPersonaliza(); sosias.listaMestres().then(pintaPersonaliza).catch(() => {}); }
@@ -208,11 +226,11 @@ const paisDe = (c) => { try { return /^[A-Z]{2}$/.test(c) && c !== 'EU' ? nomesP
 function buscaGente() { if (pers.gente || pers.pedindo) return; pers.pedindo = true; pers.falhaGente = ''; lid.gente().then((l) => { pers.gente = l.map((x) => ({ ...x, pais: paisDe(x.pais) })); }).catch((e) => { pers.falhaGente = String(e.message || e); }).then(() => { pers.pedindo = false; pintaPersonaliza(); }); }
 // Quem dá para copiar: mestres que vêm no programa ou os melhores do Lidraughts, com filtros.
 function htmlGente(prontos) {
-  const online = pers.lista === 'l', f = pers.f, todos = (online ? pers.gente || [] : sosias.mestres || []), conta = new Map(); for (const x of todos) if (x.pais) conta.set(x.pais, (conta.get(x.pais) || 0) + 1);
+  const online = pers.lista === 'l', f = pers.f, todos = online ? pers.gente || [] : (sosias.mestres || []).filter((x) => pers.lista !== 'g' || x.lenda), conta = new Map(); for (const x of todos) if (x.pais) conta.set(x.pais, (conta.get(x.pais) || 0) + 1);
   if (f.pais && !conta.has(f.pais)) f.pais = '';
   const sel = (k, nome, l) => `<select data-ps-filtro="${k}" aria-label="${nome}">${l.map(([v, t]) => `<option value="${esc(v)}" ${f[k] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   const l = todos.filter((x) => (!f.pais || x.pais === f.pais) && (!online || !f.titulo || x.titulo)); if (online) l.sort((a, b) => b[f.ordem] - a[f.ordem]);
-  return `<div class="ps-gente"><div class="ps-dois curtos">${[['m', 'Mestres'], ['l', 'Lidraughts']].map(([k, t]) => `<button type="button" data-ps-lista="${k}" aria-pressed="${pers.lista === k}"><strong>${t}</strong></button>`).join('')}</div>
+  return `<div class="ps-gente"><div class="ps-dois tres curtos">${[['g', 'Lendas'], ['m', 'Mestres'], ['l', 'Lidraughts']].map(([k, t]) => `<button type="button" data-ps-lista="${k}" aria-pressed="${pers.lista === k}"><strong>${t}</strong></button>`).join('')}</div>
     ${online && !pers.gente ? `<p class="fraco">${pers.falhaGente ? esc(pers.falhaGente) : 'Buscando os melhores do Lidraughts em damas brasileiras.'}</p>${pers.falhaGente ? '<div class="botoes"><button type="button" data-ps="gente">Tentar de novo</button></div>' : ''}`
     : `<div class="filtros-gente">${sel('pais', 'País', [['', 'Todos os países'], ...[...conta].sort((a, b) => a[0].localeCompare(b[0], 'pt')).map(([p, n]) => [p, `${p} (${n})`])])}${online ? sel('titulo', 'Título', [['', 'Com ou sem título'], ['t', 'Só com título']]) + sel('ordem', 'Ordem', [['pontos', 'Mais fortes primeiro'], ['jogos', 'Mais partidas primeiro']]) : ''}<span class="fraco">${l.length} ${l.length === 1 ? 'jogador' : 'jogadores'}</span></div>
     ${l.length ? `<div class="cartas-sosia">${l.map((m) => { const pronto = prontos.has((online ? 'jogador:' : 'mestre:') + m.nome.toLowerCase()); return `<button type="button" class="carta-sosia" ${pronto ? `data-ps-sosia="${esc((online ? 'jogador:' : 'mestre:') + m.nome.toLowerCase())}"` : online ? `data-ps-gente="${esc(m.nome)}"` : `data-ps-mestre="${esc(m.nome)}"`} title="${esc(online ? `${m.nome}${m.pais ? ', ' + m.pais : ''}` : `${m.titulo} (${m.pais})`)}" ${sosias.obra && !pronto ? 'disabled' : ''}>${pedraSosia(m.nome)}<span><strong>${esc(m.nome)}</strong><small>${online ? `${m.titulo ? esc(m.titulo) + ', ' : ''}${num(m.pontos)} pontos<br>${m.pais ? esc(m.pais) + ', ' : ''}${num(m.jogos)} partidas` : `${esc(tituloCurto(m.titulo))}<br>${esc(m.pais)}`}</small></span></button>`; }).join('')}</div>` : '<p class="fraco">Ninguém com esses filtros.</p>'}`}</div>`;
@@ -220,30 +238,31 @@ function htmlGente(prontos) {
 function pintaObra() { const o = sosias.obra, e = $('#obra-etapa'); if (!o || !e) return; e.textContent = o.etapa; $('#obra-f').value = o.f; }
 function pintaPersonaliza() {
   const d = $('#personaliza'); if (!d.open) return; acertaComeco();
-  const campo = document.activeElement?.id === 'ps-nome' ? document.activeElement.selectionStart : -1, topo = $('.ps-corpo', d)?.scrollTop || 0, x = sosiaAtivo(), linhas = linhasAbertura();
+  const campo = document.activeElement?.id === 'ps-nome' ? document.activeElement.selectionStart : -1, topo = $('.ps-corpo', d)?.scrollTop || 0, auto = Autojogo.ligado(), x = sosiaNaJanela(), lado = auto ? Autojogo.lado(pers.lado) : { nivel: cfg.nivel, jeito: cfg.jeito || 'n' }, comSosia = auto ? !!Autojogo.escolha(pers.lado).quem || pers.copia : cfg.rival === 'c', linhas = linhasAbertura();
   const opcoes = (k, l, v) => l.map(([id, t, s]) => `<button type="button" data-ps-${k}="${id}" aria-pressed="${v === id}"><strong>${t}</strong>${s ? `<small>${s}</small>` : ''}</button>`).join('');
-  const cartao = (y) => `<button type="button" class="carta-sosia" data-ps-sosia="${esc(y.id)}" aria-pressed="${cfg.rival === 'c' && cfg.sosia === y.id}">${pedraSosia(y.nome)}<span><strong>${esc(y.nome)}</strong><small>${num(y.jogos)} partidas</small></span></button>`;
+  const cartao = (y) => `<button type="button" class="carta-sosia" data-ps-sosia="${esc(y.id)}" aria-pressed="${auto ? Autojogo.escolha(pers.lado).quem === y.id : cfg.rival === 'c' && cfg.sosia === y.id}">${pedraSosia(y.nome)}<span><strong>${esc(y.nome)}</strong><small>${num(y.jogos)} partidas</small></span></button>`;
   const prontos = new Set(sosias.l.map((y) => y.id));
   const corpo = {
-    rival: () => `<div class="ps-dois">${opcoes('rival', [['s', 'Soberana', 'Escolha o nível e o jeito dela.'], ['c', 'Sósia', 'Joga o que um jogador de verdade costuma jogar.']], cfg.rival === 'c' ? 'c' : 's')}</div>
-      <div class="ps-nivel"><div class="linha"><h3>${rotuloNivel()}</h3><span class="fraco">${cfg.rival === 'c' ? 'Vale fora das partidas dele.' : NIVEIS[cfg.nivel].d}</span></div>${htmlNiveis()}</div>
-      ${cfg.rival === 'c' ? `<form class="cria-sosia" id="ps-cria"><label for="ps-nome">Criar um sósia: o seu, o de um amigo ou o de qualquer jogador do Lidraughts</label><div><input id="ps-nome" list="bu-nomes-ps" value="${esc(pers.busca)}" placeholder="Apelido" maxlength="60" autocomplete="off" spellcheck="false"><datalist id="bu-nomes-ps"></datalist>
+    rival: () => `<div class="ps-dois tres">${opcoes('rival', [['s', 'Soberana', 'Escolha o nível e o jeito dela.'], ['c', 'Sósia', 'Joga o que um jogador de verdade costuma jogar.'], ['a', 'Autojogo', 'Eles jogam sozinhos e você assiste.']], cfg.rival)}</div>
+      ${auto ? `${Autojogo.htmlPersonaliza()}<div class="ps-dois curtos">${opcoes('copia', [['', 'Soberana'], ['1', 'Sósia']], comSosia ? '1' : '')}</div>` : ''}
+      <div class="ps-nivel"><div class="linha"><h3>${rotuloNivel(lado.nivel)}</h3><span class="fraco">${comSosia ? 'Vale fora das partidas dele.' : NIVEIS[lado.nivel].d}</span></div>${htmlNiveis(lado.nivel)}</div>
+      ${comSosia ? `<form class="cria-sosia" id="ps-cria"><label for="ps-nome">Criar um sósia: o seu, o de um amigo ou o de qualquer jogador do Lidraughts</label><div><input id="ps-nome" list="bu-nomes-ps" value="${esc(pers.busca)}" placeholder="Apelido" maxlength="60" autocomplete="off" spellcheck="false"><datalist id="bu-nomes-ps"></datalist>
           <select id="ps-quantas" aria-label="Quantas partidas">${[[200, '200 partidas'], [500, '500 partidas'], [1000, '1.000 partidas'], [3000, '3.000 partidas'], [0, 'Todas']].map(([v, t]) => `<option value="${v}" ${pers.quantas === v ? 'selected' : ''}>${t}</option>`).join('')}</select><button class="forte" ${sosias.obra ? 'disabled' : ''}>Criar sósia</button></div>
           <p class="fraco">Quanto mais partidas, mais posições ele conhece. O Lidraughts manda umas 5 por segundo. Pode fechar esta janela enquanto isso.</p></form>
         ${sosias.obra ? htmlObra(sosias.obra) : ''}${sosias.erro ? `<p class="errado" role="alert">${esc(sosias.erro)}</p>` : ''}
         ${sosias.l.length ? `<div class="linha"><h3>Sósias salvos</h3><span class="fraco">Ficam guardados neste computador</span></div><div class="cartas-sosia">${sosias.l.map(cartao).join('')}</div>` : ''}${x ? htmlFichaSosia(x) : ''}
         <h3>Escolher um jogador</h3>${htmlGente(prontos)}`
-      : `<h3>Jeito de jogar</h3><div class="ps-lista">${opcoes('jeito', Object.entries(JEITO).map(([k, v]) => [k, ...v]), cfg.jeito || 'n')}</div><p class="fraco">Vale para qualquer nível. A Soberana só escolhe pelo jeito entre lances quase tão bons quanto o melhor.</p>`}`,
-    comeco: () => `<div class="ps-lista duas">${opcoes('comeco', [['n', 'Normal', x ? 'O sósia joga as aberturas que costuma jogar.' : 'A posição inicial de sempre.'], ['a', 'Uma abertura', 'O adversário joga a abertura escolhida.'], ['p', 'Uma posição', 'Monte, cole ou use a que está na análise.'], ['t', 'Tablita', 'Os três primeiros lances são sorteados.'], ['l', 'Meu livro', 'O adversário segue o livro que você montou.']], S.j?.arv?.base ? 'p' : pers.posicao ? 'p' : cfg.comeco)}</div>
+      : `<h3>Jeito de jogar</h3><div class="ps-lista">${opcoes('jeito', Object.entries(JEITO).map(([k, v]) => [k, ...v]), lado.jeito)}</div><p class="fraco">Vale para qualquer nível. A Soberana só escolhe pelo jeito entre lances quase tão bons quanto o melhor.</p>`}`,
+    comeco: () => `<div class="ps-lista duas">${opcoes('comeco', [['n', 'Normal', x && !auto ? 'O sósia joga as aberturas que costuma jogar.' : 'A posição inicial de sempre.'], ['a', 'Uma abertura', auto ? 'Os dois jogam a abertura escolhida.' : 'O adversário joga a abertura escolhida.'], ['p', 'Uma posição', 'Monte, cole ou use a que está na análise.'], ['t', 'Tablita', 'Os três primeiros lances são sorteados.'], ['l', 'Meu livro', auto ? 'Os dois seguem o livro que você montou.' : 'O adversário segue o livro que você montou.']], S.j?.arv?.base ? 'p' : pers.posicao ? 'p' : cfg.comeco)}</div>
       ${S.j?.arv?.base || pers.posicao ? `<div class="ps-posicao">${S.j?.arv?.base ? `<svg viewBox="0 0 800 800" id="ps-mini"></svg>` : ''}<div><h3>${S.j?.arv?.base ? 'A partida começa nesta posição' : 'De onde vem a posição?'}</h3><div class="botoes"><button type="button" data-ps="monta">Montar no editor</button><button type="button" data-ps="daanalise">Usar a da análise</button></div><label for="ps-fen">Ou cole uma FEN</label><input id="ps-fen" spellcheck="false" autocomplete="off" placeholder="W:W21,22,23:B1,2,3" value="${esc(S.j?.arv?.base || '')}"><p class="errado" id="ps-fen-erro" role="alert"></p></div></div>`
-      : cfg.comeco === 'a' ? `<div class="ps-abertura">${x ? '' : `<h3>Quem escolhe a abertura?</h3><div class="ps-lista duas">${opcoes('quem', [['eu', 'Eu escolho', 'Pelo nome ou escrevendo os lances.'], ['r', 'Sorteio', 'Uma diferente a cada partida.']], quemAbre())}</div>`}
-        ${quemAbre() !== 'eu' ? '' : `<label for="ps-ab">Abertura</label><select id="ps-ab"><option value="">Escolha</option><option value="*" ${cfg.abNome === '*' ? 'selected' : ''}>Escrever os lances</option>${aberturasEmOrdem().map(([n]) => `<option ${cfg.abNome === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      : cfg.comeco === 'a' ? `<div class="ps-abertura">${x && !auto ? '' : `<h3>Quem escolhe a abertura?</h3><div class="ps-lista duas">${opcoes('quem', [['eu', 'Eu escolho', 'Pelo nome ou escrevendo os lances.'], ['r', 'Sorteio', 'Uma diferente a cada partida.']], quemAbre())}</div>`}
+        ${quemAbre() !== 'eu' ? '' : `<label for="ps-ab">Abertura</label><select id="ps-ab"><option value="">Escolha</option><option value="*" ${cfg.abNome === '*' ? 'selected' : ''}>Escrever os lances</option>${aberturasEmOrdem().map(([n]) => `<option value="${esc(n)}" ${cfg.abNome === n ? 'selected' : ''}>${esc(n)}${ruimPara(n)}</option>`).join('')}</select>
         ${cfg.abNome === '*' ? `<label for="ps-lances">Lances</label><input id="ps-lances" spellcheck="false" autocomplete="off" value="${esc(cfg.abLances || '')}" placeholder="c3-d4 d6-c5 b2-c3"><p class="errado" id="ps-lances-erro" role="alert">${esc(erroLances())}</p>` : ''}
         ${linhas.length && cfg.abNome !== '*' ? `<p class="linha-ab">${linhas.slice(0, 3).map((l) => esc(verLance(l.join(' ')))).join('<br>')}</p>` : ''}`}
         <h3>Como ela aparece</h3>
-        <div class="ps-dois">${opcoes('modo', [['segue', 'Jogar desde o começo', 'Você joga o que quiser. O adversário vai para a abertura quando der.'], ['depois', 'Começar com ela pronta', 'Os lances da abertura já aparecem feitos.']], cfg.abModo || 'segue')}</div></div>` : ''}`,
+        <div class="ps-dois">${opcoes('modo', [['segue', 'Jogar desde o começo', auto ? 'Os lances da abertura são jogados um a um.' : 'Você joga o que quiser. O adversário vai para a abertura quando der.'], ['depois', 'Começar com ela pronta', 'Os lances da abertura já aparecem feitos.']], cfg.abModo || 'segue')}</div></div>` : ''}`,
   };
-  d.innerHTML = `<form method="dialog" class="ps-topo"><h2>Personalizar a partida</h2><button class="forte">Pronto</button></form><div class="guias" role="tablist">${[['rival', 'Adversário'], ['comeco', 'Começo']].map(([k, t]) => `<button type="button" role="tab" data-ps-guia="${k}" aria-selected="${pers.guia === k}">${t}</button>`).join('')}</div><div class="ps-corpo">${corpo[pers.guia]()}</div><footer class="ps-resumo" aria-live="polite">${resumoPersonal()}</footer>`;
+  d.innerHTML = `<form method="dialog" class="ps-topo"><h2>Personalizar a partida</h2><button class="forte">Pronto</button></form><div class="guias" role="tablist">${[['rival', auto ? 'Quem joga' : 'Adversário'], ['comeco', 'Começo']].map(([k, t]) => `<button type="button" role="tab" data-ps-guia="${k}" aria-selected="${pers.guia === k}">${t}</button>`).join('')}</div><div class="ps-corpo">${corpo[pers.guia]()}</div><footer class="ps-resumo" aria-live="polite">${resumoPersonal()}</footer>`;
   $('.ps-corpo', d).scrollTop = topo;
   if (S.j?.arv?.base && $('#ps-mini')) $('#ps-mini').innerHTML = desenhoPosicao(Regras.deFen(S.j.arv.base));
   if (campo >= 0) { const e = $('#ps-nome'); if (e) { e.focus(); e.setSelectionRange(campo, campo); } }
@@ -259,28 +278,31 @@ function posicaoDaPartida(p) { const f = Regras.fen(p); if (f === Regras.fen(Reg
 document.addEventListener('click', (e) => {
   const t = e.target.closest('#personaliza button'); if (!t || t.disabled) return; const d = t.dataset;
   if (d.psGuia) pers.guia = d.psGuia;
-  else if (d.psRival) { cfg.rival = d.psRival; if (d.psRival === 'c' && !sosias.acha(cfg.sosia)) cfg.sosia = sosias.l[0]?.id || ''; }
+  else if (d.psLado) { pers.lado = +d.psLado; pers.copia = false; }
+  else if (d.psCopia !== undefined) { pers.copia = !!d.psCopia; if (!d.psCopia) Autojogo.escolha(pers.lado).quem = ''; }
+  else if (d.psRival) { if (d.psRival === 'a' && cfg.rival !== 'a') cfg.rivalAntes = cfg.rival; cfg.rival = d.psRival; if (d.psRival === 'a') Autojogo.escolha(1); if (d.psRival === 'c' && !sosias.acha(cfg.sosia)) cfg.sosia = sosias.l[0]?.id || ''; }
+  else if (d.psSosia && Autojogo.ligado()) Autojogo.escolha(pers.lado).quem = d.psSosia;
   else if (d.psSosia) { cfg.sosia = d.psSosia; cfg.rival = 'c'; }
   else if (d.psMestre) { const m = sosias.mestres.find((x) => x.nome === d.psMestre); criaSosia({ nome: m.nome, mestre: m }); return; }
   else if (d.psGente) { criaSosia({ nome: d.psGente, quantas: pers.quantas }); return; }
   else if (d.psLista) { pers.lista = d.psLista; pers.f.pais = ''; if (d.psLista === 'l') buscaGente(); return pintaPersonaliza(); }
   else if (d.ps === 'gente') { buscaGente(); return pintaPersonaliza(); }
-  else if (d.psJeito) cfg.jeito = d.psJeito;
+  else if (d.psJeito) { if (Autojogo.ligado()) Autojogo.escolha(pers.lado).jeito = d.psJeito; else cfg.jeito = d.psJeito; }
   else if (d.psModo) cfg.abModo = d.psModo;
   else if (d.psQuem) cfg.abQuem = d.psQuem;
   else if (d.psModoSosia) cfg.sosiaModo = d.psModoSosia;
-  else if (d.nivel) cfg.nivel = +d.nivel;
+  else if (d.nivel) { if (Autojogo.ligado()) Autojogo.escolha(pers.lado).nivel = +d.nivel; else cfg.nivel = +d.nivel; }
   else if (d.psComeco) { pers.posicao = d.psComeco === 'p'; if (d.psComeco !== 'p') { cfg.comeco = d.psComeco; if (S.j?.arv?.base) S.j = montagem(); } }
   else if (d.ps === 'para') { sosias.obra?.c.abort(); return; }
-  else if (d.ps === 'renova') { const x = sosiaAtivo(); criaSosia({ nome: x.nome, quantas: x.quantas }); return; }
-  else if (d.ps === 'apaga') { if (!d.certeza) { d.certeza = 1; t.textContent = 'Apagar mesmo?'; return; } sosias.apaga(cfg.sosia).then(() => { pintaPersonaliza(); pinta(false); }); return; }
+  else if (d.ps === 'renova') { const x = sosiaNaJanela(); criaSosia({ nome: x.nome, quantas: x.quantas }); return; }
+  else if (d.ps === 'apaga') { if (!d.certeza) { d.certeza = 1; t.textContent = 'Apagar mesmo?'; return; } sosias.apaga(sosiaNaJanela().id).then(() => { pintaPersonaliza(); pinta(false); }); return; }
   else if (d.ps === 'monta') { $('#personaliza').close(); abreEditor(null, S.j?.arv?.atual?.pos || Regras.inicial()); return; }
   else if (d.ps === 'daanalise') { const n = noDaAnalise(); if (!n) return avisa('A análise está vazia. Abra uma partida ou mova as peças lá primeiro.'); return posicaoDaPartida(n.pos); }
   else return;
   salvaCfg(); pintaPersonaliza(); pinta(false);
 });
 document.addEventListener('submit', (e) => { if (e.target.id !== 'ps-cria') return; e.preventDefault(); const nome = $('#ps-nome').value.trim(); if (!nome) return $('#ps-nome').focus(); pers.busca = ''; criaSosia({ nome, quantas: pers.quantas }); });
-document.getElementById('personaliza').addEventListener('close', () => { pers.posicao = false; });
+document.getElementById('personaliza').addEventListener('close', () => { pers.posicao = pers.copia = false; });
 let timerPs;
 document.addEventListener('input', (e) => {
   const t = e.target; if (!t.closest?.('#personaliza')) return;

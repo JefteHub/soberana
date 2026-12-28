@@ -99,6 +99,15 @@ with tempfile.TemporaryDirectory(dir=base / 'fotos', ignore_cleanup_errors=True)
             espera('podeJogar() && !!S.j.relogio.desde')
             pagina.click('[data-acao=desfaz]')
             assert pagina.evaluate('!agora().pai && !S.j.pensando && restante(S.j,1)===60000 && restante(S.j,-1)===60000')
+            # partes que dependem da política de segurança do programa: trabalhadores em segundo plano, fotos e imagem no livro
+            barrados = []; pagina.on('console', lambda m: barrados.append(m.text) if 'Content Security' in m.text else None)
+            pagina.evaluate("S.j=null; troca('torneios')"); pagina.wait_for_selector('.tn-modelos')
+            assert pagina.evaluate("[...document.querySelectorAll('#pagina img')].every(i=>i.complete&&i.naturalWidth)")
+            pagina.wait_for_timeout(500); pagina.screenshot(path=base / 'fotos/nativo-torneios.png')
+            pagina.evaluate("troca('analisar'); carregaBusca().then(()=>posicoes.prepara())"); espera('posicoes.pronto()')
+            pagina.evaluate("(async()=>{const c=document.createElement('canvas');c.width=c.height=40;const b=await new Promise(o=>c.toBlob(o,'image/jpeg'));const i=new Image();i.src=urlFoto(await fotoMenor(b));await i.decode();window.imagemLivro=i.naturalWidth})()")
+            espera('window.imagemLivro===40')
+            assert pagina.evaluate("document.querySelectorAll('.conta-pecas').length") == 2 and not barrados, barrados
             print('Teste nativo OK')
     finally:
         if processo.poll() is None:

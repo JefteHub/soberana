@@ -96,6 +96,15 @@ const RESUMO_AB = {
   inversa: 'Ocupe e5 e descubra qual ala mexer primeiro.',
   filippov: 'Recuse o convite e aponte para h4.',
   borda: 'Uma resposta firme para cada começo pelas pontas.',
+  espanhola: 'Aperte a esquerda delas com uma pedra em a5.',
+  belga: 'Troque cedo em c5 e fique com o centro limpo.',
+  kaulen: 'Segure f4 e aceite a tensão no centro.',
+  esquerda: 'Elas mexem em b6. Você ocupa c5 ou f4.',
+  cruzpreta: 'Finque uma pedra em e5 e solte-se com trocas.',
+  kiev: 'Duas pedras na direita e a resposta c7-b6 na hora certa.',
+  leningrado: 'Ataque b4 já e simplifique o centro.',
+  russapretas: 'Deixe a pedra chegar a c5 e prove que ela pesa.',
+  pioneiropreto: 'Uma pedra em f4, no meio do campo delas.',
 };
 
 // ---------- a lista de cursos ----------

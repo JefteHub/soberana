@@ -18,10 +18,11 @@
 8. [Procurar partidas](#8-procurar-partidas)
 9. [Ver o perfil de um jogador](#9-ver-o-perfil-de-um-jogador)
 10. [Ver o ranking mundial](#ver-o-ranking-mundial)
-11. [Baixar a base de 6 peças](#10-baixar-a-base-de-6-peças)
-12. [Atualizar](#11-atualizar)
-13. [Atalhos do teclado](#atalhos-do-teclado)
-14. [Se algo der errado](#se-algo-der-errado)
+11. [Fazer um torneio](#fazer-um-torneio)
+12. [Baixar a base de 6 peças](#10-baixar-a-base-de-6-peças)
+13. [Atualizar](#11-atualizar)
+14. [Atalhos do teclado](#atalhos-do-teclado)
+15. [Se algo der errado](#se-algo-der-errado)
 
 Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa ter senha de administrador.
 
@@ -29,7 +30,7 @@ Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa
 
 ## 1. Instalar
 
-**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.9.3_x64-setup.exe`. É um arquivo só, com tudo dentro.
+**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.9.4_x64-setup.exe`. É um arquivo só, com tudo dentro.
 
 **Passo 2. Abra o arquivo.** Ele fica na sua pasta Downloads.
 
@@ -46,7 +47,7 @@ Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa
 
 ### Prefere não instalar?
 
-1. Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), baixe `Soberana_0.5.4_sem_instalar.zip`.
+1. Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), baixe `Soberana_0.9.4_sem_instalar.zip`.
 2. Clique no arquivo com o botão direito e escolha **Extrair tudo**. Não precisa de WinRAR.
 3. Abra a pasta `Soberana` e dê dois cliques em `Soberana.exe`.
 
@@ -81,11 +82,15 @@ No fim, clique em **Revisar partida** para ver onde o jogo foi decidido.
 
 Clique em **Personalizar**. Você pode obrigar o adversário a jogar uma abertura (escolhida por você ou sorteada), começar de uma posição montada por você e escolher o jeito dela de jogar.
 
+### Assistir a um autojogo
+
+Clique em **Autojogo**. Escolha quem joga de cada lado: a Soberana, em qualquer nível, ou um sósia. Você pode assistir devagar, pausar e fazer uma série de partidas.
+
 ### Jogar contra o sósia de um jogador
 
 ![Sósia](../desktop/ui/novidades/sosia.webp)
 
-O sósia joga o que uma pessoa costuma jogar. Digite o seu apelido do Lidraughts, o de um amigo, escolha um dos 200 melhores do site (com filtro por país) ou um dos 31 mestres que já vêm no programa, 12 deles brasileiros. Você joga o que quiser. A cada lance seu, ele procura a posição nas partidas do jogador e responde com o que ele jogou ali. Se preferir, a Soberana escolhe o melhor entre os lances que ele costuma jogar. Nas posições novas, ele segue o estilo do jogador: se troca muito, se vai para o centro ou para a borda. Quando sai disso, continua a Soberana no nível que você escolheu, com os hábitos dele. Os sósias ficam salvos no seu computador.
+O sósia joga o que uma pessoa costuma jogar. Digite o seu apelido do Lidraughts, o de um amigo, escolha um dos 200 melhores do site (com filtro por país) ou um dos 36 mestres que já vêm no programa, 12 deles brasileiros. Você joga o que quiser. A cada lance seu, ele procura a posição nas partidas do jogador e responde com o que ele jogou ali. Se preferir, a Soberana escolhe o melhor entre os lances que ele costuma jogar. Nas posições novas, ele segue o estilo do jogador: se troca muito, se vai para o centro ou para a borda. Quando sai disso, continua a Soberana no nível que você escolheu, com os hábitos dele. Os sósias ficam salvos no seu computador.
 
 ---
 
@@ -128,7 +133,8 @@ Em **Analisar**, a Soberana mostra os melhores lances com setas no tabuleiro e a
 - A altura da barra mostra a vantagem. Passe o mouse sobre ela para ver as estimativas de vitória de cada lado e de empate. Na revisão, o empate vale meio ponto para calcular a perda de cada lance.
 - Para corrigir uma jogada na análise, use **Ctrl+Z** ou o botão **Voltar lance**. A continuação original de uma partida importada fica preservada. Para cancelar uma captura em andamento, pressione **Esc**.
 - **V** quer dizer vitória certa. **V5** é vitória em 5 lances. Só **V** quer dizer que a vitória é certa, mas a Soberana ainda não contou os lances.
-- Em **Linhas**, escolha quantos lances ela compara.
+- Em **Linhas**, escolha quantos lances ela compara. Três é o padrão. Com menos linhas, ela analisa mais fundo no mesmo tempo. O lance muito pior que o melhor aparece na lista, com a nota, mas sem seta.
+- O número ao lado de cada nome é a quantidade de peças. Pare o mouse nele para ver quantas são pedras e quantas são damas.
 - Para mandar a partida a alguém, clique em **Salvar GIF ou vídeo da partida**. No WhatsApp, use o vídeo. Para mostrar só um golpe, vá até o lance e marque **Só a partir do lance atual**.
 - Para montar uma posição no tabuleiro, clique em **Montar posição**.
 
@@ -166,7 +172,7 @@ Para mandar o estudo a alguém, use a guia **Enviar**. A outra pessoa abre o arq
 
 ![Livro](../desktop/ui/novidades/livro.webp)
 
-Com o estudo aberto, transforme-o em livro. Escolha o modelo, a capa, as fontes, o papel e os diagramas, e veja as páginas na hora. Salve em **PDF**, igual à prévia, ou em **Word**, para continuar editando.
+Com o estudo aberto, transforme-o em livro. Escolha o modelo, a capa, as fontes, o papel e os diagramas, e veja as páginas na hora. Em **Escrever**, digite os textos com títulos, listas, diagramas e imagens. Salve em **PDF**, igual à prévia, ou em **Word**, para continuar editando.
 
 ---
 
@@ -177,6 +183,10 @@ A **Busca avançada** tem dezenas de milhares de partidas. Filtre por jogador, r
 ![Busca avançada](../assets/programa-busca.png)
 
 Também dá para trazer as suas partidas com **Importar PDN**.
+
+Para ver quem já chegou a uma posição, abra a guia **Partidas** em **Analisar**. A ordem dos lances não importa.
+
+Não quer ver uma partida ou um jogador? Clique na partida com o botão direito e escolha **Esconder ou excluir**.
 
 ---
 
@@ -203,6 +213,20 @@ O programa usa a internet aqui para buscar partidas novas. As que já baixou fic
 ![Página de um jogador](../desktop/ui/novidades/jogador.webp)
 
 A lista é a oficial da federação internacional (IDF) para damas de 64 casas. Nem todos os jogadores têm partidas no programa. Muitas são de damas russas: nessas, os lances param onde a regra brasileira não permite.
+
+---
+
+## Fazer um torneio
+
+![Torneio](../desktop/ui/novidades/chave.webp)
+
+1. Abra **Torneios**, na barra da esquerda.
+2. Escolha um modelo pronto ou clique em **Criar torneio**. Os modelos podem ser mudados antes de começar.
+3. Escolha o formato: mata-mata, todos contra todos, grupos, suíço, duelo ou times.
+4. Junte a Soberana, os sósias, você e outras pessoas. Nas partidas entre pessoas, você anota o resultado.
+5. Clique em **Começar** e assista às partidas na mesa. Dá para pausar e continuar depois.
+
+![Mesa](../desktop/ui/novidades/mesa.webp)
 
 ---
 

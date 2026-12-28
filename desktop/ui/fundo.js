@@ -4,7 +4,7 @@
 // e este trabalho espera enquanto a Soberana pensa numa partida.
 const fundo = {
   motor: new Motor(1), revisoes: new Set(), dono: null, ligando: null, sono: 0,
-  ativo() { return this.revisoes.size > 0 || !!erros.rodando; },
+  ativo() { return this.revisoes.size > 0 || !!erros.rodando || !!Torneios.rodando; },
   partida: () => !!S.j?.pensando || !!(S.j?.dxp?.jogando && !S.j.fim),
   liga() {
     clearTimeout(this.sono);

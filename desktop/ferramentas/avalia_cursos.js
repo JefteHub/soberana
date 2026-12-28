@@ -2,7 +2,7 @@
 // Avaliação da Soberana 3 em cada posição dos cursos, das brancas. Do fim de cada linha para o começo, com a memória mantida.
 const fs = require('node:fs'), path = require('node:path'), { spawn } = require('node:child_process'), R = require('../ui/regras');
 const D = path.join(__dirname, 'cursos'), E = path.join(__dirname, '../engine'), linhas = [], cps = {};
-for (const f of fs.readdirSync(D).filter((x) => /^[a-z0-9]+\.json$/.test(x) && x !== 'avaliacoes.json')) (function anda(n, pos, l) {
+for (const f of fs.readdirSync(D).filter((x) => /^[a-z0-9]+\.json$/.test(x) && x !== 'avaliacoes.json' && x !== 'conferencia.json')) (function anda(n, pos, l) {
   const k = Object.keys(n); if (!k.length) linhas.push([...l, pos]);
   for (const t of k) anda(n[t], R.aplica(pos, R.acha(pos, t)), [...l, pos]);
 })(JSON.parse(fs.readFileSync(path.join(D, f), 'utf8')).arvore, R.inicial(), []);

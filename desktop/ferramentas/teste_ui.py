@@ -129,7 +129,10 @@ with abre() as (g, er):
     ok(J("!('prontas' in guardadas) && !guardadas.acha(arvore(), arvore().raiz, 3)?.salva?.startsWith('pronta')"), 'sem analises prontas do programa')
     g.evaluate("cfg.tempo=8; abreTexto(dado('partidas')[0].t)")
     g.evaluate("abreTexto('B:We5,f4,g3,b2,d2,a1,c1,e1:Bd8,f8,h8,a7,c7,g7,h6,a5,c5')")
-    ok(ate("tab.setas.length===3 && agora().av?.linhas.length===3"), 'tres alternativas na posicao da captura')
+    boas = "agora().av.linhas.filter(l=>Math.abs(valorRevisao(l.cp,agora().pos)-valorRevisao(agora().av.linhas[0].cp,agora().pos))<.2).length"
+    ok(ate(f"agora().av?.linhas.length===3 && tab.setas.length==={boas}"), 'seta so em lance que presta')
+    g.evaluate("cfg.linhas=7; abreTexto('W:Wa3,c3,e3,c5,d2,e1,g1:Bb8,d8,a7,g7,f6,a5,e5')"); ok(ate("agora().av?.linhas.length===7 && agora().av.linhas[0].d>14 && tab.setas.length===2"), 'sete linhas, duas setas'); g.evaluate("cfg.linhas=3")
+    g.evaluate("abreTexto('B:We5,f4,g3,b2,d2,a1,c1,e1:Bd8,f8,h8,a7,c7,g7,h6,a5,c5')"); ate("agora().av?.linhas.length===3")
     foto('alternativas')
     g.evaluate("abreTexto('1. c3-d4')")
     ok(ate("agora().av?.salva==='daqui' && !!motor.atual"), 'analise salva com busca local ativa')

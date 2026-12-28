@@ -66,7 +66,7 @@ let TABLITA = null;
 function sorteiaTablita() {
   if (!TABLITA) {
     const m = new Map();
-    for (const [, l] of ABERTURAS) { const p = l.split(' '); if (p.length >= 3) m.set(p.slice(0, 3).join(' '), p.slice(0, 3)); }
+    for (const [, l, ruim] of ABERTURAS) { const p = l.split(' '); if (!ruim && p.length >= 3) m.set(p.slice(0, 3).join(' '), p.slice(0, 3)); }
     TABLITA = [...m.values()].filter((p) => { let pos = Regras.inicial(); for (const x of p) { const mv = Regras.acha(pos, x); if (!mv) return false; pos = Regras.aplica(pos, mv); } return true; });
   }
   const lances = TABLITA[Math.floor(Math.random() * TABLITA.length)], t = lances.join(' ');

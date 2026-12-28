@@ -23,7 +23,7 @@ for (const [id, t] of Object.entries(T)) {
   cursos.push({ id, nome: t.nome, lado: g.lado, lances: t.lances, ideia: t.ideia, base, passa: g.passa, linhas, cp: linhas.map((l) => { let p = R.inicial(); return [p, ...l.split(' ').map((m) => (p = R.aplica(p, R.acha(p, m))))].map((q) => cps[chave(q)]); }), castigos: g.castigos.map((x) => ({ q: x.q, s: x.s, k: x.k })) });
 }
 // A ordem da tela: as clássicas pelo nome vêm primeiro.
-const ORDEM = ['almapura', 'bodyanskiy', 'filippovb', 'russa', 'encruzilhada', 'alma', 'g5', 'direto', 'raras', 'kukuiev', 'retomada', 'inversa', 'napolitana', 'filippov', 'borda'];
+const ORDEM = ['almapura', 'bodyanskiy', 'filippovb', 'russa', 'encruzilhada', 'espanhola', 'belga', 'kaulen', 'alma', 'g5', 'direto', 'esquerda', 'raras', 'kukuiev', 'cruzpreta', 'kiev', 'leningrado', 'russapretas', 'pioneiropreto', 'retomada', 'inversa', 'napolitana', 'filippov', 'borda'];
 cursos.sort((a, b) => ORDEM.indexOf(a.id) - ORDEM.indexOf(b.id));
 if (falta.length || sobra.length) { console.error('faltam', falta.join(', '), '| sobram', sobra.join(', ')); process.exit(1); }
 // Todo lance citado nos textos tem que existir como casa de verdade.

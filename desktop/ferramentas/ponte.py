@@ -9,6 +9,8 @@ JS = """(() => { const ouv = {}, fila = []; window.__fila = fila;
 window.__TAURI__ = { core: { invoke: (c, a) => window.__falha?.[c] ? Promise.reject(window.__falha[c]) : window.__invoca(c, a || {}) }, event: { listen: async (n, f) => { ouv[n] = f; } } };
 setInterval(async () => { if (!ouv.engine) return; for (const [c, l] of await window.__linhas()) ouv[c ? 'engine-fundo' : 'engine']?.({ payload: l }); }, 15); })()"""
 
+EXTRA = {}  # comandos da casca que a prévia responde de verdade (Lidraughts); nos testes fica vazio
+
 
 @contextlib.contextmanager
 def abre(w=1280, h=820, inicio="", candidata=None, base=None):
@@ -32,6 +34,7 @@ def abre(w=1280, h=820, inicio="", candidata=None, base=None):
         return r
 
     def invoca(c, a):
+        if c in EXTRA: return EXTRA[c](a)
         canal = a.get('canal', 0)
         if c == 'verifica_dados':
             arquivos = [E / 'soberana.snn3'] if a['rede'] else list((E / 'tb').glob('*.bin'))

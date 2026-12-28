@@ -4,7 +4,7 @@ from ponte import D, abre
 inicio = """localStorage.setItem('sob.cfg', JSON.stringify({versao:3, threads:1, hash:16,
     motorOn:false, buscaAtualizacoes:false, unico:false, nivel:0, cor:'b'}));
 const original = window.fetch;
-window.fetch=(url,...args)=>String(url).startsWith('https:')?Promise.reject(Error('offline')):original(url,...args);"""
+window.fetch=(url,...args)=>/^https:|novidades\.json/.test(String(url))?Promise.reject(Error('offline')):original(url,...args);"""
 
 with abre(1262, 838, inicio) as (g, erros):
     js = g.evaluate

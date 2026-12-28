@@ -12,7 +12,7 @@ const docDaAnalise = () => docs.l.find((d) => d.a && d.a === S.a);
 const semLances = (a) => !a.raiz.filhos.length && !a.base;
 const semNada = (a) => semLances(a) && !Object.keys(a.cab).length;
 function nomeAuto(a) {
-  const w = a.cab.White, b = a.cab.Black;
+  const w = deMim(a.cab.White), b = deMim(a.cab.Black);
   if (w || b) return `${w || '?'} × ${b || '?'}`;
   if (a.base) return 'Posição';
   return a.raiz.filhos.length ? 'Análise' : 'Tabuleiro de análise';
@@ -21,7 +21,8 @@ function nomeDoc(d) {
   if (d.nome) return d.nome;
   if (d.tipo === 'analisar') return nomeAuto(d.a.arv);
   if (d.tipo === 'jogar' && S.j?.dxp) return 'Duelo DXP';
-  if (d.tipo === 'jogar') return S.j && !S.j.montando && S.j.eu ? `Você × ${S.j.sosia ? nomeSosia(S.j.sosia) : 'Soberana'}${S.j.fim ? '' : ' (jogando)'}` : 'Jogar';
+  if (d.tipo === 'jogar' && S.j?.auto) return Autojogo.curto(S.j.auto[1]) + ' × ' + Autojogo.curto(S.j.auto[-1]);
+  if (d.tipo === 'jogar') return S.j && !S.j.montando && S.j.eu ? `${nomeMeu()} × ${S.j.sosia ? nomeSosia(S.j.sosia) : 'Soberana'}${S.j.fim ? '' : ' (jogando)'}` : 'Jogar';
   if (d.tipo === 'puzzles') return S.temas || !S.p?.z ? 'Puzzles' : `Puzzles · ${TEMAS[cfg.tp]?.[1] || ''}`;
   return 'Nova aba';
 }
@@ -138,7 +139,7 @@ function recorteAnalise() {
 function paginaInicio(P) {
   const g = (dado('partidas') || []).slice(0, 6), N = NIVEIS[cfg.nivel];
   P.innerHTML = `<div class="inicio"><div class="comeco">
-      <button class="convite" data-inicio="jogar"><span class="convite-texto"><strong>${sosiaAtivo() ? esc('Jogar com ' + 'o sósia de ' + sosiaAtivo().nome) : 'Jogar com a Soberana'}</strong><span>${N.go ? 'Nível ' + N.n : N.n}. ${N.d}</span><em><svg viewBox="0 0 24 24"><path d="M5 3v18l16-9Z"/></svg>Jogar</em></span>${recorteTabuleiro()}</button>
+      <button class="convite" data-inicio="jogar"><span class="convite-texto"><strong>${Autojogo.ligado() ? 'Autojogo' : sosiaAtivo() ? esc('Jogar com ' + 'o sósia de ' + sosiaAtivo().nome) : 'Jogar com a Soberana'}</strong><span>${Autojogo.ligado() ? esc(Autojogo.frase()) : `${N.go ? 'Nível ' + N.n : N.n}. ${N.d}`}</span><em><svg viewBox="0 0 24 24"><path d="M5 3v18l16-9Z"/></svg>Jogar</em></span>${recorteTabuleiro()}</button>
       <button class="convite analise" data-inicio="analisar"><span class="convite-texto"><strong>Analisar uma partida</strong><span>Mova as peças e veja o melhor lance, o erro e quem está ganhando.</span><em>${IC('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 12l2-3 2 2 2-3"/>')}Analisar</em></span>${recorteAnalise()}</button>
       <div class="caminhos">${CAMINHOS.map(([k, t, d, ic]) => `<button data-inicio="${k}">${IC(ic)}<strong>${t}</strong><small>${d()}</small></button>`).join('')}</div>
     </div>${g.length ? `<section class="recentes"><h3>Partidas recentes</h3><ul class="lista">${g.map((x, k) => `<li>${linhaPartida(x, k)}</li>`).join('')}</ul></section>` : ''}</div>`;
@@ -273,6 +274,7 @@ const MENUS = [
     ['Nova aba', 'Ctrl+T', () => novaAba()],
     ['Abrir arquivo', 'Ctrl+O', () => ACAO.abre()],
     ['Salvar partida', 'Ctrl+S', () => ACAO.salva(), naAnalise],
+    ['Guardar na busca', '', () => ACAO['guarda-busca'](), naAnalise],
     ['Colar partida ou posição', '', () => ACAO.cola()],
     '-',
     ['Duplicar aba', '', () => duplicaDoc(docAtual()), naAnalise],

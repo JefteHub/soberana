@@ -403,12 +403,12 @@ body.estudando {--esp-p:clamp(12px,1vw,18px);grid-template-columns:52px clamp(20
 .disco.p {background:#000;box-shadow:none} .jogador:not(.ativo) .disco.p {opacity:1}
 
 /* Em janela larga o painel não estica: tabuleiro e painel ficam juntos no centro, com a mesma cara da janela menor. */
-body:not(.resolvendo,.estudando) {
+body:not(.resolvendo,.estudando,.assistindo) {
   --folga:max(0px,(100vw - var(--trilho) - var(--lado) - 52px - 480px)/2);
   grid-template-columns:var(--trilho) calc(var(--lado) + 52px + var(--folga)) minmax(0,1fr);
 }
-body:not(.resolvendo,.estudando)>.palco {margin-left:var(--folga)}
-body:not(.resolvendo,.estudando)>.direita {margin-right:var(--folga)}
+body:not(.resolvendo,.estudando,.assistindo)>.palco {margin-left:var(--folga)}
+body:not(.resolvendo,.estudando,.assistindo)>.direita {margin-right:var(--folga)}
 /* Busca avançada: grupos recolhíveis, etiquetas e busca online */
 .filtros>header {display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .filtros>header h1 {margin:0}
@@ -434,3 +434,35 @@ body:not(.resolvendo,.estudando)>.direita {margin-right:var(--folga)}
 .etiquetas button span {font-size:15px;line-height:1;opacity:.75}
 .etiquetas button:hover {background:#24507d}
 .etiquetas button:hover span {opacity:1}
+.sequencia { display: flex; align-items: center; gap: 2px; padding: 4px; flex: none; }
+.sequencia button { margin: 0; background: none; } .sequencia button:hover:not(:disabled) { background: var(--alto); }
+.seta-seq { flex: none; width: 38px; height: 42px; padding: 0; display: grid; place-items: center; } .seta-seq .ic { width: 20px; height: 20px; }
+.meio-seq { flex: 1; min-width: 0; padding: 5px 8px; display: grid; gap: 1px; justify-items: center; }
+.meio-seq b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14px; } .meio-seq b span { margin: 0 6px; color: var(--fraco); font-variant-numeric: tabular-nums; }
+.meio-seq small { color: var(--fraco); font-size: 12px; font-variant-numeric: tabular-nums; }
+#lista-seq { position: fixed; z-index: 9; display: flex; flex-direction: column; background: var(--alto); border-radius: 6px; box-shadow: 0 6px 28px #0009; overflow: hidden; }
+#lista-seq .rola-seq { position: relative; overflow: auto; padding: 5px; flex: 1; min-height: 0; } #lista-seq button { background: none; margin: 0; }
+#lista-seq .rola-seq button { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: baseline; width: 100%; text-align: left; padding: 7px 10px; }
+#lista-seq .rola-seq span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #lista-seq small, #lista-seq output { color: var(--fraco); font-variant-numeric: tabular-nums; }
+#lista-seq button:hover { background: #ffffff12; } #lista-seq [aria-current] { background: #ffffff1c; } #lista-seq .volta-seq { flex: none; padding: 10px; border-radius: 0; border-top: 1px solid var(--linha); }
+.nome-abertura { margin: 0; padding: 8px 14px 6px; font-weight: 600; color: var(--forte); } .veredito + .nome-teoria { font-weight: 600; font-size: 17px; margin-bottom: 2px; }
+.tira-busca fieldset { border: 0; padding: 0; margin: 14px 0; } .tira-busca legend { padding: 0; margin-bottom: 6px; color: var(--fraco); font-size: 13px; }
+.opcao-tira { display: flex !important; align-items: flex-start; gap: 10px; padding: 9px 10px; margin: 0; border-radius: 6px; cursor: pointer; } .opcao-tira:has(:checked) { background: var(--alto); }
+.opcao-tira input { width: auto; margin: 4px 0 0; flex: none; } .opcao-tira span { display: grid; min-width: 0; } .opcao-tira b { font-weight: 600; overflow-wrap: anywhere; } .opcao-tira small { color: var(--fraco); }
+.dois-tira { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .tira-busca .botoes button.forte.perigo { background: var(--verm); color: #fff; } #tira-aviso { min-height: 20px; margin: 0; }
+.excluidas-pe { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--fraco); margin-bottom: 12px; }
+#aj-nome { width: 180px; }
+.finais-nota { margin: 6px 12px; font-size: 12px; }
+/* Excluir por regra: duas colunas, rodapé sempre à vista. Os #form são para vencer o estilo geral das janelas. */
+#form:has(.limpa-busca) { width: min(780px, 94vw); padding: 0; overflow: hidden; } .limpa-busca { display: flex; flex-direction: column; gap: 0; max-height: 90vh; }
+.limpa-corpo { overflow: auto; padding: 22px 24px 4px; min-height: 0; } .limpa-corpo h2 { margin: 0 0 16px; } .limpa-pe { flex: none; padding: 12px 24px 18px; border-top: 1px solid var(--linha); display: flex; align-items: center; gap: 16px; } .limpa-pe #tira-aviso { flex: 1; min-height: 0; } #form .limpa-pe .botoes { margin: 0; flex: none; }
+.regras-limpa { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; }
+.regra-limpa { display: flex; align-items: center; gap: 8px; min-height: 38px; white-space: nowrap; } #form .limpa-busca .regra-limpa label { display: flex; align-items: center; gap: 10px; margin: 0; cursor: pointer; } #form .regra-limpa input[type=checkbox] { width: 16px; height: 16px; flex: none; margin: 0; padding: 0; }
+#form .regra-limpa input[type=number] { width: 70px; flex: none; text-align: center; } #form .regra-limpa :is(select, input[type=date]) { width: auto; flex: 1; min-width: 0; } .regra-limpa input::-webkit-inner-spin-button { display: none; } .regra-limpa span { color: var(--fraco); }
+.linha-limpa { display: flex; align-items: center; gap: 14px; } #form .limpa-busca .linha-limpa label { display: block; margin: 0; flex: none; min-width: 170px; } #form .linha-limpa select { width: auto; flex: 1; min-width: 0; } .regras-limpa + .linha-limpa { margin-top: 12px; }
+#form .opcao-tira { color: inherit; }
+.amostra-limpa { background: var(--alto); border-radius: 6px; margin-bottom: 14px; } .amostra-limpa summary { padding: 10px 12px; font-weight: 600; cursor: pointer; } .amostra-limpa.vazia { pointer-events: none; } .amostra-limpa.vazia summary { list-style: none; color: var(--fraco); }
+.amostra-limpa ul { list-style: none; margin: 0; padding: 0 12px 8px; max-height: 150px; overflow: auto; } .amostra-limpa li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; } .amostra-limpa li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .amostra-limpa li small { flex: none; color: var(--fraco); }
+@media (max-width: 720px) { .regras-limpa { grid-template-columns: 1fr; } }
+.teoria {display:grid;gap:6px} .teoria p {margin:0} .teoria .nome-teoria {font-weight:600;font-size:17px;color:var(--forte)} .teoria > button {justify-self:start;margin-top:4px}
+.segue-teoria {display:grid;gap:5px;margin-top:6px} .segue-teoria h4 {margin:0;font-size:13.5px;font-weight:600;color:var(--forte)} .segue-teoria div {display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:13.5px} .segue-teoria b {color:var(--forte);font-weight:600;min-width:52px} .segue-teoria span {color:var(--fraco)} .segue-teoria i {height:5px;border-radius:3px;background:linear-gradient(var(--azul),var(--azul)) 0/var(--p) 100% no-repeat var(--alto)}

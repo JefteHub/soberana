@@ -86,7 +86,7 @@ async function paginaJogadorRk(P) {
   const aqui = () => S.aba === 'ranking' && ranking.ver === x;
   P.firstChild.onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.rkJogo) { const y = ranking.jogos[+b.dataset.rkJogo]; ranking.rolou = P.scrollTop; cfg.virado = y.p === x.nome.toLowerCase(); return abreAnalise(arvoreDe(y)); }
+    if (b.dataset.rkJogo) { const y = ranking.jogos[+b.dataset.rkJogo]; ranking.rolou = P.scrollTop; return abreNaSequencia({ l: ranking.jogos, i: 0, abertas: new Map(), volta: 'ranking', vira: (z) => z.p === x.nome.toLowerCase() }, +b.dataset.rkJogo); }
     const f = b.dataset.rkFaz;
     if (f === 'volta') { ranking.ver = null; paginaRanking(P); P.scrollTop = ranking.topo || 0; }
     else if (f === 'mais') { ranking.mostra += 100; pintaJogosRk(); }

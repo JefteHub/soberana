@@ -77,7 +77,7 @@ with abre(1366, 768, inicio="""localStorage.setItem('sob.boas','true');localStor
     # filtros: mestres por país e jogadores do Lidraughts (de mentira) por país e título; o erro só entra quando é a maioria
     g.evaluate("lid.gente=async()=>[['Ana_1','GMN-64','BR',2200,900],['Boris','','RU',2150,3000],['Caio','','BR',2100,5000],['Dani','','',2000,40]].map(([nome,titulo,pais,pontos,jogos])=>({nome,titulo,pais,pontos,jogos}));ACAO.nova();abrePersonaliza('rival')"); g.click('[data-ps-rival=c]')
     CARTAS = "$$('.ps-gente .carta-sosia strong').map(x=>x.textContent).join()"
-    g.select_option('[data-ps-filtro=pais]', 'Ucrânia'); assert g.evaluate("$$('.ps-gente .carta-sosia').length") == 3
+    assert g.evaluate("$$('.ps-gente .carta-sosia').length===sosias.mestres.filter(x=>x.lenda).length"); g.click('[data-ps-lista=m]'); g.select_option('[data-ps-filtro=pais]', 'Ucrânia'); assert g.evaluate("$$('.ps-gente .carta-sosia').length") == 3
     g.click('[data-ps-lista=l]'); g.wait_for_selector('[data-ps-gente=Boris]'); g.select_option('[data-ps-filtro=pais]', 'Brasil'); assert g.evaluate(CARTAS) == 'Ana_1,Caio', g.evaluate(CARTAS)
     g.select_option('[data-ps-filtro=ordem]', 'jogos'); assert g.evaluate(CARTAS) == 'Caio,Ana_1'; g.select_option('[data-ps-filtro=titulo]', 't'); assert g.evaluate(CARTAS) == 'Ana_1'
     assert g.evaluate("!lid.linha({variant:'russian',status:'draw',moves:'c3-d4',players:{white:{},black:{}}})")

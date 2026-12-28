@@ -11,7 +11,7 @@ const MODELOS = {
   soberana: ['Soberana', 'O tabuleiro, as peças e os símbolos do programa.', { folha: 'a4', col: 1, fonte: 'Segoe UI', fonteT: 'Segoe UI', corpo: 10.5, entre: 1.45, com: 'separado', varEst: 'bloco', simb: 'cor', diaEst: 'soberana', diaTam: 46, coord: 'dentro', legenda: 'lance', capa: 'bloco', capaCor: '#1A1B1E', numPag: 'fora', cab: 'livro', fio: false, capNova: true, exer: false, dia: 'auto', variantes: true }],
   caderno: ['Exercícios', 'Diagramas com linhas para responder e soluções no fim.', { folha: 'a4', col: 2, fonte: 'Calibri', fonteT: 'Calibri', corpo: 11, entre: 1.35, com: 'corrido', varEst: 'parenteses', simb: 'tip', diaEst: 'livro', diaTam: 78, coord: 'fora', legenda: 'nada', capa: 'faixa', capaCor: '#2F6B4F', numPag: 'centro', cab: 'livro', fio: false, capNova: false, exer: true, exLinhas: 2, solucoes: true, dia: 'marcados', variantes: true }],
 };
-const LIVRO_PADRAO = { modelo: 'classico', titulo: '', sub: '', autor: '', ano: '', ded: '', pref: '', capaPos: '', foto: '', rosto: true, sumario: true, indice: false, margem: 'media', vao: 7, espelha: true, just: true, hifen: true, numIni: 1, cabTexto: '', pe: '',
+const LIVRO_PADRAO = { modelo: 'classico', titulo: '', sub: '', autor: '', ano: '', ded: '', pref: '', capaPos: '', capaAb: '', capaLivre: '', capaLance: '', capaVira: false, capaTam: 100, capaTit: 100, capaLetra: '', foto: '', fotoAlt: 'alto', fotoTab: false, capaAjuste: 'enche', contra: false, contraTexto: '', contraFoto: '', rosto: true, sumario: true, indice: false, margem: 'media', vao: 7, espelha: true, just: true, hifen: true, numIni: 1, cabTexto: '', pe: '',
   capNum: true, ficha: true, not: 'alg', negrito: true, diaCada: 10, borda: true, vez: true, girar: 'estudo', setas: true, exLinhas: 2, solucoes: true, tema: '', pecas: '', ...MODELOS.classico[2] };
 const opcoesLivro = (x) => ({ ...LIVRO_PADRAO, titulo: x.nome, sub: x.sobre || '', ...(x.livro || {}) });
 
@@ -105,25 +105,35 @@ function fichaPartida(a) {
 }
 // A posição de um exercício: a montada, a marcada com diagrama ou a que vem antes do primeiro lance elogiado.
 function noExercicio(a) { if (a.base) return a.raiz; const L = caminho(ultimo(a.raiz)), i = L.findIndex((n) => n.dia); if (i >= 0) return L[i]; const j = L.findIndex((n) => n.gl?.some((g) => g === 3 || g === 1)); return j > 0 ? L[j - 1] : null; }
-function blocosTexto(t, o, B) { for (const x of tirasDe(textoLivro(t, o))) if (/^#+\s/.test(x)) B.push({ t: 'sub', A: palavras(x.replace(/^#+\s*/, '')) }); else B.push({ t: 'p', cls: 'com', A: palavras(x) }); }
+function blocosTexto(t, o, B, x, conta) {
+  for (const l of tirasDe(t)) {
+    const q = linhaTexto(l), A = () => palavras(textoLivro(q.t, o));
+    if (q.k === 'h3') B.push({ t: 'sub', A: A() }); else if (q.k === 'li') B.push({ t: 'p', cls: 'li', A: [{ x: '•' }, ...A()] }); else if (q.k === 'pagina') B.push({ t: 'pag' });
+    else if (q.k === 'peca' && q.p.tipo === 'imagem') { if (x?.imagens?.[q.p.alvo]) B.push({ t: 'img', url: urlFoto(x.imagens[q.p.alvo]), legenda: q.p.legenda, larg: q.p.larg || 80 }); }
+    else if (q.k === 'peca') { const pos = posDeTexto(q.p.alvo); if (pos) B.push({ t: 'dia', n: ++conta.dia, pos, virado: false, legenda: q.p.legenda || (o.legenda === 'numero' ? `Diagrama ${conta.dia}` : ''), larg: q.p.larg }); }
+    else if (q.k !== 'partida') B.push({ t: 'p', cls: { cita: 'cita', centro: 'centro' }[q.k] || 'com', A: A() });
+  }
+}
+// O texto que vem antes e o que vem depois da marca [partida].
+const partesTexto = (t) => { const [a, ...b] = String(t || '').split(/^[ \t]*\[partida\][ \t]*$/im); return [a, b.join('\n')]; };
 function blocosDoLivro(x, o) {
   const B = [], conta = { dia: 0, ex: 0 }, jogadores = []; let sol = [];
-  if (o.pref) { B.push({ t: 'cap', nome: 'Prefácio', num: '', solo: 1 }); blocosTexto(o.pref, o, B); }
+  if (o.pref) { B.push({ t: 'cap', nome: 'Prefácio', num: '', solo: 1 }); blocosTexto(o.pref, o, B, x, conta); }
   x.caps.forEach((c, i) => {
     const a = arvoreCap(c), ex = o.exer && noExercicio(a);
     if (ex) {
       if (!conta.ex) B.push({ t: 'cap', nome: 'Exercícios', num: '', nova: 1 });
-      if (c.texto) blocosTexto(c.texto, o, B);
+      if (c.texto) blocosTexto(c.texto, o, B, x, conta);
       const n = ++conta.ex; B.push({ t: 'ex', n, nome: /^Capítulo \d+$/.test(c.nome) ? '' : c.nome, pos: ex.pos, des: null, virado: viradoCap(c, a, o), linhas: +o.exLinhas });
       const S1 = []; blocosPartida({ ...c }, { ...a, raiz: ex, base: null, cab: {} }, { ...o, dia: 'nao', com: 'corrido', varEst: 'parenteses' }, S1, { dia: 0 });
       const A = S1.flatMap((b) => b.A || []); if (A.length) sol.push({ t: 'p', cls: 'sol', A: [{ x: `${n}.`, b: 1 }, ...A] }); return;
     }
     if (o.exer && sol.length === 0 && !c.texto && !a.raiz.filhos.length) return;
-    const f = o.ficha && !o.exer ? fichaPartida(a) : null; B.push({ t: 'cap', nome: c.nome, num: o.capNum ? String(i + 1) : '', id: i });
+    const f = o.ficha && !o.exer ? fichaPartida(a) : null; B.push({ t: 'cap', nome: c.nome, num: o.capNum ? String(i + 1) : '', id: i, ...(c.pagina === 'sim' && { nova: 1 }), ...(c.pagina === 'nao' && { junto: 1 }) }); const [antes, depois] = partesTexto(c.texto);
     if (c.fixo) B.push({ t: 'p', cls: 'aviso', A: palavras(textoLivro(c.fixo, o)) });
-    if (c.texto) blocosTexto(c.texto, o, B);
+    if (antes) blocosTexto(antes, o, B, x, conta);
     if (f) { B.push({ t: 'ficha', f }); jogadores.push([f.brancas, B.length - 1], [f.pretas, B.length - 1]); }
-    blocosPartida(c, a, o, B, conta);
+    blocosPartida(c, a, o, B, conta); if (depois) blocosTexto(depois, o, B, x, conta);
   });
   if (o.solucoes && sol.length) B.push({ t: 'cap', nome: 'Soluções', num: '', nova: 1 }, ...sol);
   if (o.indice && jogadores.length) B.push({ t: 'cap', nome: 'Índice de jogadores', num: '', nova: 1 }, { t: 'indice', jogadores });
@@ -132,31 +142,49 @@ function blocosDoLivro(x, o) {
 
 // ---------- capa ----------
 function quebraTexto(t, larg, fonte) { const x = quebraTexto.c ??= document.createElement('canvas').getContext('2d'); x.font = fonte; const l = ['']; for (const p of t.split(/\s+/)) { const n = l.at(-1) ? l.at(-1) + ' ' + p : p; if (x.measureText(n).width > larg && l.at(-1)) l.push(p); else l[l.length - 1] = n; } return l; }
+// Lances ("1. c3-d4 f6-g5") ou FEN -> posição. null quando não dá para entender.
+function posDeTexto(t) {
+  t = t.trim(); if (/^[wb]:/i.test(t)) return Regras.deFen(t) || null;
+  let p = Regras.inicial(); const ls = t.toLowerCase().replace(/:/g, 'x').match(/[a-h][1-8](?:[-x][a-h][1-8])+/g); if (!ls) return null;
+  for (const l of ls) { const m = Regras.acha(p, l); if (!m) return null; p = Regras.aplica(p, m); } return p;
+}
+// A posição-chave de uma abertura é a que fecha a sequência que dá nome a ela.
+const posicoesChave = () => { const vistas = new Set(), l = []; for (const [nome, seq] of ABERTURAS) { const pos = posDeTexto(seq), k = nome + Regras.fen(pos); if (!vistas.has(k)) { vistas.add(k); l.push({ nome, seq, pos }); } } return l.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR') || a.seq.length - b.seq.length); };
 function posCapa(x, o) {
-  const k = o.capaPos === '' ? -1 : +o.capaPos; if (x.caps[k]) { const a = arvoreCap(x.caps[k]), L = caminho(ultimo(a.raiz)); return (L.find((n) => n.dia) || (a.base ? a.raiz : L[Math.min(L.length - 1, 24)])).pos; }
+  if (o.capaPos === 'ab') return posDeTexto(o.capaAb || '') || Regras.inicial(); if (o.capaPos === 'livre') return posDeTexto(o.capaLivre || '') || Regras.inicial();
+  const k = o.capaPos === '' ? -1 : +o.capaPos; if (x.caps[k]) { const a = arvoreCap(x.caps[k]), L = caminho(ultimo(a.raiz)); return (o.capaLance !== '' && o.capaLance !== undefined ? L[Math.min(L.length - 1, Math.max(0, +o.capaLance))] : L.find((n) => n.dia) || (a.base ? a.raiz : L[Math.min(L.length - 1, 24)])).pos; }
   return Regras.inicial();
+}
+// A imagem da capa: que parte da página ela ocupa e se enche tudo ou aparece inteira.
+const imagemCapa = (o) => (!o.foto ? null : o.capa === 'propria' ? { url: urlFoto(o.foto), alt: 1, inteira: o.capaAjuste === 'cabe', fundo: o.capaCor } : o.capa === 'foto' ? { url: urlFoto(o.foto), alt: o.fotoAlt === 'toda' ? 1 : .65 } : null);
+const htmlImagemCapa = (i) => (i ? `<img alt="" src="${i.url}" style="height:${i.alt * 100}%;object-fit:${i.inteira ? 'contain' : 'cover'}${i.fundo ? ';background:' + i.fundo : ''}">` : '');
+function contraLivro(o, W, H) {
+  const tam = W * .043, T = o.fonteT || o.fonte, c = o.capaLetra || (claroDe(o.capaCor) ? '#111' : '#fff'), l = o.contraTexto.split('\n').flatMap((t) => (t.trim() ? quebraTexto(t, W * .76, `400 ${tam}px "${T}"`) : [''])), passo = Math.min(tam * 1.42, H * .8 / Math.max(1, l.length)), t = Math.min(tam, passo / 1.25);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${o.contraFoto ? '' : `<rect width="${W}" height="${H}" fill="${o.capaCor}"/>`}${l.map((s, i) => `<text x="${W * .12}" y="${H * .12 + passo * (i + .8)}" font-family="${esc(T)}" font-size="${t}" fill="${c}">${esc(s)}</text>`).join('')}</svg>`;
 }
 const claroDe = (c) => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
 function capaLivro(x, o, W, H) { // medidas em décimos de milímetro
-  const T = o.fonteT || o.fonte, cor = o.capaCor, sobre = claroDe(cor) ? '#111' : '#fff', mod = o.capa;
-  const bloco = (t, y, tam, larg, { x: px = W / 2, a = 'middle', c = '#111', peso = 700, est = '', max = 4 } = {}) => { if (!t) return ['', y]; let l; do { l = quebraTexto(t, larg, `${est} ${peso} ${tam}px "${T}"`); if (l.length > max) tam *= .9; } while (l.length > max && tam > 30); return [l.map((s, i) => `<text x="${px}" y="${y + tam * (.82 + i * 1.12)}" text-anchor="${a}" font-family="${esc(T)}" font-size="${tam}" font-weight="${peso}" ${est ? 'font-style="italic"' : ''} fill="${c}">${esc(s)}</text>`).join(''), y + tam * 1.12 * l.length]; };
-  const tab = (px, py, l) => `<svg x="${px}" y="${py}" width="${l}" height="${l}"${diagramaLivro(posCapa(x, o), { ...o, coord: 'nao', setas: false }, { vez: false }).replace(/^<svg xmlns="[^"]*"/, '')}`;
+  const T = o.fonteT || o.fonte, cor = o.capaCor, sobre = o.capaLetra || (claroDe(cor) ? '#111' : '#fff'), mod = o.capa, kt = (o.capaTit || 100) / 100, kb = (o.capaTam || 100) / 100, sem = o.capaPos === 'nao', corTit = o.capaLetra || cor;
+  const bloco = (t, y, tam, larg, { x: px = W / 2, a = 'middle', c = '#111', peso = 700, est = '', max = 4, alto = 1e9 } = {}) => { if (!t) return ['', y]; let l; do { l = quebraTexto(t, larg, `${est} ${peso} ${tam}px "${T}"`); if (l.length > max || l.length * tam * 1.12 > alto) tam *= .9; else break; } while (tam > 30); return [l.map((s, i) => `<text x="${px}" y="${y + tam * (.82 + i * 1.12)}" text-anchor="${a}" font-family="${esc(T)}" font-size="${tam}" font-weight="${peso}" ${est ? 'font-style="italic"' : ''} fill="${c}">${esc(s)}</text>`).join(''), y + tam * 1.12 * l.length]; };
+  const tab = (px, py, l0) => { if (sem) return ''; const l = l0 * kb; px += (l0 - l) / 2; py += (l0 - l) / 2; return `<svg x="${px}" y="${py}" width="${l}" height="${l}"${diagramaLivro(posCapa(x, o), { ...o, coord: 'nao', setas: false }, { vez: false, virado: !!o.capaVira }).replace(/^<svg xmlns="[^"]*"/, '')}`; };
   let h = ''; const m = W * .1;
   if (mod === 'moldura') {
     h = `<rect width="${W}" height="${H}" fill="#fff"/><rect x="${m * .62}" y="${m * .62}" width="${W - m * 1.24}" height="${H - m * 1.24}" fill="none" stroke="${cor}" stroke-width="14"/><rect x="${m * .84}" y="${m * .84}" width="${W - m * 1.68}" height="${H - m * 1.68}" fill="none" stroke="${cor}" stroke-width="4"/>`;
-    const [a] = bloco(o.autor, H * .11, W * .05, W * .7, { peso: 400 }), [t, y] = bloco(o.titulo, H * .2, W * .115, W * .74, { c: cor }), [s] = bloco(o.sub, y + W * .035, W * .044, W * .66, { peso: 400, est: 'italic' }), [e] = bloco(o.ano, H * .89, W * .04, W * .7, { peso: 400 }), l = W * .46; h += a + t + s + tab((W - l) / 2, H * .53, l) + e;
+    const [a] = bloco(o.autor, H * .11, W * .05, W * .7, { peso: 400 }), [t, y] = bloco(o.titulo, H * .2, W * .115 * kt, W * .74, { c: corTit, alto: H * .24 }), [s] = bloco(o.sub, y + W * .035, W * .044, W * .66, { peso: 400, est: 'italic' }), [e] = bloco(o.ano, H * .89, W * .04, W * .7, { peso: 400 }), l = W * .46; h += a + t + s + tab((W - l) / 2, H * .53, l) + e;
   } else if (mod === 'bloco') {
-    const [t, y] = bloco(o.titulo, H * .1, W * .135, W * .8, { x: m, a: 'start', c: sobre }), [s] = bloco(o.sub, y + W * .03, W * .046, W * .74, { x: m, a: 'start', c: sobre, peso: 400 }), l = W * .92;
+    const [t, y] = bloco(o.titulo, H * .1, W * .135 * kt, W * .8, { x: m, a: 'start', c: sobre, alto: H * .27 }), [s] = bloco(o.sub, y + W * .03, W * .046, W * .74, { x: m, a: 'start', c: sobre, peso: 400 }), l = W * .92;
     h = `<rect width="${W}" height="${H}" fill="${cor}"/>${tab(W - l * .744, H * .925 - l * .621, l)}<rect y="${H * .925}" width="${W}" height="${H * .075}" fill="${cor}"/>${t}${s}${bloco(o.autor, H * .945, W * .045, W * .55, { x: m, a: 'start', c: sobre, peso: 600, max: 1 })[0]}${bloco(o.ano, H * .945, W * .04, W * .25, { x: W - m, a: 'end', c: sobre, peso: 400, max: 1 })[0]}`;
   } else if (mod === 'faixa') {
-    const [t, y] = bloco(o.titulo, H * .075, W * .13, W * .82, { x: m, a: 'start', c: sobre }), fim = Math.max(H * .3, y + W * .06), [s, ys] = bloco(o.sub, fim + W * .035, W * .046, W * .8, { x: m, a: 'start', peso: 400, max: 3 }), l = Math.min(W * .74, H * .885 - ys - W * .03);
+    const [t, y] = bloco(o.titulo, H * .075, W * .13 * kt, W * .82, { x: m, a: 'start', c: sobre, alto: H * .27 }), fim = Math.max(H * .3, y + W * .06), [s, ys] = bloco(o.sub, fim + W * .035, W * .046, W * .8, { x: m, a: 'start', peso: 400, max: 3 }), l = Math.min(W * .74, H * .885 - ys - W * .03);
     h = `<rect width="${W}" height="${H}" fill="#fff"/><rect width="${W}" height="${fim}" fill="${cor}"/>${t}${s}${tab((W - l) / 2, ys + (H * .9 - ys - l) / 2, l)}<rect x="${m}" y="${H * .91}" width="${W - 2 * m}" height="6" fill="${cor}"/>${bloco(o.autor, H * .925, W * .042, W * .6, { x: m, a: 'start', peso: 600, max: 1 })[0]}${bloco(o.ano, H * .925, W * .04, W * .25, { x: W - m, a: 'end', peso: 400, max: 1 })[0]}`;
   } else if (mod === 'foto') {
-    const [t] = bloco(o.titulo, H * .69, W * .11, W * .82, { x: m, a: 'start', c: sobre, max: 2 }); h = `<rect y="${H * .65}" width="${W}" height="${H * .35}" fill="${cor}"/>${o.foto ? '' : `<rect width="${W}" height="${H * .65}" fill="#ddd"/>`}${t}${bloco(o.sub, H * .85, W * .044, W * .8, { x: m, a: 'start', c: sobre, peso: 400, max: 1 })[0]}${bloco(o.autor, H * .93, W * .044, W * .6, { x: m, a: 'start', c: sobre, peso: 600, max: 1 })[0]}`;
+    const [t] = bloco(o.titulo, H * .69, W * .11 * kt, W * .82, { x: m, a: 'start', c: sobre, max: 2, alto: H * .15 }), l = Math.min(W * .62, H * .5) * kb; h = `<rect y="${H * .65}" width="${W}" height="${H * .35}" fill="${cor}"${o.fotoAlt === 'toda' && o.foto ? ' fill-opacity=".82"' : ''}/>${o.foto ? '' : `<rect width="${W}" height="${H * .65}" fill="#ddd"/>`}${o.fotoTab && !sem ? tab((W - l / kb) / 2, H * .325 - l / kb / 2, l / kb) : ''}${t}${bloco(o.sub, H * .85, W * .044, W * .8, { x: m, a: 'start', c: sobre, peso: 400, max: 1 })[0]}${bloco(o.autor, H * .93, W * .044, W * .6, { x: m, a: 'start', c: sobre, peso: 600, max: 1 })[0]}`;
+  } else if (mod === 'propria') {
+    h = o.foto ? '' : `<rect width="${W}" height="${H}" fill="#e4e6e8"/>${bloco('Escolha a imagem da capa', H * .46, W * .055, W * .7, { c: '#555' })[0]}`;
   } else {
-    const [t, y] = bloco(o.titulo, H * .3, W * .12, W * .8, { c: cor }); h = `<rect width="${W}" height="${H}" fill="#fff"/>${t}${bloco(o.sub, y + W * .04, W * .048, W * .7, { peso: 400, est: 'italic' })[0]}${bloco(o.autor, H * .82, W * .05, W * .7, { peso: 400 })[0]}${bloco(o.ano, H * .9, W * .038, W * .7, { peso: 400 })[0]}`;
+    const [t, y] = bloco(o.titulo, H * .3, W * .12 * kt, W * .8, { c: corTit }); h = `<rect width="${W}" height="${H}" fill="#fff"/>${t}${bloco(o.sub, y + W * .04, W * .048, W * .7, { peso: 400, est: 'italic' })[0]}${bloco(o.autor, H * .82, W * .05, W * .7, { peso: 400 })[0]}${bloco(o.ano, H * .9, W * .038, W * .7, { peso: 400 })[0]}`;
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">${h}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${h}</svg>`;
 }
 const fotosCapa = new Map(); // dados guardados no estudo -> endereço que a página pode mostrar
 function urlFoto(d) { if (!fotosCapa.has(d)) { const b = atob(d.split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); fotosCapa.set(d, URL.createObjectURL(new Blob([u], { type: d.slice(5, d.indexOf(';')) }))); } return fotosCapa.get(d); }
@@ -171,9 +199,9 @@ async function paginaLivro(x, o, alvo, vale = () => true) {
   const M = medidasFolha(o), B = blocosDoLivro(x, o), T = o.fonteT || o.fonte, paginaDo = new Map(), caps = [];
   alvo.className = `prensa est-${o.modelo} ${o.just ? 'just' : ''}`; alvo.lang = 'pt-BR'; alvo.replaceChildren();
   const css = { '--lf': `"${o.fonte}"`, '--lt': `"${T}"`, '--lc': o.corpo + 'pt', '--le': o.entre, '--cor': claroDe(o.capaCor) ? '#222' : o.capaCor, '--vao': o.vao + 'mm', '--hif': o.hifen ? 'auto' : 'manual' }; for (const k in css) alvo.style.setProperty(k, css[k]);
-  let folha = null, cols = [], ic = 0, nf = 0, capAtual = '', t0 = performance.now(); const pend = [], numeros = [];
+  let folha = null, cols = [], ic = 0, nf = 0, capAtual = '', idCap = '', t0 = performance.now(); const pend = [], numeros = [];
   const nova = (tipo = '', n = +o.col) => {
-    folha = document.createElement('section'); folha.className = 'folha ' + tipo; if (tipo !== 'capa') nf++; const impar = nf % 2 === 1; folha.dataset.n = tipo === 'capa' ? '' : nf;
+    folha = document.createElement('section'); folha.className = 'folha ' + tipo; if (tipo !== 'capa') nf++; const impar = nf % 2 === 1; folha.dataset.n = tipo === 'capa' ? '' : nf; if (idCap !== '') folha.dataset.cap = idCap;
     folha.style.cssText = `width:${M.W}mm;height:${M.H}mm;` + (tipo === 'capa' ? '' : `padding:${M.topo}mm ${impar ? M.fora : M.dentro}mm ${M.pe}mm ${impar ? M.dentro : M.fora}mm`); alvo.append(folha); if (tipo === 'capa') return folha;
     const mostra = nf - 1 + (+o.numIni || 1), num = o.numPag !== 'nao' && !/mudo/.test(tipo) ? mostra : '', cab = /mudo/.test(tipo) || o.cab === 'nao' ? '' : o.cab === 'texto' ? o.cabTexto : o.cab === 'livro' ? o.titulo : impar ? capAtual || o.titulo : o.titulo;
     folha.innerHTML = `<div class="alto-folha ${impar ? 'dir' : 'esq'}" style="top:${M.topo * .5}mm;left:${impar ? M.dentro : M.fora}mm;right:${impar ? M.fora : M.dentro}mm"><span>${esc(cab)}</span>${o.numPag === 'topo' ? `<b>${num}</b>` : ''}</div><div class="topo-cap"></div><div class="colunas ${o.fio && n > 1 ? 'fio' : ''}">${'<div class="col"></div>'.repeat(n)}</div><div class="pe-folha num-${o.numPag} ${impar ? 'dir' : 'esq'}" style="bottom:${M.pe * .42}mm;left:${impar ? M.dentro : M.fora}mm;right:${impar ? M.fora : M.dentro}mm"><span>${esc(o.pe)}</span>${o.numPag === 'topo' ? '' : `<b>${num}</b>`}</div>`;
@@ -199,8 +227,8 @@ async function paginaLivro(x, o, alvo, vale = () => true) {
       avanca(); soltaPend(); if (volta > 4000) return;
     }
   };
-  const htmlDia = (b) => `<figure style="width:${o.diaTam}%">${diagramaLivro(b.pos, o, b)}</figure>${b.legenda ? `<figcaption>${esc(b.legenda)}</figcaption>` : ''}`;
-  if (o.capa !== 'nao') { const f = nova('capa'); f.innerHTML = (o.capa === 'foto' && o.foto ? `<img alt="" src="${urlFoto(o.foto)}">` : '') + capaLivro(x, o, M.W * 10, M.H * 10); }
+  const htmlDia = (b) => `<figure style="width:${b.larg || o.diaTam}%">${diagramaLivro(b.pos, o, b)}</figure>${b.legenda ? `<figcaption>${esc(b.legenda)}</figcaption>` : ''}`;
+  if (o.capa !== 'nao') { const f = nova('capa'); f.innerHTML = htmlImagemCapa(imagemCapa(o)) + capaLivro(x, o, M.W * 10, M.H * 10); }
   if (o.rosto) { nova('mudo rosto', 1); cols[0].innerHTML = `<div class="ro-autor">${esc(o.autor)}</div><h1>${esc(o.titulo)}</h1><div class="ro-sub">${esc(o.sub)}</div><div class="ro-ano">${esc(o.ano)}</div>`; }
   if (o.ded) { nova('mudo ded', 1); cols[0].append(el('dedic', esc(o.ded).replace(/\n/g, '<br>'))); }
   const titulos = B.filter((b) => b.t === 'cap'); let linhasSum = [];
@@ -209,11 +237,13 @@ async function paginaLivro(x, o, alvo, vale = () => true) {
   for (const [ib, b] of B.entries()) {
     if (performance.now() - t0 > 30) { await new Promise((ok) => setTimeout(ok)); if (!vale()) return null; t0 = performance.now(); }
     if (b.t === 'cap') {
-      if (folha) despeja(); capAtual = b.nome; const e = el('cap', `${b.num ? `<span class="cap-n">${b.num}</span>` : ''}<h2>${esc(b.nome)}</h2>`);
-      if (!folha || o.capNova || b.nova || b.solo) { if (!folha || !(cols[0].childElementCount === 0 && ic === 0 && !folha.querySelector('.topo-cap').childElementCount)) nova('abre'); else folha.classList.add('abre'); folha.querySelector('.topo-cap').append(e); const s = folha.querySelector('.alto-folha span'); s.textContent = ''; }
+      if (folha) despeja(); capAtual = b.nome; idCap = b.id ?? ''; const e = el('cap', `${b.num ? `<span class="cap-n">${b.num}</span>` : ''}<h2>${esc(b.nome)}</h2>`);
+      if (!folha || (o.capNova && !b.junto) || b.nova || b.solo) { if (!folha || !(cols[0].childElementCount === 0 && ic === 0 && !folha.querySelector('.topo-cap').childElementCount)) nova('abre'); else folha.classList.add('abre'); folha.querySelector('.topo-cap').append(e); const s = folha.querySelector('.alto-folha span'); s.textContent = ''; }
       else { if (!vazia() && resta() < linhaPx * 13) avanca(); cols[ic].append(e); if (cheia() && cols[ic].childElementCount > 1) { e.remove(); avanca(); cols[ic].append(e); } }
       linhasSum[titulos.indexOf(b)]?.querySelector('em').append(String(nf - 1 + (+o.numIni || 1))); caps.push([b, nf]);
     } else if (!folha) nova();
+    if (b.t === 'pag') { despeja(); if (!vazia() || ic) nova(); }
+    if (b.t === 'img') { const e = el('dia', `<figure style="width:${b.larg}%"><img alt="" src="${b.url}"></figure>${b.legenda ? `<figcaption>${esc(b.legenda)}</figcaption>` : ''}`); await e.querySelector('img').decode().catch(() => 0); if (!vale()) return null; if (pend.length || !inteiro(e)) pend.push(e); }
     if (b.t === 'p') { if (!vazia() && resta() < linhaPx * 1.9) { avanca(); soltaPend(); } paragrafo(b.cls, b.A); }
     if (b.t === 'sub') { if (!vazia() && resta() < linhaPx * 4.5) avanca(); poe(el('sub', htmlAtomos(b.A), 'h3')); }
     if (b.t === 'ficha') { if (!vazia() && resta() < linhaPx * 7) avanca(); poe(el('ficha', htmlFicha(b.f, o))); }
@@ -222,6 +252,6 @@ async function paginaLivro(x, o, alvo, vale = () => true) {
     if (b.t === 'indice') { const m = new Map(); for (const [n, q] of b.jogadores) m.set(n, [...new Set([...(m.get(n) || []), paginaDo.get(q)])]); for (const [n, l] of [...m].sort((a, c) => a[0].localeCompare(c[0], 'pt-BR'))) paragrafo('ind', palavras(`${n}: ${l.join(', ')}`)); }
     paginaDo.set(ib, nf - 1 + (+o.numIni || 1));
   }
-  if (folha) despeja(); alvo.dataset.pronto = 1;
+  if (folha) despeja(); if (o.contra) nova('capa').innerHTML = htmlImagemCapa(o.contraFoto && { url: urlFoto(o.contraFoto), alt: 1 }) + contraLivro(o, M.W * 10, M.H * 10); alvo.dataset.pronto = 1;
   return { B, paginas: nf, total: alvo.childElementCount, caps: caps.map(([b, n]) => [b, n - 1 + (+o.numIni || 1)]), paginaDo };
 }

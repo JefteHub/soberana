@@ -23,6 +23,15 @@ const CURSOS = {
   filippovb: { passa: 1, lado: 1, base: 'e3-d4', so: { 'e3-d4': ['h6-g5', 'f6-g5', 'f6-e5', 'b6-c5'] }, linhas: 9 },
   kukuiev: { passa: 1, lado: -1, base: 'c3-d4 f6-g5 d4-c5 d6xb4 a3xc5 b6xd4 e3xc5', fixos: { 'c3-d4 f6-g5 d4-c5 d6xb4 a3xc5 b6xd4 e3xc5': 'g5-f4' }, linhas: 7, meta: 21, corte: .02 },
   napolitana: { passa: 1, lado: -1, base: 'c3-b4 f6-g5 g3-f4 g7-f6 b2-c3', linhas: 7 },
+  espanhola: { passa: 1, lado: 1, base: 'c3-b4 d6-e5 b4-a5', linhas: 7 },
+  belga: { passa: 1, lado: 1, base: 'c3-d4 f6-g5 g3-f4 g7-f6 d4-c5', linhas: 7 },
+  kaulen: { passa: 1, lado: 1, base: 'g3-f4 f6-e5 h2-g3', linhas: 7 },
+  esquerda: { passa: 1, lado: 1, base: 'c3-b4', so: { 'c3-b4': ['b6-a5', 'b6-c5'] }, linhas: 8 },
+  cruzpreta: { passa: 1, lado: -1, base: 'c3-d4 d6-e5 b2-c3 e7-d6', linhas: 7 },
+  kiev: { passa: 1, lado: -1, base: 'c3-d4 f6-g5 b2-c3 g5-h4 c3-b4 h6-g5', linhas: 6, meta: 16 },
+  leningrado: { passa: 1, lado: -1, base: 'c3-d4 f6-g5 b2-c3 g5-h4 c3-b4 b6-a5', linhas: 6, meta: 16 },
+  russapretas: { passa: 1, lado: -1, base: 'c3-d4 b6-a5', linhas: 7 },
+  pioneiropreto: { passa: 1, lado: -1, base: 'c3-b4 f6-e5 b4-a5 e5-f4', linhas: 6, meta: 14 },
 };
 const saida = path.resolve(process.argv[2]), quais = process.argv.slice(3);
 fs.mkdirSync(saida, { recursive: true });
@@ -91,8 +100,17 @@ async function monta(id, e) {
     const so = c.so?.[n.seq.join(' ')], F = freq(n.pos);
     let l = F.l.filter(([t]) => ls.includes(t) && (!so || so.includes(t)));
     const s = l.reduce((a, b) => a + b[1], 0);
-    if (s >= 12) return l.slice(0, 5).filter((x) => x[1] / s >= (c.corte || .05)).map(([t, k]) => [t, k / s]);
-    const a = await analisa(e, n.pos); return [[R.nota(R.acha(n.pos, a[0].pv[0])), 1]];
+    const a = await analisa(e, n.pos);
+    // Lance comum mas ruim não entra: a frequência ordena, a engine aprova. Os erros ficam só para os castigos.
+    if (s >= 12) {
+      const bons = [];
+      for (const [t, k] of l.slice(0, 5)) {
+        if (k / s < (c.corte || .05)) continue;
+        const r = await e.busca(R.aplica(n.pos, R.acha(n.pos, t)), 1, 1500), cp = r[0]?.cp ?? 0;
+        if (n.seq.length < 2 ? a[0].cp + cp < 70 : a[0].cp + cp < 50 && cp < 100) bons.push([t, k / s]);
+      }
+      if (bons.length) return bons;
+    } return [[R.nota(R.acha(n.pos, a[0].pv[0])), 1]];
   }
   const fila = [{ n: n0, p: 1 }]; let linhas = 0;
   while (fila.length && linhas < c.linhas) {

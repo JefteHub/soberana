@@ -57,7 +57,7 @@ async function carregaBusca() {
   await aosPoucos(texto.split('\n'), (l) => { if (l) { const x = lePartida(l); banco.push(x); b.idsL.add(x.c[0]); } });
   b.banco = banco;
   // Uma versão nova do programa pode trazer partidas que já tinham sido recebidas do Lidraughts.
-  b.minhas = guardadas.map((x) => lePartida(x.l)).filter((x) => !b.idsL.has(x.c[0]));
+  b.minhas = guardadas.map((x) => Object.assign(lePartida(x.l), x.t && { pdn: x.t })).filter((x) => !b.idsL.has(x.c[0]));
   for (const x of b.minhas) if (x.c[0][0] === 'L') b.idsL.add(x.c[0]);
   const vezes = new Map(); await aosPoucos([...b.banco, ...b.minhas], (x) => { for (const n of [x.c[1], x.c[2]]) vezes.set(n, (vezes.get(n) || 0) + 1); });
   b.nomes = new Set([...vezes.keys()].map((n) => n.toLowerCase()));
@@ -68,10 +68,12 @@ async function carregaBusca() {
 function juntaPartidas() {
   const b = S.b, daqui = [];
   for (const [i, g] of (dado('partidas') || []).entries()) try {
-    const l = linhaDe(g.t, 'M' + i); if (l) daqui.push(Object.assign(lePartida(l), { pdn: g.t, eu: g.eu }));
+    const l = linhaDe(g.t, 'M' + i); if (l) daqui.push(Object.assign(lePartida(comMeuNomeNaLinha(l)), { pdn: g.t, eu: g.eu }));
   } catch { /* partida de versão antiga */ }
-  b.todas = [...daqui, ...b.minhas, ...b.banco];
+  const tudo = [...daqui, ...b.minhas, ...b.banco], e = escondidas(), x = excluidas(), tem = (y) => y.ids.size || y.nomes.size;
+  b.completas = tem(x) ? tudo.filter((y) => !casaCom(x, y)) : tudo; b.todas = tem(e) ? b.completas.filter((y) => !casaCom(e, y)) : b.completas;
 }
+const comMeuNomeNaLinha = (l) => l.split('\t').map((x, i) => (i === 1 || i === 2 ? deMim(x) : x)).join('\t');
 // Texto PDN -> linha do banco. null quando não há lances ou algum não é possível.
 function linhaDe(t, id) {
   const c = Object.fromEntries([...t.matchAll(/\[(\w+)\s+"([^"]*)"\]/g)].map((x) => [x[1], x[2]])), fen = c.FEN || c.Fen || '';
@@ -86,7 +88,7 @@ function linhaDe(t, id) {
 }
 const dia = (d) => (d ? new Date(d * 1000).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '');
 const relogioCurto = (t) => { const [a, i] = t.split('+').map(Number); return t ? (a % 60 ? (a / 60).toFixed(1).replace('.', ',') : a / 60) + '+' + i : ''; };
-const pdnPartida = (x) => x.pdn || pdn(arvoreDe(x));
+const pdnPartida = (x) => (x.pdn ? comMeuNome(x.pdn) : pdn(arvoreDe(x)));
 function arvoreDe(x) {
   if (x.pdn) return lePdn(x.pdn);
   const c = x.c, a = c[11] ? arvore(Regras.deFen(c[11]), c[11]) : arvore(); let n = a.raiz;
@@ -160,10 +162,10 @@ function desenhaBusca(P) {
     ${grupo('pos', 'Posição e material', htmlFiltroPosicional(f).replace(/^<section class="material">/, '<div class="material inteira">').replace(/<\/section>$/, '</div>'))}
     ${grupo('cap', 'Capturas e damas', htmlCapturas(esc1, campo, faixa))}
     <datalist id="bu-nomes">${b.frequentes.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></form>
-    <div class="achados"><header><div id="bu-conta" role="status"></div><div class="ordena"><label for="bu-ordem">Ordem</label>${esc1('ordem', [['data', 'Data'], ['pontos', 'Pontos'], ['lances', 'Número de lances'], ['duracao', 'Duração']])}${esc1('sentido', [['desc', SENTIDO[f.ordem][0]], ['asc', SENTIDO[f.ordem][1]]])}<button data-acao="bu-poe" title="Pôr todas as partidas achadas numa base">Pôr na base</button><button data-acao="bu-importa">Importar PDN</button></div><div class="etiquetas" id="bu-etiquetas"></div></header><div id="bu-lista"></div></div></div>`;
+    <div class="achados"><header><div id="bu-conta" role="status"></div><div class="ordena"><label for="bu-ordem">Ordem</label>${esc1('ordem', [['data', 'Data'], ['pontos', 'Pontos'], ['lances', 'Número de lances'], ['duracao', 'Duração']])}${esc1('sentido', [['desc', SENTIDO[f.ordem][0]], ['asc', SENTIDO[f.ordem][1]]])}<button data-acao="bu-poe" title="Pôr todas as partidas achadas numa base">Pôr na base</button><button data-acao="bu-importa">Importar PDN</button><button data-acao="bu-exclui" title="Excluir ou esconder várias partidas de uma vez">Excluir…</button><button data-acao="bu-escondidas" id="bu-escondidas" hidden></button></div><div class="etiquetas" id="bu-etiquetas"></div></header><div id="bu-lista"></div></div></div>`;
   for (const d of $$('[data-grupo-busca]', P)) d.ontoggle = () => { if (d.open) b.abertos.add(d.dataset.grupoBusca); else b.abertos.delete(d.dataset.grupoBusca); };
   if (!b.achadas.length) procura();
-  listaBusca(); botaoLid(); marcaFiltros(); $('.achados').scrollTop = topo; $('.achados').onscroll = (e) => { b.topo = e.target.scrollTop; };
+  listaBusca(); botaoEscondidas(); botaoLid(); marcaFiltros(); $('.achados').scrollTop = topo; $('.achados').onscroll = (e) => { b.topo = e.target.scrollTop; };
 }
 function listaBusca() {
   if (esperandoBusca()) { $('#bu-lista').innerHTML = ''; return mostraPreparo('Preparando a busca…', 0); }
@@ -190,7 +192,71 @@ document.addEventListener('input', (e) => {
   clearTimeout(timerProcura); timerProcura = setTimeout(() => { if (S.aba !== 'busca') return; procura(); listaBusca(); $('.achados').scrollTop = 0; }, 180);
 });
 document.addEventListener('submit', (e) => { if (e.target.id === 'bu-form') e.preventDefault(); });
-const abreAchada = (x) => { if (x.eu) cfg.virado = x.eu === -1; else cfg.virado = false; const a = arvoreDe(x); a.atual = noDoMomento(x, a); abreAnalise(a); };
+// ---------- uma partida depois da outra ----------
+// A partida aberta da busca lembra a lista de onde veio. Anterior e Próxima trocam a partida na mesma aba.
+// seq: { l: partidas, i: a que está aberta, vira(x): tabuleiro virado?, abertas: o que a pessoa mudou em cada uma }.
+const mudouNaSequencia = (a) => !!(a.rev || a.resumo || pdn(a.arv) !== a.arv.seqTexto);
+function abreNaSequencia(q, i) {
+  const x = q.l[i]; if (!x) return;
+  const d = docs.l.find((y) => y.a?.arv.seq === q) || docs.l.find((y) => y.a?.arv.seq && !mudouNaSequencia(y.a));
+  if (d?.a.rev) return avisa('Espere a revisão desta partida terminar.');
+  if (d?.a.arv.seq === q && mudouNaSequencia(d.a)) q.abertas.set(q.x, d.a);
+  q.i = i; q.x = x; cfg.virado = q.vira(x); fechaListaSeq();
+  const pronta = q.abertas.get(x), a = pronta?.arv || arvoreDe(x);
+  if (cfg.guia === 'relatorio' && !pronta?.resumo) cfg.guia = 'analise'; // partida ainda sem revisão abre na análise
+  if (!pronta) { a.seq = q; a.seqTexto = pdn(a); a.atual = q.momento ? noDoMomento(x, a) : a.raiz; }
+  if (d) { d.a = pronta || { arv: a }; d.nome = ''; }
+  if (d && pronta) { S.a = d.a; docs.atual = d.id; S.tenta = S.edit = S.vivo = S.dica = null; S.aba = 'analisar'; dado('aba', S.aba); guardaAnalise(); pinta(); pensa(); } else abreAnalise(a);
+}
+const abreAchada = (x) => abreNaSequencia({ l: S.b.achadas, i: 0, abertas: new Map(), momento: true, volta: 'busca', vira: (y) => y.eu === -1 }, Math.max(0, S.b.achadas.indexOf(x)));
+const seqAberta = () => (S.aba === 'analisar' ? S.a.arv.seq : null);
+function passaSequencia(k) { const q = seqAberta(); if (q?.l[q.i + k]) abreNaSequencia(q, q.i + k); }
+const PLACAR = (x) => (x.c[5] === '' ? '–' : ['1–1', '2–0', '0–2'][x.c[5]]);
+function htmlSequencia(a) {
+  const q = a.seq; if (!q) return '';
+  const x = q.x, seta = (k, t, d, pode) => `<button class="seta-seq" data-acao="${k}" title="${t}" aria-label="${t}" ${pode ? '' : 'disabled'}>${IC(`<path d="${d}"/>`)}</button>`;
+  return `<div class="cartao sequencia">${seta('seq-volta', 'Partida anterior (Page Up)', 'M15 5l-7 7 7 7', q.i)}<button class="meio-seq" data-acao="seq-lista" title="Ver as partidas da lista" aria-haspopup="true"><b>${esc(x.c[1])} <span>${PLACAR(x)}</span> ${esc(x.c[2])}</b><small>${num(q.i + 1)} de ${num(q.l.length)}</small></button>${seta('seq-proxima', 'Próxima partida (Page Down)', 'M9 5l7 7-7 7', q.i < q.l.length - 1)}<button class="seta-seq" data-acao="seq-mais" title="Opções da partida" aria-label="Opções da partida">${IC('<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>')}</button></div>`;
+}
+// A lista de onde a partida veio, sem sair do tabuleiro.
+function fechaListaSeq() { $('#lista-seq')?.remove(); }
+function abreListaSeq() {
+  if ($('#lista-seq')) return fechaListaSeq();
+  const q = seqAberta(), r = $('.sequencia')?.getBoundingClientRect(); if (!q || !r) return;
+  const e = document.createElement('div'), de = Math.max(0, q.i - 60), ate = Math.min(q.l.length, q.i + 140); e.id = 'lista-seq';
+  e.style.cssText = `left:${r.left}px;top:${r.bottom + 4}px;width:${r.width}px;max-height:${innerHeight - r.bottom - 16}px`;
+  e.innerHTML = `<div class="rola-seq">${q.l.slice(de, ate).map((x, k) => `<button data-seq="${de + k}" ${de + k === q.i ? 'aria-current="true"' : ''}><small>${num(de + k + 1)}</small><span>${esc(x.c[1])} × ${esc(x.c[2])}</span><output>${PLACAR(x)}</output></button>`).join('')}</div><button class="volta-seq">${q.volta === 'ranking' ? 'Voltar à página do jogador' : 'Voltar à busca'}</button>`;
+  e.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; if (b.dataset.seq) abreNaSequencia(q, +b.dataset.seq); else { fechaListaSeq(); troca(q.volta); } };
+  document.body.append(e); const aqui = $('[aria-current]', e); if (aqui) { $('.rola-seq', e).scrollTop = aqui.offsetTop - 90; aqui.focus({ preventScroll: true }); }
+}
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#lista-seq, .meio-seq')) fechaListaSeq(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#lista-seq')) { e.stopPropagation(); fechaListaSeq(); } }, true);
+addEventListener('resize', fechaListaSeq);
+// A partida saiu da busca com o tabuleiro aberto: vai para a vizinha.
+function acertaSequencia() {
+  const q = seqAberta(); if (!q || !foraDaBusca(q.x)) return;
+  const antes = q.l.slice(0, q.i).filter((x) => !foraDaBusca(x)).length; q.l = q.l.filter((x) => !foraDaBusca(x));
+  if (q.l.length) return abreNaSequencia(q, Math.min(antes, q.l.length - 1));
+  delete S.a.arv.seq; troca(q.volta);
+}
+// Guarda a partida aberta na busca, com comentários e variantes.
+async function guardaNaBusca() {
+  const a = S.a.arv, c = a.cab; if (!a.raiz.filhos.length) return avisa('Jogue pelo menos um lance antes de guardar.');
+  await abreBancoLocal(); const bases = listaBases(), r = { '1-0': '2-0', '0-1': '0-2', '1/2-1/2': '1-1' }[c.Result] || c.Result || '';
+  const hoje = new Date(), data = c.Date || `${hoje.getFullYear()}.${String(hoje.getMonth() + 1).padStart(2, '0')}.${String(hoje.getDate()).padStart(2, '0')}`;
+  formulario('Guardar na busca', [['w', 'Brancas', 'texto', deMim(c.White) || ''], ['b', 'Pretas', 'texto', deMim(c.Black) || ''], ['res', 'Resultado', 'escolha', [['', 'Sem resultado'], ['2-0', 'Brancas venceram'], ['1-1', 'Empate'], ['0-2', 'Pretas venceram']], ['2-0', '1-1', '0-2'].includes(r) ? r : ''],
+    ...(bases.length ? [['base', 'Pôr também na base', 'escolha', [['', 'Nenhuma'], ...bases.map((x) => [x.id, x.nome])], '']] : [])], 'Guardar', (v) => {
+    const limpo = (t) => t.replace(/["\\]/g, "'"), cab = { ...c, White: limpo(v.w) || '?', Black: limpo(v.b) || '?', Date: data }; if (v.res) cab.Result = v.res; else delete cab.Result;
+    const l0 = linhaDe(pdn({ ...a, cab }), 'I' + novoId()); if (!l0) throw Error('Não consegui guardar esta partida.');
+    const nova = lePartida(l0), ja = S.b.minhas.find((x) => x.c[0][0] === 'I' && chaveIgual(x) === chaveIgual(nova)); if (ja) nova.c[0] = ja.c[0];
+    nova.pdn = pdn({ ...a, cab }); a.cab = cab;
+    bancoLocal.guarda('partidas', { id: nova.c[0], l: nova.c.join('\t'), t: nova.pdn }).then(() => {
+      S.b.minhas = [nova, ...S.b.minhas.filter((x) => x !== ja)]; for (const n of [nova.b, nova.p]) S.b.nomes.add(n);
+      juntaPartidas(); S.b.velha = true; explorador.cache.clear();
+      const b = v.base && baseDe(v.base); if (b) poeNaBase(b, [nova]);
+      guardaAnalise(); pinta(); avisa(ja ? 'Partida atualizada na busca.' : 'Partida guardada na busca.');
+    }).catch(() => avisa('Não foi possível guardar a partida.'));
+  });
+}
 async function importaPartidas(t) {
   const b = S.b, novas = [], ja = new Set(b.minhas.map((x) => x.c[12] + x.c[1] + x.c[2] + x.c[9])); let ruins = 0, rep = 0;
   for (const x of dividePdn(t)) {
@@ -201,12 +267,11 @@ async function importaPartidas(t) {
   if (novas.length) { await bancoLocal.guarda('partidas', ...novas.map((x) => ({ id: x.c[0], l: x.c.join('\t') }))); b.minhas.unshift(...novas); juntaPartidas(); b.f = naBase ? { ...VAZIA, base: naBase.id } : { ...VAZIA, fonte: 'I' }; procura(); if (S.aba === 'busca') desenhaBusca($('#pagina')); }
   avisa([novas.length === 1 ? '1 partida importada' : num(novas.length) + ' partidas importadas', rep && `${num(rep)} repetidas`, ruins && `${num(ruins)} que não consegui ler`].filter(Boolean).join(', ') + '.');
 }
-function menuJogada(x, px, py) {
-  const id = x.c[0];
-  const naBase = S.b.f.base && baseDe(S.b.f.base);
-  abreMenu(px, py, [['Abrir na análise', () => abreAchada(x)], ['Adicionar a um estudo', () => guardaEmEstudo(arvoreDe(x))], ['Adicionar a uma base', () => menuPoeEmBase([x], px, py)], naBase && [`Tirar de ${naBase.nome}`, () => { tiraDaBase(naBase, [x]); redesenhaBusca(); }], ['Copiar PDN', async () => { await navigator.clipboard.writeText(pdnPartida(x)); avisa('PDN copiado.'); }],
+function menuJogada(x, px, py, aberta = false) {
+  const id = x.c[0], naBase = S.b.f.base && baseDe(S.b.f.base);
+  abreMenu(px, py, [!aberta && ['Abrir na análise', () => abreAchada(x)], ['Adicionar a um estudo', () => guardaEmEstudo(arvoreDe(x))], ['Adicionar a uma base', () => menuPoeEmBase([x], px, py)], naBase && [`Tirar de ${naBase.nome}`, () => { tiraDaBase(naBase, [x]); redesenhaBusca(); }], ['Copiar PDN', async () => { await navigator.clipboard.writeText(pdnPartida(x)); avisa('PDN copiado.'); }],
     id[0] === 'L' && ['Ver no Lidraughts', () => motor.invoke('abre_jogo', { id: id.slice(1) })],
-    id[0] === 'I' && ['Excluir partida', async () => { await bancoLocal.apaga('partidas', id); S.b.minhas = S.b.minhas.filter((y) => y !== x); juntaPartidas(); procura(); listaBusca(); }, 'Excluir mesmo?']]);
+    ['Esconder ou excluir…', () => tiraDaBusca(x)]]);
 }
 // Traz para a busca as partidas do jogador digitado.
 const lidBusca = { nome: '', n: 0 };
@@ -233,6 +298,7 @@ function botaoLid() {
 async function buscaNoLid() {
   if (lidBusca.nome) return lid.para();
   const nome = S.b.f.j1.trim(); if (!lid.valido(nome)) return;
+  if (escondidas().nomes.has(nome.toLowerCase()) || excluidas().nomes.has(nome.toLowerCase())) return avisa(`${nome} está fora da busca. Traga de volta em Fora da busca.`);
   const filtro = filtroOnline(S.b.f);
   Object.assign(lidBusca, { nome, n: 0 }); botaoLid();
   const renova = () => { if (S.aba !== 'busca' || !$('#bu-lista')) return; S.b.velha = false; const t = $('.achados').scrollTop, m = S.b.mostra; procura(); S.b.mostra = m; listaBusca(); $('.achados').scrollTop = t; };
@@ -264,7 +330,7 @@ function sugereLid(campo) {
 }
 const ACAO_BUSCA = {
   'bu-lid': buscaNoLid,
-  'bu-bases'() { painelBases(); },
+  'bu-bases'() { painelBases(); }, 'bu-exclui'() { painelLimpa(); }, 'bu-escondidas'() { painelEscondidas(); }, 'seq-volta'() { passaSequencia(-1); }, 'seq-proxima'() { passaSequencia(1); }, 'seq-lista': abreListaSeq, 'seq-mais'(t) { const r = (t || $('[data-acao=seq-mais]')).getBoundingClientRect(); menuJogada(seqAberta().x, r.right - 220, r.bottom + 4, true); }, 'guarda-busca': guardaNaBusca,
   'bu-poe'(t) { if (!S.b.achadas.length) return avisa('Nenhuma partida achada para pôr na base.'); const r = (t || $('[data-acao=bu-poe]')).getBoundingClientRect(); menuPoeEmBase(S.b.achadas, r.left, r.bottom); },
   'bu-abre'() { paginaBusca($('#pagina')); }, 'bu-mais'() { S.b.mostra += 50; listaBusca(); },
   'bu-limpa'() { S.b.f = { ...VAZIA }; S.b.topo = 0; procura(); desenhaBusca($('#pagina')); },

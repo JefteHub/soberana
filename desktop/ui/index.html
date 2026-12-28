@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="treinador.css">
 <link rel="stylesheet" href="sosia.css">
 <link rel="stylesheet" href="editora.css">
+<link rel="stylesheet" href="torneio.css">
 </head>
 <body class="iniciando">
 <header id="barra-menu" role="menubar" aria-label="Menu"></header>
@@ -30,6 +31,7 @@
   <button role="tab" data-aba="busca" title="Busca avançada" aria-label="Busca avançada"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 11h7M4 16h5"/><g class="lente"><circle cx="15.5" cy="14.5" r="4"/><path d="M18.5 17.5L21 20"/></g></svg></button>
   <button role="tab" data-aba="perfil" title="Perfil de jogo" aria-label="Perfil de jogo"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2 20v-2a7 6 0 0 1 11-5"/><path class="barra-ic" pathLength="1" d="M14 20v-3"/><path class="barra-ic" pathLength="1" d="M18 20v-6"/><path class="barra-ic" pathLength="1" d="M22 20v-9"/></svg></button>
   <button role="tab" data-aba="ranking" title="Ranking mundial" aria-label="Ranking mundial"><svg class="ic" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.5H4c0 3.5 1 5 3.5 5.5M17 5.5h3c0 3.5-1 5-3.5 5.5M12 14v4M8 20.5h8"/></svg></button>
+  <button role="tab" data-aba="torneios" title="Torneios" aria-label="Torneios"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="3"/><path class="risco" pathLength="1" d="M2.500 20.500V15H9v-3.500h6V17h6.500v3.500z"/></svg></button>
   <span class="vao"></span>
   <button role="tab" data-aba="sobre" title="Informações" aria-label="Informações"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path class="pingo" d="M12 7.5v.2"/></svg></button>
   <button id="abre-ajustes" title="Ajustes" aria-label="Ajustes"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle class="botao-a" cx="16" cy="7" r="2.6"/><circle class="botao-b" cx="8" cy="17" r="2.6"/></svg></button>
@@ -136,7 +138,8 @@
       <div id="base-baixa" hidden></div>
       <div class="aj-estado" role="status"><strong id="base-estado"></strong><p id="base-aviso"></p></div>
     </section>
-    <section id="aj-s-sistema"><h3>Programa</h3><p class="aj-sub">Versões novas e primeira configuração</p>
+    <section id="aj-s-sistema"><h3>Programa</h3><p class="aj-sub">Seu nome, versões novas e primeira configuração</p>
+      <div class="aj-linha"><div><strong>Seu nome</strong><small>Aparece no lugar de "Você" nas partidas, na busca e nos arquivos salvos.</small></div><input id="aj-nome" type="text" maxlength="40" placeholder="Você" autocomplete="off" spellcheck="false"></div>
       <div class="aj-linha"><div><strong>Atualizações</strong><small>Buscar e instalar versões novas da Soberana.</small></div><button type="button" id="abre-atualizacoes">Abrir</button></div>
       <div class="aj-linha"><div><strong>Confirmar antes de fechar</strong><small>Pergunta antes de sair do programa.</small></div><input id="aj-sair" type="checkbox" role="switch"></div>
       <div class="aj-linha"><div><strong>Tela de boas-vindas</strong><small>Escolher de novo o tabuleiro e o nível.</small></div><button type="submit" value="boas">Abrir</button></div>
@@ -231,12 +234,14 @@
 <script src="atualizacoes.js"></script>
 <script src="base.js"></script>
 <script src="sobre.js"></script>
-<script src="explorador.js"></script>
+<script src="posicoes_conta.js"></script><script src="posicoes.js"></script><script src="explorador.js"></script>
 <script src="finais.js"></script>
 <script src="abas.js"></script>
 <script src="dxp.js"></script>
-<script src="editora.js"></script><script src="editora_word.js"></script><script src="editora_tela.js"></script>
+<script src="editora.js"></script><script src="editora_word.js"></script><script src="editora_tela.js"></script><script src="editora_escreve.js"></script>
 <script src="sosia_conta.js"></script><script src="sosia.js"></script>
+<script src="autojogo.js"></script>
+<script src="torneio_regras.js"></script><script src="torneio.js"></script><script src="torneio_desenhos.js"></script><script src="torneio_tela.js"></script>
 <script src="app.js"></script><script src="treinador.js"></script>
 <script src="fechar.js"></script><script src="reacao.js"></script>
 </body>

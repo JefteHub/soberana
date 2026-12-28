@@ -6,7 +6,7 @@ with abre(1366, 900, inicio="localStorage.setItem('sob.boas','true');localStorag
     g.evaluate("troca('busca')"); g.wait_for_selector('#bu-form')
     def filtra(**k):
         g.evaluate("k=>{S.b.f={...VAZIA,...k};procura();desenhaBusca($('#pagina'))}", k); g.wait_for_function("!S.b.capFalta && $('#bu-conta h2')"); return g.evaluate("S.b.achadas.length")
-    ab = 'Russa'; tudo = filtra(abertura=ab)
+    ab = max(g.evaluate("aberturasEmOrdem().slice(0,12).map(([n])=>n)"), key=lambda n: filtra(abertura=n)); tudo = filtra(abertura=ab)
     r = [tudo] + [filtra(abertura=ab, cn='4', ct=t) for t in ('1', '2', '3', 'p')] + [filtra(abertura=ab, cn='4', ct='2', cs='1')]; print(ab, r)
     assert r[1] <= r[2] <= r[3] <= r[4] <= tudo and r[5] <= r[2]
     print('dama', filtra(abertura=ab, dm='15'), 'fim', filtra(abertura=ab, pf2='4'))

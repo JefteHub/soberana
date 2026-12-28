@@ -57,7 +57,7 @@ function registraTempo(j) {
 }
 function comandoTempo(j) {
   const r = j.relogio;
-  if (!r) return 'movetime ' + cfg.tempoJogo * 1000;
+  if (!r) return 'movetime ' + (j.segundos || cfg.tempoJogo) * 1000; // no torneio, o tempo é o dele
   return `wtime ${restante(j,1)} btime ${restante(j,-1)} winc ${r.inc} binc ${r.inc}`;
 }
 addEventListener('load', () => setInterval(atualizaTempo, 100)); // app.js ainda não existe quando este arquivo carrega

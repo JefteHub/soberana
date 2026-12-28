@@ -36,6 +36,19 @@ RESPONDE = """async()=>{const E=await sosias.conta(S.j.sosia.id),n=S.j.ponta,ls=
 with abre(1280, 800, CFG) as (g, erros):
     j = g.evaluate; g.set_default_timeout(30000)
     j("baseFinais.oferece=()=>{};novidades.inicio=()=>{};document.querySelectorAll('dialog[open]').forEach(d=>d.close())"); g.wait_for_timeout(1200)
+    # torneio de lendas pela metade, com resultados sorteados só para a foto
+    sim = "(ate)=>{let k=0,s=5;for(let v;k<ate&&(v=TR.proximo(Torneios.ver));k++){s=(s*1103515245+12345)%2147483648;const z=s/2147483648;TR.anota(Torneios.ver,v.c,v.i,z<.45?0:z<.74?1:-1)}pinta()}"
+    j("troca('torneios');0"); g.wait_for_selector('.tn-modelos'); g.wait_for_timeout(1500); foto(g, 'torneios', 52, 30, 1228)
+    g.click('[data-tn-modelo="0"]'); g.click('[data-tn=cria]'); g.evaluate(sim, 9); g.wait_for_timeout(1200); foto(g, 'chave', 52, 30, 1228)
+    j("""(()=>{Torneios.ver=null;const o=Torneios.novo({nome:'Final',jogosPor:2,ritmo:{seg:1}});cfg.autoRitmo='r';for(const n of ['Alexander Shvartsman','Vasily Sokov'])o.jog.push({...fichaMestre(sosias.mestres.find(m=>m.nome===n),o),nivel:6});Torneios.comeca(o);pinta()})()""")
+    g.click('[data-tn=liga]'); g.click('#tn-vivo [data-tn=assiste]'); g.wait_for_function("caminho(S.t.ponta).length>16", timeout=90000); g.click('.tn-comando [data-tn=para]'); g.wait_for_timeout(700); foto(g, 'mesa', 0, 62, 1280); g.click('.tn-mesa [data-tn=sai]')
+    # cursos de abertura
+    j("troca('aberturas');0"); g.wait_for_selector('.curso-ab'); g.mouse.move(700, 8); g.wait_for_timeout(900); foto(g, 'cursos', 52, 30, 1228)
+    # posição em qualquer ordem
+    j("troca('analisar');baseFinais.oferece=()=>{};0"); j("(()=>{let n=S.a.arv.raiz;for(const t of 'c3-d4 d6-c5 b2-c3 f6-g5'.split(' '))n=joga(n,Regras.acha(n.pos,t));S.a.arv.atual=n;pinta()})()"); g.click('#painel [role=tab]:has-text("Partidas")'); g.wait_for_timeout(14000); foto(g, 'posicao', 52, 30, 1228)
+    # folha de escrever
+    j("(" + ESTUDO + ")()"); g.wait_for_timeout(500); j("abreEditora?.(S.e.est||S.e.lista.at(-1));0") if j("typeof abreEditora==='function'") else None; g.wait_for_timeout(3500); foto(g, 'escrever', 0, 0, 1280)
+    if '--antigas' not in sys.argv and '--todas' not in sys.argv: assert not erros, erros; sys.exit()
     # ranking, página do jogador e estilos
     j("troca('ranking');0"); g.wait_for_selector('#rk-lista button'); g.select_option('#rk-pais', 'Brasil'); g.wait_for_timeout(300); foto(g, 'ranking', 52, 30, 1228)
     g.select_option('#rk-pais', ''); g.fill('#rk-busca', 'dosca'); g.click('[data-rk]'); g.wait_for_selector('[data-rk-jogo]', timeout=30000); g.mouse.move(700, 8); g.wait_for_timeout(6000); foto(g, 'jogador', 52, 30, 1228)

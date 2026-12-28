@@ -27,10 +27,25 @@ INICIO = """localStorage.setItem('sob.boas','true');localStorage.setItem('sob.cf
 with abre(1500, 900, inicio=INICIO) as (g, erros):
     g.set_default_timeout(9000); g.wait_for_function('motor.ligado'); g.evaluate("novidades.mostra=async()=>{}"); g.wait_for_timeout(300)
     g.evaluate("$('#nova-versao').open&&$('#nova-versao').close()")
-    g.evaluate(MONTA); g.wait_for_timeout(300); g.screenshot(path=F / 'estudo.png'); g.click('.cab-estudo [data-acao=es-livro]')
+    g.evaluate(MONTA); g.wait_for_timeout(300); g.screenshot(path=F / 'estudo.png'); g.click('.cab-estudo [data-acao=es-livro]'); g.click('[data-ed-modo=visual]')
     pronto = "ED.R && $('#ed-rolo .prensa')?.dataset.pronto && /página/.test($('#ed-info').textContent) && !/Mont/.test($('#ed-info').textContent)"
     try: g.wait_for_function(pronto, timeout=9000)
     except Exception: print(g.evaluate("[$('#ed-info').textContent,!!ED.R,$('#ed-rolo .prensa')?.dataset.pronto,$('#ed-palco').children.length].join()"), erros); g.screenshot(path=F / 'erro.png'); raise SystemExit(1)
+    # capas: posição-chave de cada abertura, imagem própria, foto na página toda e contracapa. Só isto: teste_editora.py capas
+    if not so or 'capas' in so:
+        def capa(nome, **o):
+            g.evaluate("o=>{Object.assign(ED.o,o);pintaOpcoes();ED.R=null;mudaLivro(true)}", o); g.wait_for_function(pronto); g.evaluate("$('#ed-palco').scrollTop=0"); g.screenshot(path=F / f'capa-{nome}.png')
+        assert g.evaluate("ABERTURAS.every(a=>posDeTexto(a[1]))"); assert g.evaluate("Regras.fen(posDeTexto('1. c3-d4 f6-g5 2. b2-c3'))===Regras.fen(posDeTexto('c3-d4 f6-g5 b2-c3'))&&posDeTexto('c3-c4')===null&&!!posDeTexto('W:W21,22:B5,12')")
+        g.select_option('[data-ed=capaPos]', 'ab'); g.wait_for_selector('.galeria-chave'); g.screenshot(path=F / 'galeria.png'); g.fill('.galeria-chave input', 'diatchkov'); g.wait_for_timeout(100); assert g.locator('[data-seq-chave]:visible').count() >= 1; g.screenshot(path=F / 'galeria-busca.png')
+        ED = g.locator('[data-seq-chave]:visible').first; seq = ED.get_attribute('data-seq-chave'); ED.click(); g.wait_for_function("!$('#form').open"); assert g.evaluate("s=>ED.o.capaAb===s&&Regras.fen(posCapa(ED.x,ED.o))===Regras.fen(posDeTexto(s))", seq); assert 'Diatchkov' in g.inner_text('[data-ed-galeria]')
+        capa('abertura'); capa('grande', capaTit=150, capaTam=130, capaVira=True, capa='bloco'); capa('faixa', capa='faixa', capaTit=100, capaTam=80, capaLetra='#f2c94c')
+        arte = base64.b64decode(g.evaluate("(()=>{const c=document.createElement('canvas');c.width=700;c.height=1000;const x=c.getContext('2d');x.fillStyle='#274';x.fillRect(0,0,700,1000);x.fillStyle='#fc5';x.beginPath();x.arc(350,400,220,0,7);x.fill();return c.toDataURL('image/png').split(',')[1]})()"))
+        capa('propria0', capa='propria'); g.set_input_files('[data-ed-foto=foto]', {'name': 'arte.png', 'mimeType': 'image/png', 'buffer': arte}); g.wait_for_function("!!ED.o.foto"); capa('propria'); assert not g.locator('.folha.capa text').count(), 'a capa pronta não recebe texto'
+        capa('foto-toda', capa='foto', fotoAlt='toda', fotoTab=True); capa('contra', contra=True, contraTexto='Um livro para quem quer entender o porquê de cada lance.\n\nPartidas comentadas, exercícios e as aberturas que todo jogador precisa conhecer.')
+        n = g.evaluate("ED.R.total"); assert g.evaluate("$('#ed-rolo .prensa').lastElementChild.matches('.capa')"); g.locator('#ed-rolo .folha').nth(n - 1).screenshot(path=F / 'capa-verso.png')
+        d = base64.b64decode(g.evaluate("livroWord(ED.x,ED.o,ED.R).then(base64De)")); z = zipfile.ZipFile(io.BytesIO(d)); assert z.testzip() is None; md.parseString(z.read('word/document.xml')); im = [k for k in z.namelist() if 'media' in k]; (F / 'word-capa.png').write_bytes(z.read(im[0]))
+        g.evaluate("abreEditora(ED.x)") if g.evaluate("$('#editora').close(),true") else None; g.click('[data-ed-modo=visual]'); g.wait_for_function(pronto); assert g.evaluate("ED.o.contra&&ED.o.fotoAlt==='toda'&&!!ED.o.foto"), 'as escolhas ficam no estudo'
+        g.evaluate("Object.assign(ED.o,{contra:false,foto:'',fotoTab:false,capaPos:'',capaLetra:'',capaTam:100,capa:'moldura'});pintaOpcoes()"); so = [x for x in so if x != 'capas'] or (['classico'] if 'capas' in so else so)
     for m in so or ['classico', 'revista', 'moderno', 'soberana', 'caderno']:
         g.evaluate("ED.R=null"); g.click(f'[data-ed-modelo={m}]')
         try: g.wait_for_function(pronto)

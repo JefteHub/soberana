@@ -28,24 +28,10 @@ function preparaMaterial() {
   })();
 }
 function preparaPosicao(fen) {
-  const b = S.b, alvo = Regras.deFen(fen), k = Regras.fen(alvo), n = pecas(alvo), meu = b.pos = { fen, ids: null };
-  (async () => {
-    const ids = new Set();
-    for (let i = 0; i < b.todas.length; i++) {
-      if (b.pos !== meu) return;
-      const x = b.todas[i];
-      let pos = x.c[11] ? Regras.deFen(x.c[11]) : Regras.inicial();
-      for (let j = 0; pos && pecas(pos) >= n; j++) {
-        if (pecas(pos) === n && pos.vez === alvo.vez && Regras.fen(pos) === k) { ids.add(x); break; }
-        const ch = x.c[12][j]; if (!ch) break;
-        const m = Regras.lances(pos)[ch.charCodeAt(0) - 40]; if (!m) break;
-        pos = Regras.aplica(pos, m);
-      }
-      if (i % 1500 === 1499) { mostraPreparo('Procurando a posição…', i / b.todas.length); await espera(0); }
-    }
-    if (b.pos !== meu) return;
-    meu.ids = ids; if (S.aba === 'busca') { procura(); listaBusca(); }
-  })();
+  const b = S.b, alvo = Regras.deFen(fen), meu = b.pos = { fen, ids: null };
+  if (!posicoes.pronto()) setTimeout(() => { const e = $('#bu-conta'); if (!meu.ids && b.pos === meu && S.aba === 'busca' && e) e.innerHTML = '<h2>Procurando a posição…</h2><progress aria-label="Procurando a posição"></progress>'; }, 0);
+  const vai = async () => { while (!posicoes.pronto()) await posicoes.prepara(); if (b.pos !== meu) return; meu.ids = new Set(posicoes.acha(alvo).map(([x]) => x)); if (S.aba === 'busca') { procura(); listaBusca(); } };
+  vai().catch((e) => avisa(String(e.message || e)));
 }
 // Chamado por procura(): devolve o teste extra, ou null quando nenhum desses filtros está ligado.
 function filtroPosicional(f) {

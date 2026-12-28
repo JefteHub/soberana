@@ -14,10 +14,10 @@ async function fazZip(arquivos) {
   const tam = indice.reduce((a, b) => a + (b.byteLength ?? b.length), 0), f = new DataView(new ArrayBuffer(22)); f.setUint32(0, 0x06054b50, true); f.setUint16(8, arquivos.length, true); f.setUint16(10, arquivos.length, true); f.setUint32(12, tam, true); f.setUint32(16, pos, true);
   return new Blob([...partes, ...indice, f.buffer]);
 }
-async function pngDoSvg(svg, w, h, foto = '') {
+async function pngDoSvg(svg, w, h, foto = null) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), poe = async (url) => { const i = new Image(); i.src = url; await i.decode(); return i; };
   x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
-  if (foto) { const i = await poe(foto), H = h * .65, k = Math.max(w / i.naturalWidth, H / i.naturalHeight), a = w / k, b = H / k; x.drawImage(i, (i.naturalWidth - a) / 2, (i.naturalHeight - b) / 2, a, b, 0, 0, w, H); }
+  if (foto) { const i = await poe(foto.url), H = h * foto.alt, k = Math[foto.inteira ? 'min' : 'max'](w / i.naturalWidth, H / i.naturalHeight), a = i.naturalWidth * k, b = i.naturalHeight * k; if (foto.fundo) { x.fillStyle = foto.fundo; x.fillRect(0, 0, w, H); } x.save(); x.beginPath(); x.rect(0, 0, w, H); x.clip(); x.drawImage(i, (w - a) / 2, (H - b) / 2, a, b); x.restore(); }
   const u = URL.createObjectURL(new Blob([svg.replace('<svg ', `<svg width="${w}" height="${h}" `)], { type: 'image/svg+xml' }));
   try { x.drawImage(await poe(u), 0, 0, w, h); } finally { URL.revokeObjectURL(u); }
   return new Uint8Array(await (await new Promise((ok) => c.toBlob(ok, 'image/png'))).arrayBuffer());
@@ -40,7 +40,7 @@ async function livroWord(x, o, R, avanca = () => {}) {
   let primeira = true;
   const secao = (tipo, col, texto) => { const inicio = primeira; primeira = false; return `<w:sectPr>${texto ? '<w:headerReference w:type="default" r:id="cab1"/><w:headerReference w:type="even" r:id="cab2"/><w:footerReference w:type="default" r:id="pe1"/><w:footerReference w:type="even" r:id="pe2"/>' : '<w:headerReference w:type="default" r:id="vazio"/><w:headerReference w:type="even" r:id="vazio"/><w:footerReference w:type="default" r:id="vaziope"/><w:footerReference w:type="even" r:id="vaziope"/>'}<w:type w:val="${tipo}"/><w:pgSz w:w="${tw(M.W)}" w:h="${tw(M.H)}"/><w:pgMar w:top="${tw(M.topo)}" w:right="${tw(M.fora)}" w:bottom="${tw(M.pe)}" w:left="${tw(M.dentro)}" w:header="${tw(M.topo * .5)}" w:footer="${tw(M.pe * .42)}" w:gutter="0"/>${inicio ? `<w:pgNumType w:start="${Math.max(0, (+o.numIni || 1) - (o.capa === 'nao' ? 0 : 1))}"/>` : ''}<w:cols w:num="${col}" w:space="${tw(o.vao)}"${o.fio && col > 1 ? ' w:sep="1"' : ''}/></w:sectPr>`; };
   const quebra = (s) => S.push(`<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>${s}</w:pPr></w:p>`), pagina = '<w:r><w:br w:type="page"/></w:r>';
-  if (o.capa !== 'nao') { const w = Math.round(M.W * 7), h = Math.round(M.H * 7); S.push(`<w:p><w:pPr>${secao('nextPage', 1, false)}</w:pPr>${imagem(await pngDoSvg(capaLivro(x, o, M.W * 10, M.H * 10), w, h, o.capa === 'foto' && o.foto ? urlFoto(o.foto) : ''), M.W, M.H, true)}</w:p>`); }
+  if (o.capa !== 'nao') { const w = Math.round(M.W * 7), h = Math.round(M.H * 7); S.push(`<w:p><w:pPr>${secao('nextPage', 1, false)}</w:pPr>${imagem(await pngDoSvg(capaLivro(x, o, M.W * 10, M.H * 10), w, h, imagemCapa(o)), M.W, M.H, true)}</w:p>`); }
   let frente = false;
   if (o.rosto) { S.push(P('Autor', run(o.autor)), P('Title', run(o.titulo)), P('Subtitle', run(o.sub)), P('Autor', run(o.ano))); frente = true; }
   if (o.ded) { S.push(P('Dedicatoria', o.ded.split('\n').map((t, i) => (i ? '<w:r><w:br/></w:r>' : frente ? pagina : '') + run(t, '<w:i/>')).join(''))); frente = true; }
@@ -52,23 +52,27 @@ async function livroWord(x, o, R, avanca = () => {}) {
   const col = +o.col, dias = R.B.filter((b) => b.t === 'dia' || b.t === 'ex').length || 1; let feitos = 0, abertoEm2 = false, corpo = false;
   for (const [ib, b] of R.B.entries()) {
     if (b.t === 'cap') {
-      const nova = !corpo || o.capNova || b.nova || b.solo, m = marca++;
+      const nova = !corpo || (o.capNova && !b.junto) || b.nova || b.solo, m = marca++;
       if (nova && col > 1) { if (abertoEm2) quebra(secao('continuous', col, true)); abertoEm2 = true; }
       S.push(P('Heading1', `<w:bookmarkStart w:id="${m}" w:name="cap${m}"/>${b.num ? run(b.num + '  ', `<w:color w:val="${cor}"/>`) : ''}${run(b.nome)}<w:bookmarkEnd w:id="${m}"/>`, nova && corpo && col < 2 ? '<w:pageBreakBefore/>' : ''));
       if (nova && col > 1) quebra(secao('nextPage', 1, true)); corpo = true;
     }
-    if (b.t === 'p') S.push(P({ com: 'BodyText', aviso: 'Aviso', var: 'Variante', sol: 'Solucao' }[b.cls.split(' ')[0]] || 'Lances', runs(b.A)));
+    if (b.t === 'p') S.push(P({ com: 'BodyText', li: 'BodyText', cita: 'BodyText', centro: 'BodyText', aviso: 'Aviso', var: 'Variante', sol: 'Solucao' }[b.cls.split(' ')[0]] || 'Lances', runs(b.A), { li: '<w:ind w:left="400" w:hanging="200"/>', cita: '<w:ind w:left="560" w:right="560"/>', centro: '<w:jc w:val="center"/>' }[b.cls] || ''));
+    if (b.t === 'pag') S.push(P('BodyText', pagina));
+    if (b.t === 'img') { const i = new Image(); i.src = b.url; await i.decode(); const w = Math.min(1400, i.naturalWidth), h = Math.round(w * i.naturalHeight / i.naturalWidth), k = Math.min(1, (M.H - M.topo - M.pe) * .85 / (larg * b.larg / 100 * h / w)), L = larg * b.larg / 100 * k; S.push(P('Diagrama', imagem(await pngDoSvg('<svg xmlns="http://www.w3.org/2000/svg"/>'.replace('<svg ', '<svg viewBox="0 0 1 1" '), w, h, { url: b.url, alt: 1 }), L, L * h / w), b.legenda ? '<w:keepNext/>' : '')); if (b.legenda) S.push(P('Caption', run(b.legenda))); }
     if (b.t === 'sub') S.push(P('Heading2', runs(b.A)));
     if (b.t === 'ficha') { const f = b.f; S.push(P('Ficha', run('○ ' + f.brancas) + (f.elo[0] ? run(' ' + f.elo[0], '<w:b w:val="0"/>') : '') + run('  ×  ', '<w:b w:val="0"/>') + run('● ' + f.pretas) + (f.elo[1] ? run(' ' + f.elo[1], '<w:b w:val="0"/>') : ''))); const l = [f.onde, f.ab && 'Abertura: ' + f.ab, f.quem && 'Comentários: ' + f.quem].filter(Boolean).join('. '); if (l) S.push(P('FichaDados', run(l))); }
     if (b.t === 'dia' || b.t === 'ex') {
       if (b.t === 'ex') S.push(P('Exercicio', run(`${b.n}. `, '<w:b/>') + run(b.nome ? b.nome + '. ' : '', '<w:b/>') + run(b.pos.vez === 1 ? 'Brancas jogam' : 'Pretas jogam')));
-      const svg = diagramaLivro(b.pos, o, b), [, , w, h] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number), L = larg * o.diaTam / 100, png = await pngDoSvg(svg, 900, Math.round(900 * h / w));
+      const svg = diagramaLivro(b.pos, o, b), [, , w, h] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number), L = larg * (b.larg || o.diaTam) / 100, png = await pngDoSvg(svg, 900, Math.round(900 * h / w));
       S.push(P('Diagrama', imagem(png, L, L * h / w), b.legenda || b.t === 'ex' ? '<w:keepNext/>' : '')); if (b.legenda) S.push(P('Caption', run(b.legenda)));
       if (b.t === 'ex') for (let i = 0; i < b.linhas; i++) S.push(P('Resposta', '<w:r><w:tab/></w:r>', i < b.linhas - 1 ? '<w:keepNext/>' : '')); avanca(++feitos / dias);
     }
     if (b.t === 'indice') { const m = new Map(); for (const [n, q] of b.jogadores) m.set(n, [...new Set([...(m.get(n) || []), R.paginaDo.get(q)])]); for (const [n, l] of [...m].sort((a, c) => a[0].localeCompare(c[0], 'pt-BR'))) S.push(P('BodyText', run(`${n}: ${l.join(', ')}`))); }
   }
-  const fim = secao(col > 1 ? 'continuous' : 'nextPage', col, true), NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"', H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  let fim = secao(col > 1 ? 'continuous' : 'nextPage', col, true);
+  if (o.contra) { quebra(fim); const w = Math.round(M.W * 7), h = Math.round(M.H * 7); S.push(`<w:p>${imagem(await pngDoSvg(contraLivro(o, M.W * 10, M.H * 10), w, h, o.contraFoto ? { url: urlFoto(o.contraFoto), alt: 1 } : null), M.W, M.H, true)}</w:p>`); fim = secao('nextPage', 1, false); }
+  const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"', H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   const est = (id, nome, base, p, r) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${nome}"/>${base ? `<w:basedOn w:val="${base}"/>` : ''}<w:qFormat/><w:pPr>${p}</w:pPr><w:rPr>${r}</w:rPr></w:style>`;
   const fT = `<w:rFonts w:ascii="${xml(T)}" w:hAnsi="${xml(T)}" w:cs="${xml(T)}"/>`, tam = (v) => `<w:sz w:val="${pt2(v)}"/><w:szCs w:val="${pt2(v)}"/>`, just = o.just ? '<w:jc w:val="both"/>' : '', centro = '<w:jc w:val="center"/>', esp = (a, d, l = '') => `<w:spacing w:before="${a * 20}" w:after="${d * 20}"${l}/>`, C = o.corpo, corrido = o.com === 'corrido';
   const estilos = H + `<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${xml(o.fonte)}" w:hAnsi="${xml(o.fonte)}" w:cs="${xml(o.fonte)}"/>${tam(C)}<w:lang w:val="pt-BR"/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:pPr><w:spacing w:line="${Math.round(o.entre * 210)}" w:lineRule="auto"/></w:pPr></w:style>` + [

@@ -1,45 +1,35 @@
 {
-  "versao": "0.9.3",
+  "versao": "0.9.4",
   "itens": [
     {
-      "img": "ranking.webp",
-      "titulo": "Ranking mundial das damas de 64 casas",
-      "texto": "A lista oficial da federação internacional está no programa. Filtre por país e a contagem começa no 1º lugar de lá."
+      "img": "torneios.webp",
+      "titulo": "Monte seus torneios",
+      "texto": "Mata-mata, todos contra todos, grupos, suíço, duelo e times. Junte a Soberana, os sósias dos mestres, você e seus amigos, ou comece um modelo pronto."
     },
     {
-      "img": "jogador.webp",
-      "titulo": "Cada jogador tem a sua página",
-      "texto": "Veja a posição, a evolução do rating desde 2012, os resultados e as aberturas mais jogadas. Compare com outro jogador ou jogue contra o sósia do mestre."
+      "img": "chave.webp",
+      "titulo": "As lendas voltam a jogar",
+      "texto": "Campeões do passado, como Kuperman, Sokov e Blinder, se enfrentam pelos seus sósias. Acompanhe a chave até o campeão."
     },
     {
-      "img": "partidas.webp",
-      "titulo": "Mais de 22 mil partidas de campeonato",
-      "texto": "São partidas de mundiais, europeus e Campeonatos Brasileiros. Clique em uma delas para analisar com a Soberana. Todas estão também na Busca avançada."
+      "img": "mesa.webp",
+      "titulo": "Assista às partidas",
+      "texto": "A mesa mostra os dois jogadores, o placar, a avaliação e quantas peças cada um tem. Pause quando quiser."
     },
     {
-      "img": "estilos.webp",
-      "titulo": "Peças e tabuleiros novos",
-      "texto": "São seis estilos de peças e cinco tabuleiros, como o de livro. Nos ajustes, você também pode esconder as bolinhas que mostram para onde a peça vai."
+      "img": "cursos.webp",
+      "titulo": "24 cursos de abertura",
+      "texto": "São 24 aberturas com os nomes brasileiros, e todos os lances foram conferidos com a Soberana. O modo Castigar ensina a punir os erros do adversário."
     },
     {
-      "img": "mestres.webp",
-      "titulo": "Jogue contra mestres brasileiros",
-      "texto": "São 12 campeões, como Lourival Mendes França, Augusto Carvalho e Douglas Diniz. Os sósias deles usam partidas de torneio em damas brasileiras."
+      "img": "escrever.webp",
+      "titulo": "Escreva o seu livro",
+      "texto": "A folha de escrever tem títulos, listas, diagramas, imagens e lances no meio do texto. Salve em PDF ou Word."
     },
     {
-      "img": "sosia.webp",
-      "titulo": "Jogue contra um sósia, até o seu",
-      "texto": "Crie o seu, o de um amigo ou escolha um dos 31 mestres. Ele segue as partidas do jogador. Fora delas, joga no nível que você escolher, com os hábitos dele."
-    },
-    {
-      "img": "sorteios.webp",
-      "titulo": "Separe as partidas por sorteio",
-      "texto": "Na Busca avançada, abra Abertura e lances. Escolha Começo: Sorteado e depois o sorteio que quiser."
-    },
-    {
-      "img": "livro.webp",
-      "titulo": "Transforme seu estudo em livro",
-      "texto": "Escolha capa, fonte, papel, colunas e diagramas. As páginas aparecem na hora, em cinco modelos."
+      "img": "posicao.webp",
+      "titulo": "Ache a posição em qualquer ordem",
+      "texto": "A guia Partidas mostra quem já chegou àquela posição, mesmo que a ordem dos lances tenha sido outra."
     }
   ]
 }

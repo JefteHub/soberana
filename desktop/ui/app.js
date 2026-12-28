@@ -141,7 +141,7 @@ const NIVEIS = [1,2,3,4,6,8,11,21].map((prof, i) => ({
   n: String(i+1), go: 'depth ' + prof, ms: [50,100,150,200,300,400,500,1000][i],
   m: [60,45,30,20,10,0,0,0][i], d: ['Primeiros passos.', 'Vê capturas simples.', 'Calcula trocas curtas.', 'Arma golpes pequenos.', 'Aproveita descuidos.', 'Vê combinações longas.', 'Calcula em profundidade.', 'Desafio avançado.'][i]
 })).concat({ n: 'Força total', m: 0, d: 'A Soberana usa o tempo disponível.' });
-const CFG_PADRAO = { abNotas: 'auto', abSetas: 'notas', abBarra: true, abFesta: true, ranqueada: true, automatico: false, minutos: 5, incremento: 0, cronometro: false, tema: 'lidraughts', threads: 0, hash: 256, tempo: 8, tempoJogo: 2, zoom: 100, tp: 'todos', revisao: 300, som: true, obriga: true, unico: false, confirmaSair: true, nivel: 3, cor: 'b', ajuda: false, setas: true, ameaca: false, linhas: 3, motorOn: true, dif: 0, virado: false, comeco: 'n', rival: 's', sosia: '', sosiaErros: true, sosiaRitmo: true, sosiaModo: 'c', jeito: 'n', abQuem: 'eu', abNome: '', abLances: '', abModo: 'segue', pMin: 0, pMax: 0, pAdapta: false, pEsconde: true, pOrdem: false, pecas: 'chapada', destaque: 'verde', coords: true, alvos: true, notacao: 'alg', somTipo: 'madeira', volume: 100 };
+const CFG_PADRAO = { meuNome: '', abNotas: 'auto', abSetas: 'notas', abBarra: true, abFesta: true, ranqueada: true, automatico: false, minutos: 5, incremento: 0, cronometro: false, tema: 'lidraughts', threads: 0, hash: 256, tempo: 8, tempoJogo: 2, zoom: 100, tp: 'todos', revisao: 300, som: true, obriga: true, unico: false, confirmaSair: true, nivel: 3, cor: 'b', ajuda: false, setas: true, ameaca: false, linhas: 3, motorOn: true, dif: 0, virado: false, comeco: 'n', rival: 's', sosia: '', auto: null, autoTotal: 1, autoRitmo: 'n', autoBarra: true, sosiaErros: true, sosiaRitmo: true, sosiaModo: 'c', jeito: 'n', abQuem: 'eu', abNome: '', abLances: '', abModo: 'segue', pMin: 0, pMax: 0, pAdapta: false, pEsconde: true, pOrdem: false, pecas: 'chapada', destaque: 'verde', coords: true, alvos: true, notacao: 'alg', somTipo: 'madeira', volume: 100 };
 const cfg = { ...CFG_PADRAO, ...dado('cfg') };
 // j: partida contra a engine; a: analise; p: puzzle. Cada um tem a sua arvore.
 const S = { aba: dado('aba') || 'jogar', j: null, a: { arv: arvore() }, p: null, vivo: null, ameaca: null, ameacaDe: null, dica: null, edit: null, tenta: null, teste: null, get rev() { return this.aba === 'analisar' ? this.a?.rev || null : null; }, banco: [], e: { lista: [], est: null, arv: null }, b: null, o: null };
@@ -152,11 +152,14 @@ if (cfg.versao !== 3) {
 }
 const salvaCfg = () => dado('cfg', cfg);
 const motor = new Motor(); motor.antes = divideMotor;
-const ctx = () => (S.aba === 'jogar' ? S.j : S.aba === 'analisar' ? S.a : S.aba === 'estudos' ? S.e : S.aba === 'puzzles' ? S.p : S.aba === 'aberturas' ? S.o : null);
+const ctx = () => (S.aba === 'jogar' ? S.j : S.aba === 'analisar' ? S.a : S.aba === 'estudos' ? S.e : S.aba === 'puzzles' ? S.p : S.aba === 'aberturas' ? S.o : S.aba === 'torneios' ? S.t : null);
 // Telas em que os lances podem ser mexidos à vontade.
 const emAnalise = () => S.aba === 'analisar' || (S.aba === 'estudos' && !!S.e.arv);
 const agora = () => { const c = ctx(); return c && c.arv ? c.arv.atual : null; };
 carregaDocs();
+// O nome da pessoa nas partidas. Por dentro continua 'Você': só a tela, a busca e os arquivos salvos mudam.
+const nomeMeu = () => cfg.meuNome || 'Você', deMim = (n) => (n === 'Você' ? nomeMeu() : n);
+const comMeuNome = (t) => t.replace(/\[(White|Black) "Você"\]/g, (_, k) => `[${k} "${nomeMeu().replace(/["\]]/g, "'")}"]`);
 const guardaAnalise = () => { dado('analise', S.a.arv.raiz.filhos.length || S.a.arv.base ? pdn(S.a.arv) : null); guardaDocs(); };
 // A partida contra a engine tem prioridade sobre qualquer outra busca.
 const daVezDaPartida = async () => { while (S.j && S.j.pensando) await espera(60); };
@@ -166,6 +169,7 @@ const tab = new Tabuleiro($('#tab'), { lances: () => (podeJogar() ? Regras.lance
 function podeJogar() {
   const n = agora(); if (!n || S.edit || S.rev || S.explicando || tab.animando) return false;
   if (S.tenta) return n === S.tenta.de && !S.tenta.confere && !S.tenta.feito;
+  if (S.aba === 'torneios') return false;
   if (S.aba === 'jogar') return !S.j.dxp && !S.j.fim && n === S.j.ponta && n.pos.vez === S.j.eu;
   if (S.aba === 'puzzles') return S.p.estado === 'vez' && n === S.p.ponta;
   if (S.aba === 'aberturas') return S.o?.estado === 'vez' && n === S.o.ponta;
@@ -229,13 +233,13 @@ function jogaUnico(analise) {
 // ---------- analise ao vivo ----------
 function quer() {
   const n = agora(); if (!n || S.edit || S.rev || S.tenta || emRevisao() || !motor.ligado || (S.aba === 'puzzles' && S.temas) || acabou(n)) return false;
-  if (S.aba === 'aberturas') return false; // a avaliação das linhas já vem pronta
+  if (S.aba === 'aberturas' || S.aba === 'torneios') return false; // a avaliação das linhas já vem pronta
   if (emAnalise()) return cfg.motorOn && !lendo();
   if (S.aba === 'puzzles') return S.p.estado === 'fim' && cfg.motorOn;
   return S.j.dxp ? false : S.j.fim ? cfg.motorOn : S.j.ajuda && n.pos.vez === S.j.eu;
 }
 // Telas em que a analise aparece (na partida em andamento e no puzzle aberto, nao).
-const temAnalise = () => !S.edit && S.aba !== 'aberturas' && (emAnalise() ? !lendo() : (S.aba === 'jogar' ? !!S.j.fim && !S.j.dxp : !!S.p && S.p.estado === 'fim'));
+const temAnalise = () => !S.edit && S.aba !== 'aberturas' && S.aba !== 'torneios' && (emAnalise() ? !lendo() : (S.aba === 'jogar' ? !!S.j.fim && !S.j.dxp : !!S.p && S.p.estado === 'fim'));
 let quadro = 0;
 // Até onde o botão + vai. Na posição inicial 75 já levaria meses; nos finais dá para chegar ao teto da engine.
 const alvoDe = (pos) => (pos && Regras.fen(pos) === Regras.fen(Regras.inicial()) ? 75 : 245);
@@ -319,15 +323,16 @@ function pinta(tabuleiro = true) {
   if (S.explicando) encerraExplicacao(false);
   pintaDocs();
   oculta(); nos.clear();
-  const pag = S.aba === 'puzzles' && S.temas, paginas = ['busca', 'perfil', 'ranking', 'treino', 'sobre', 'inicio'].includes(S.aba) || (S.aba === 'estudos' && !S.e.arv) || (S.aba === 'aberturas' && !S.o?.c);
+  const pag = S.aba === 'puzzles' && S.temas, paginas = ['busca', 'perfil', 'ranking', 'treino', 'sobre', 'inicio'].includes(S.aba) || (S.aba === 'estudos' && !S.e.arv) || (S.aba === 'aberturas' && !S.o?.c) || (S.aba === 'torneios' && !S.t);
   $('#pagina').hidden = !paginas; if (!paginas) $('#pagina').textContent = '';
   if (document.body.classList.toggle('montando', !!S.edit) !== !!pinta.montando) { pinta.montando = !!S.edit; mede(); }
   document.body.classList.toggle('estudando', S.aba === 'estudos' && !paginas && !S.edit); $('#temas').hidden = !pag; $('.palco').hidden = $('.direita').hidden = pag || paginas;
   $$('.trilho [data-aba]').forEach((b) => b.setAttribute('aria-selected', b.dataset.aba === S.aba));
   document.body.classList.toggle('resolvendo', S.aba === 'puzzles' && !pag && !!S.p?.z);
-  $('#origem').hidden = !/resolvendo|estudando/.test(document.body.className);
+  if (document.body.classList.toggle('assistindo', S.aba === 'torneios' && !!S.t) !== !!pinta.assistindo) { pinta.assistindo = !pinta.assistindo; mede(); }
+  $('#origem').hidden = !/resolvendo|estudando|assistindo/.test(document.body.className);
   if (pag) return paginaTemas();
-  if (paginas) return ({ busca: paginaBusca, perfil: paginaPerfil, ranking: paginaRanking, treino: paginaTreino, sobre: paginaSobre, estudos: paginaEstudos, aberturas: paginaAberturas, inicio: paginaInicio })[S.aba]($('#pagina'));
+  if (paginas) return ({ busca: paginaBusca, perfil: paginaPerfil, ranking: paginaRanking, treino: paginaTreino, sobre: paginaSobre, estudos: paginaEstudos, aberturas: paginaAberturas, torneios: paginaTorneios, inicio: paginaInicio })[S.aba]($('#pagina'));
   document.body.classList.toggle('relatando', S.aba === 'analisar' && cfg.guia === 'relatorio' && !!S.a.resumo && !S.rev && !S.edit);
   const n = agora(), analisa = temAnalise();
   if (tabuleiro && n) { tab.virado = cfg.virado; tab.obriga = cfg.obriga; tab.mostra(S.edit ? S.edit.pos : n.pos, S.edit ? null : n.m, false, S.edit ? null : S.aba === 'aberturas' ? null : emRevisao() ? (S.tenta ? null : n.cl) : seloSosia(n) || seloDe(n)); tab.fixas = S.aba === 'estudos' && !lendo(); if (!S.edit) { tab.minhas = (n.des || []).slice(); tab.pintaSetas(); } }
@@ -335,7 +340,7 @@ function pinta(tabuleiro = true) {
   $('.navega [data-acao=gira]').hidden = S.aba === 'puzzles';
   pintaLados(); pintaFerrTab();
   const P = $('#painel'), topo = P.scrollTop;
-  (S.edit ? painelEditor : { jogar: painelJogar, analisar: painelAnalisar, puzzles: painelPuzzles, estudos: painelEstudo, aberturas: painelAberturas }[S.aba])(P);
+  (S.edit ? painelEditor : { jogar: painelJogar, analisar: painelAnalisar, puzzles: painelPuzzles, estudos: painelEstudo, aberturas: painelAberturas, torneios: painelTorneio }[S.aba])(P);
   P.scrollTop = topo;
   centralizaLance();
   pintaMotor();
@@ -349,21 +354,28 @@ function centralizaLance() {
 const tamanhoLista = new ResizeObserver(() => centralizaLance());
 tamanhoLista.observe($('#painel'));
 function nomes() {
+  if (S.aba === 'torneios') { const { t, x } = S.t.torneio, nm = (id) => Torneios.nome(Torneios.jogador(t, id)); return { 1: nm(x.b), '-1': nm(x.p) }; }
   if (S.aba === 'jogar' && S.j.dxp?.jogando) return { [S.j.eu]: S.j.dxp.rival, [-S.j.eu]: 'Soberana' };
-  if (S.aba === 'jogar' && S.j.sosia) return { [S.j.eu]: 'Você', [-S.j.eu]: `${nomeSosia(S.j.sosia)} · ${NIVEIS[S.j.nivel].go ? 'Nível ' + NIVEIS[S.j.nivel].n : 'Força total'}` };
-  if (S.aba === 'jogar' && S.j.eu) { const e = `Soberana · ${S.j.nivel === 8 ? 'Força total' : 'Nível ' + NIVEIS[S.j.nivel].n}`; return { [S.j.eu]: 'Você', [-S.j.eu]: e }; }
-  if (emAnalise()) return { 1: ctx().arv.cab.White || 'Brancas', '-1': ctx().arv.cab.Black || 'Pretas' };
+  if (S.aba === 'jogar' && S.j.auto) { const t = (c) => { const l = S.j.auto[c]; return `${Autojogo.nome(l)} · ${NIVEIS[l.nivel].go ? 'Nível ' + NIVEIS[l.nivel].n : 'Força total'}`; }; return { 1: t(1), '-1': t(-1) }; }
+  if (S.aba === 'jogar' && S.j.sosia) return { [S.j.eu]: nomeMeu(), [-S.j.eu]: `${nomeSosia(S.j.sosia)} · ${NIVEIS[S.j.nivel].go ? 'Nível ' + NIVEIS[S.j.nivel].n : 'Força total'}` };
+  if (S.aba === 'jogar' && S.j.eu) { const e = `Soberana · ${S.j.nivel === 8 ? 'Força total' : 'Nível ' + NIVEIS[S.j.nivel].n}`; return { [S.j.eu]: nomeMeu(), [-S.j.eu]: e }; }
+  if (emAnalise()) return { 1: deMim(ctx().arv.cab.White) || 'Brancas', '-1': deMim(ctx().arv.cab.Black) || 'Pretas' };
   return COR;
 }
+// Quantas peças o lado ainda tem; ao parar o mouse, pedras e damas separadas.
+function contaPecas(f, cor) {
+  const n = cor === 1 ? f.wp : f.bp, k = cor === 1 ? f.wk : f.bk, d = n - k;
+  return `<b class="conta-pecas" title="${COR[cor]}: ${d} ${d === 1 ? 'pedra' : 'pedras'}${k ? ` e ${k} ${k === 1 ? 'dama' : 'damas'}` : ''}">${n}</b>`;
+}
 function pintaLados() {
-  if (S.edit) return paletas();
-  const n = agora(), nm = nomes(), f = n && Regras.fatos(n.pos.p), topo = cfg.virado ? 1 : -1, jogo = S.aba === 'jogar' && S.j;
+  if (S.edit) return paletas(); if (S.aba === 'torneios') return pintaPlateia();
+  const n = agora(), nm = nomes(), f = n && Regras.fatos(n.pos.p), topo = cfg.virado ? 1 : -1, jogo = S.aba === 'jogar' ? S.j : S.aba === 'torneios' && S.t;
   for (const [id, cor] of [['#lado-cima', topo], ['#lado-baixo', -topo]]) {
     const falta = f && !(ctx().arv.base) ? Math.max(0, 12 - (cor === 1 ? f.bp : f.wp)) : 0;
-    const ativo = !S.edit && (jogo ? jogo.eu && !jogo.fim && jogo.ponta.pos.vez === cor : n?.pos.vez === cor && !acabou(n));
+    const ativo = !S.edit && (jogo ? (jogo.eu || jogo.auto) && !jogo.fim && jogo.ponta.pos.vez === cor : n?.pos.vez === cor && !acabou(n));
     $(id).classList.toggle('ativo', !!ativo);
-    $(id).innerHTML = `<i class="disco ${cor < 0 ? 'p' : ''}" title="${ativo ? 'Vez de jogar' : COR[cor]}"></i>${jogo && jogo.eu && cor !== jogo.eu ? (jogo.sosia ? pedraSosia(jogo.sosia.nome) : ROSTO) : ''}<span>${esc(nm[cor])}</span>`
-      + `${jogo && jogo.pensando && cor !== jogo.eu ? '<small>pensando</small>' : ''}<span class="tomadas" title="${falta} capturadas">${`<i class="${cor === 1 ? 'p' : ''}"></i>`.repeat(falta)}</span>`
+    $(id).innerHTML = `<i class="disco ${cor < 0 ? 'p' : ''}" title="${ativo ? 'Vez de jogar' : COR[cor]}"></i>${jogo?.auto ? Autojogo.rosto(jogo.auto[cor]) : jogo && jogo.eu && cor !== jogo.eu ? (jogo.sosia ? pedraSosia(jogo.sosia.nome) : ROSTO) : ''}<span>${esc(nm[cor])}</span>`
+      + `${jogo && jogo.pensando && (jogo.auto ? cor === jogo.ponta.pos.vez : cor !== jogo.eu) ? '<small>pensando</small>' : ''}<span class="tomadas" title="${falta} capturadas">${`<i class="${cor === 1 ? 'p' : ''}"></i>`.repeat(falta)}</span>${f ? contaPecas(f, cor) : ''}`
       + (jogo?.relogio ? `<time data-relogio="${cor}">${textoTempo(restante(jogo, cor))}</time>` : '');
   }
 }
@@ -383,7 +395,7 @@ function desliza(t) {
 function pintaMotor() {
   pintaFinais();
   const n = agora(), f = n && !S.edit && acabou(n);
-  const emJogo = S.aba === 'jogar' && !S.j.fim, duelo = emJogo && !!S.j.dxp; // no duelo DXP a barra mostra a avaliação da própria Soberana
+  const emJogo = S.aba === 'jogar' && !S.j.fim, duelo = emJogo && (!!S.j.dxp || (!!S.j.auto && cfg.autoBarra !== false)); // no duelo DXP a barra mostra a avaliação da própria Soberana
   const ve = !S.tenta && !S.edit && !lendo() && (emJogo ? S.j.ajuda || duelo : S.aba === 'puzzles' ? S.p && S.p.estado === 'fim' : S.aba === 'aberturas' ? S.o?.c && cfg.abBarra && S.o.modo !== 'castigar' : true);
   const alerta = cfg.ameaca && temAnalise() && cfg.motorOn && !f && !S.rev && !emRevisao();
   const perigo = alerta && S.ameacaDe === n && S.ameaca;
@@ -402,23 +414,26 @@ function pintaMotor() {
   barra.setAttribute('aria-label', curto === '…' ? 'Calculando' : curto ? 'Avaliação ' + curto : 'Sem avaliação');
   nota.style.cssText = `${ganha === !cfg.virado ? 'bottom' : 'top'}:2px;color:${ganha ? '#23262B' : '#F7F4EA'}`;
 
+  // Como no Lichess: a seta afina conforme o lance piora e some quando ele perde 0,2 ponto esperado para o melhor.
+  const queda = (L, l, pos) => Math.abs(valorRevisao(l.cp, pos) - valorRevisao(L[0].cp, pos));
   const s = [], ligadas = ve && !duelo && (emJogo || cfg.setas);
   if (S.dica && S.dica.n === n) s.push({ cam: S.dica.cam, motor: true, larg: 21, op: S.dica.cam.length === 1 ? .95 : .52 });
   else if ((ligadas || alerta) && v && !f) {
     const vistas = new Set();
     v.linhas.forEach((l, i) => {
       if (i && alerta) return;
+      const q = i ? queda(v.linhas, l, n.pos) : 0; if (q >= .2) return;
       const m = Regras.acha(n.pos, l.pv[0]); if (!m || vistas.has(Regras.nota(m))) return;
       vistas.add(Regras.nota(m));
       s.push({ cam: m.cam, motor: true, cor: i ? '#314966' : '#1C5FC4',
-        larg: Math.max(11, 22 - 3*i), op: i ? Math.max(.31, .44 - .04*i) : .46 });
+        larg: i ? 19 * (1 - q / .24) : 22, op: i ? Math.max(.31, .44 - .04*i) : .46 });
     });
   }
   if (alerta) {
     v = perigo?.linhas ? perigo : null;
     v?.linhas.forEach((l, i) => {
-      const m = Regras.acha(v.pos, l.pv[0]);
-      if (m) s.push({ cam: m.cam, motor: true, cor: '#D6383D', larg: 19 - 3*i, op: .56 });
+      const m = Regras.acha(v.pos, l.pv[0]), q = i ? queda(v.linhas, l, v.pos) : 0;
+      if (m && q < .2) s.push({ cam: m.cam, motor: true, cor: '#D6383D', larg: 19 * (1 - q / .24), op: .56 });
     });
   }
   tab.setas = S.tenta ? [] : S.aba === 'aberturas' ? (S.o?.c && n ? setasCurso(n) : []) : emRevisao() ? setasRevisao(n) : s; if (!tab.animando) tab.pintaSetas();
@@ -460,33 +475,35 @@ const doRival = (j, t) => (j?.sosia ? t.replace(/A Soberana/g, 'O sósia').repla
 const montagem = (arv = arvore()) => { return { arv, ponta: arv.raiz, eu: 0, montando: true, fim: null, nivel: cfg.nivel }; };
 function painelJogar(P) {
   if (S.j.dxp) return DXP.painel(P, S.j);
+  Autojogo.voltou();
   const j = S.j;
   if (j.montando) {
     acertaComeco();
-    const N = NIVEIS[cfg.nivel], g = dado('partidas') || [], sosia = sosiaAtivo(), jeito = JEITO[cfg.jeito] || JEITO.n;
+    const N = NIVEIS[cfg.nivel], g = dado('partidas') || [], sosia = sosiaAtivo(), jeito = JEITO[cfg.jeito] || JEITO.n, auto = Autojogo.ligado();
     const inicio = { t: 'Os três primeiros lances vêm de uma abertura sorteada.',
-      n: sosia ? 'O sósia joga as aberturas que costuma jogar.' : '',
-      a: faltaAbertura() || `${esc(fraseAbertura())}, ${cfg.abModo === 'depois' ? 'com os lances já feitos.' : 'desde o primeiro lance.'}`,
-      l: posicoesNoLivro() ? (sosia ? 'O sósia segue seu livro e depois joga do jeito dele.' : 'A Soberana segue seu livro e joga com força total ao sair dele.') : 'Seu livro está vazio. Adicione lances na guia Livro da análise.' }[cfg.comeco];
+      n: auto ? '' : sosia ? 'O sósia joga as aberturas que costuma jogar.' : '',
+      a: faltaAbertura() || `${esc(fraseAbertura())}, ${cfg.abModo === 'depois' ? 'com os lances já feitos.' : auto ? 'os dois seguem a linha.' : 'desde o primeiro lance.'}`,
+      l: posicoesNoLivro() ? (auto ? 'Os dois seguem seu livro enquanto ele tiver lances.' : sosia ? 'O sósia segue seu livro e depois joga do jeito dele.' : 'A Soberana segue seu livro e joga com força total ao sair dele.') : 'Seu livro está vazio. Adicione lances na guia Livro da análise.' }[cfg.comeco];
     const escolha = (chave, opcoes) => opcoes.map(([k,t]) =>
       `<button data-${chave}="${k}" aria-pressed="${cfg[chave] === k}">${t}</button>`).join('');
     P.innerHTML = `<div class="cartao partida-nova">
-      <header class="linha"><h2>Nova partida</h2>
+      <header class="linha"><h2>${auto ? 'Autojogo' : 'Nova partida'}</h2>
+        <button data-acao="autojogo" aria-pressed="${auto}" title="A Soberana e os sósias jogam sozinhos">${IC('<path d="M4 10a8 8 0 0 1 14-4l2 2m0-5v5h-5M20 14a8 8 0 0 1-14 4l-2-2m0 5v-5h5"/>')}Autojogo</button>
         <button data-acao="dxp" title="Duelo entre engines" aria-label="DXP · Duelo entre engines">${IC('<rect x="2" y="4" width="8" height="7" rx="1"/><rect x="14" y="4" width="8" height="7" rx="1"/><path d="M6 11v5h12v-5m-6 5v4"/>')}DXP</button>
       </header>
-      <section class="rival-sosia">${sosia ? pedraSosia(sosia.nome) : ROSTO}<div><h3>${sosia ? esc(nomeSosia(sosia)) : 'Soberana'}</h3><span class="fraco">${sosia ? `${num(sosia.jogos)} partidas${cfg.sosiaModo === 'm' ? ', a Soberana escolhe entre os lances dele' : ' estudadas'}` : (cfg.jeito || 'n') === 'n' ? 'Ou jogue contra um sósia' : 'Jeito: ' + jeito[0].toLowerCase()}</span></div><button data-acao="personaliza" data-guia="rival" title="Escolher um sósia ou o jeito de jogar">Trocar</button></section>
+      ${auto ? Autojogo.htmlNova() : `<section class="rival-sosia">${sosia ? pedraSosia(sosia.nome) : ROSTO}<div><h3>${sosia ? esc(nomeSosia(sosia)) : 'Soberana'}</h3><span class="fraco">${sosia ? `${num(sosia.jogos)} partidas${cfg.sosiaModo === 'm' ? ', a Soberana escolhe entre os lances dele' : ' estudadas'}` : (cfg.jeito || 'n') === 'n' ? 'Ou jogue contra um sósia' : 'Jeito: ' + jeito[0].toLowerCase()}</span></div><button data-acao="personaliza" data-guia="rival" title="Escolher um sósia ou o jeito de jogar">Trocar</button></section>
       <section>
         <div class="linha"><h3>${rotuloNivel()}</h3><span class="fraco">${sosia ? 'Vale fora das partidas dele' : N.d}</span></div>
         ${htmlNiveis()}
       </section>
-      <section><h3>Sua cor</h3><div class="cores-jogo" role="group" aria-label="Sua cor">${escolha('cor', [['b','Brancas'],['p','Pretas'],['s','Sortear']])}</div></section>
+      <section><h3>Sua cor</h3><div class="cores-jogo" role="group" aria-label="Sua cor">${escolha('cor', [['b','Brancas'],['p','Pretas'],['s','Sortear']])}</div></section>`}
       ${j.arv.base ? '<div class="linha daqui"><span>Posição personalizada</span><span class="botoes"><button data-acao="personaliza" data-guia="comeco">Personalizar</button><button data-acao="nova">Usar a inicial</button></span></div>' :
         `<section><h3>Posição inicial</h3><div class="inicio-jogo" role="group" aria-label="Começo">${escolha('comeco', [['n',IC_JOGO.n+'Normal'],['t',IC_JOGO.t+'Tablita'],['l',IC_JOGO.l+'Meu livro']])}<button data-acao="personaliza" aria-pressed="${temPersonal()}" title="Escolher a abertura ou a posição" data-guia="comeco">${IC_JOGO.p}Personalizar</button></div>
           ${inicio ? `<p class="fraco">${inicio}</p>` : ''}</section>`}
       <section class="opcoes-jogo">
         ${opcoesTempo()}
-        ${N.go || cfg.cronometro ? '' : `<div class="linha"><label for="tempoJogo">Tempo da Soberana por lance</label>${seletor('tempoJogo', [1, 2, 5, 8, 15, 30], cfg.tempoJogo)}</div>`}
-        <label>${IC('<path d="M9 18h6m-5 3h4M8 15c0-2-3-3-3-7a7 7 0 0 1 14 0c0 4-3 5-3 7Z"/>')}Sugestões de lance<input type="checkbox" role="switch" id="com-setas" ${cfg.ajuda ? 'checked' : ''}></label>
+        ${auto ? Autojogo.htmlOpcoes() : ''}${auto || N.go || cfg.cronometro ? '' : `<div class="linha"><label for="tempoJogo">Tempo da Soberana por lance</label>${seletor('tempoJogo', [1, 2, 5, 8, 15, 30], cfg.tempoJogo)}</div>`}
+        <label ${auto ? 'hidden' : ''}>${IC('<path d="M9 18h6m-5 3h4M8 15c0-2-3-3-3-7a7 7 0 0 1 14 0c0 4-3 5-3 7Z"/>')}Sugestões de lance<input type="checkbox" role="switch" id="com-setas" ${cfg.ajuda ? 'checked' : ''}></label>
       </section>
       <button class="forte" data-acao="comeca" >${IC('<path d="M6 4v16l14-8Z" fill="currentColor"/>')}Começar partida</button>
     </div>
@@ -497,20 +514,24 @@ function painelJogar(P) {
       </li>`).join('')}</ul>` : '<p class="fraco">Depois de jogar, abra uma partida aqui para revisar seus lances.</p>'}</div>`;
     return;
   }
+  if (j.auto) { P.innerHTML = `${Autojogo.htmlJogo(j)}${j.fim ? htmlMotor() : ''}${htmlPartida(j.arv, 'Os lances aparecem aqui.')}`; return; }
   P.innerHTML = `<div class="cartao jogo-atual">${j.fim ? `<h2>${j.fim.vence ? (j.fim.vence === j.eu ? 'Você venceu' : doRival(j, 'A Soberana venceu')) : 'Empate'}</h2><p>${esc(j.fim.motivo === 'desistência' ? 'Você desistiu.' : textoFim(j.fim))}</p>
-      <div class="botoes"><button class="forte" data-acao="revisa-partida" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>Revisar partida</button>${botaoDesfaz(j)}<button data-acao="comeca">Jogar de novo</button><button data-acao="gif" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>GIF ou vídeo</button><button data-acao="nova">Mudar partida</button></div>`
-    : `<h2>${j.pensando ? doRival(j, 'A Soberana está pensando') : 'Sua vez'}</h2>${j.tablita ? `<p class="tablita">${j.tablita.escolhida ? 'Abertura' : 'Tablita'}: <b>${esc(j.tablita.nome)}</b>, ${esc(j.tablita.linha)}${j.tablita.numero ? ` (sorteio ${j.tablita.numero})` : ''}</p>` : ''}${j.sparring ? `<p class="tablita">${j.sosia && !j.sparring.dentro ? '<b>Fora do livro.</b>' : j.sparring.dentro ? '<b>No livro.</b> A Soberana joga só a sua teoria.' : j.sparring.saiu ? `<b>Fora do livro</b> com ${esc(verLance(j.sparring.saiu))}. A Soberana joga com força total.` : '<b>Fim do livro.</b> Daqui em diante é partida normal.'}</p>` : ''}<div class="botoes"><button data-acao="dica" ${j.pensando ? 'disabled' : ''}>${IC_JOGO.dica}Dica</button>${botaoDesfaz(j)}${botaoEmpate(j)}<button data-acao="desiste">${IC_JOGO.desiste}Desistir</button></div>`}</div>
+      <div class="botoes"><button class="forte" data-acao="revisa-partida" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>Revisar partida</button>${j.torneio ? '<button data-tn="volta-minha">Voltar ao torneio</button>' : botaoDesfaz(j) + '<button data-acao="comeca">Jogar de novo</button>'}<button data-acao="gif" ${j.arv.raiz.filhos.length ? '' : 'disabled'}>GIF ou vídeo</button><button data-acao="nova">Mudar partida</button></div>`
+    : `<h2>${j.pensando ? doRival(j, 'A Soberana está pensando') : 'Sua vez'}</h2>${j.tablita ? `<p class="tablita">${j.tablita.escolhida ? 'Abertura' : 'Tablita'}: <b>${esc(j.tablita.nome)}</b>, ${esc(j.tablita.linha)}${j.tablita.numero ? ` (sorteio ${j.tablita.numero})` : ''}</p>` : ''}${j.sparring ? `<p class="tablita">${j.sosia && !j.sparring.dentro ? '<b>Fora do livro.</b>' : j.sparring.dentro ? '<b>No livro.</b> A Soberana joga só a sua teoria.' : j.sparring.saiu ? `<b>Fora do livro</b> com ${esc(verLance(j.sparring.saiu))}. A Soberana joga com força total.` : '<b>Fim do livro.</b> Daqui em diante é partida normal.'}</p>` : ''}<div class="botoes"><button data-acao="dica" ${j.torneio ? 'hidden' : ''} ${j.pensando ? 'disabled' : ''}>${IC_JOGO.dica}Dica</button>${j.torneio ? '' : botaoDesfaz(j)}${botaoEmpate(j)}<button data-acao="desiste">${IC_JOGO.desiste}Desistir</button></div>`}</div>
     ${j.fim ? `${htmlMotor()}` : ''}
     ${htmlPartida(j.arv, 'Os lances aparecem aqui.')}`;
 }
-function comeca() {
+function comeca(serie = null) {
+  const auto = Autojogo.ligado() || !!serie;
+  if (auto && !serie && Autojogo.falta()) { if (!S.j?.montando) ACAO.nova(); return abrePersonaliza('rival'); }
   if (cfg.rival === 'c' && !sosiaAtivo()) { if (!S.j?.montando) ACAO.nova(); return abrePersonaliza('rival'); }
   acertaComeco();
   if (faltaAbertura()) { if (!S.j?.montando) ACAO.nova(); return abrePersonaliza('comeco'); }
-  const eu = cfg.cor === 'b' ? 1 : cfg.cor === 'p' ? -1 : Math.random() < .5 ? 1 : -1, base = S.j?.arv.base, arv = base ? arvore(Regras.deFen(base), base) : arvore();
+  const eu = auto ? 0 : cfg.cor === 'b' ? 1 : cfg.cor === 'p' ? -1 : Math.random() < .5 ? 1 : -1, base = S.j?.arv.base, arv = base ? arvore(Regras.deFen(base), base) : arvore();
   motor.para();
   const abertura = cfg.comeco === 'a' && !base ? decideAbertura() : null;
-  S.j = { arv, relogio: criaRelogio(), ponta: arv.raiz, eu, nivel: cfg.nivel, sosia: sosiaAtivo(), ajuda: cfg.ajuda, fim: null, pensando: false };
+  S.j = { arv, relogio: criaRelogio(), ponta: arv.raiz, eu, nivel: cfg.nivel, sosia: auto ? null : sosiaAtivo(), ajuda: !auto && cfg.ajuda, fim: null, pensando: false };
+  if (auto) S.j.auto = Autojogo.comeca(serie);
   if (cfg.comeco === 'a' && !base) arv.atual = S.j.ponta = abreForcada(S.j, abertura);
   if (cfg.comeco === 'l' && !base) S.j.sparring = { dentro: true };
   if (cfg.comeco === 't' && !base) { // sorteio da abertura: os lances entram na partida e no PDN
@@ -518,42 +539,53 @@ function comeca() {
     for (const x of t.lances) n = joga(n, Regras.acha(n.pos, x));
     arv.atual = S.j.ponta = n; S.j.tablita = { nome: t.nome, linha: t.lances.join(' '), numero: sorteios.daLinha(t.lances.join(' '))?.nome }; arv.cab.Tablita = t.lances.join(' ');
   }
-  cfg.virado = eu === -1; salvaCfg(); S.vivo = S.dica = null; pinta();
+  if (!serie) cfg.virado = eu === -1; salvaCfg(); S.vivo = S.dica = null; pinta();
   if (S.j.ponta.pos.vez !== eu) vezDaEngine(); else pensa();
 }
+// O lance da Soberana no nível e no jeito pedidos, ou null se a busca foi interrompida. dono: o lado, quando ninguém joga pela tela.
+async function lanceSoberana(j, n, ls, dono, M = motor) {
+  const N = NIVEIS[j.nivel], jt = dono ? dono.jeito : cfg.jeito, jeito = JEITO[jt] && jt !== 'n', margem = Math.max(N.m, jeito || (dono && plyDe(n) < 10) ? 15 : 0); // sem ninguém na tela, o começo varia entre lances quase iguais
+  const b = await M.busca(posUci(j.arv, n), { go: N.go || comandoTempo(j), ms: N.ms, multi: jeito ? 6 : margem ? 4 : 1, limpa: j.nivel < 6, base: N.go ? 4 : 6 });
+  if (!b) return null;
+  let m = Regras.acha(n.pos, b.melhor || '') || ls[0]; if (dono && b.linhas[0]) n.cp = b.linhas[0].cp;
+  if (margem && b.linhas[0] && !(jeito && Math.abs(b.linhas[0].cp) >= 19755)) {
+    const k = n.pos.vez, bons = b.linhas.filter((l) => l && l.cp * k >= b.linhas[0].cp * k - margem);
+    // Nunca sortear uma alternativa que deixe uma captura imediata.
+    const opcoes = bons.map(l => Regras.acha(n.pos, l.pv[0])).filter(x =>
+      x && (jt === 't' || !Regras.lances(Regras.aplica(n.pos, x))[0]?.cap.length));
+    if (opcoes.length) m = jeito && jt !== 'v' ? porJeito(n.pos, opcoes, jt) : opcoes[Math.floor(Math.random() * opcoes.length)];
+  }
+  return m;
+}
 async function vezDaEngine() {
-  const j = S.j, n = j.ponta, N = NIVEIS[j.nivel], ls = Regras.lances(n.pos), t0 = Date.now(), vale = () => S.j === j && j.ponta === n && !j.fim;
+  const j = S.j, n = j.ponta, dono = j.auto?.[n.pos.vez], passo = j.passo = {};
+  if (dono) { j.sosia = dono.sosia; j.nivel = dono.nivel; } // no autojogo, cada lado tem o seu
+  const N = NIVEIS[j.nivel], ls = Regras.lances(n.pos), t0 = Date.now(), vale = () => S.j === j && j.ponta === n && !j.fim && j.passo === passo;
   j.pensando = true; fundo.cede(); if (S.aba === 'jogar') pinta(false);
   let m = ls[0], fonte = null;
   const forcado = lanceForcado(j, n), doLivro = forcado || (j.sparring?.dentro ? lanceDoLivro(n.pos) : null);
   if (j.sparring?.dentro && !doLivro) j.sparring.dentro = false; // o livro acabou do lado da Soberana
   if (doLivro) m = doLivro;
   else if (j.sosia && ls.length > 1) {
-    let r; try { r = await lanceSosia(j, n, ls); } catch (e) { if (!vale()) return; avisa(String(e.message || e)); j.sosia = null; return vezDaEngine(); }
+    let r; try { r = await lanceSosia(j, n, ls); } catch (e) { if (!vale()) return; avisa(String(e.message || e)); j.sosia = null; if (dono) dono.sosia = null; return vezDaEngine(); }
     if (!vale()) return;
     if (!r) { if (motor.ligado) vezDaEngine(); return; }
     m = r.m; fonte = r.fonte;
   }
   else if (ls.length > 1) {
-    const jeito = JEITO[cfg.jeito] && cfg.jeito !== 'n', margem = Math.max(N.m, jeito ? 15 : 0);
-    const b = await motor.busca(posUci(j.arv, n), { go: N.go || comandoTempo(j), ms: N.ms, multi: jeito ? 6 : margem ? 4 : 1, limpa: j.nivel < 6, base: N.go ? 4 : 6 });
+    const r = await lanceSoberana(j, n, ls, dono);
     if (!vale()) return;
-    if (!b) { if (motor.ligado) vezDaEngine(); return; } // engine caiu: continua quando ela religar
-    m = Regras.acha(n.pos, b.melhor || '') || m;
-    if (margem && b.linhas[0] && !(jeito && Math.abs(b.linhas[0].cp) >= 19755)) {
-      const k = n.pos.vez, bons = b.linhas.filter((l) => l && l.cp * k >= b.linhas[0].cp * k - margem);
-      // Nunca sortear uma alternativa que deixe uma captura imediata.
-      const opcoes = bons.map(l => Regras.acha(n.pos, l.pv[0])).filter(x =>
-        x && (cfg.jeito === 't' || !Regras.lances(Regras.aplica(n.pos, x))[0]?.cap.length));
-      if (opcoes.length) m = jeito && cfg.jeito !== 'v' ? porJeito(n.pos, opcoes) : opcoes[Math.floor(Math.random() * opcoes.length)];
-    }
+    if (!r) { if (motor.ligado) vezDaEngine(); return; } // engine caiu: continua quando ela religar
+    m = r;
   }
-  const quer = j.sosia && !doLivro ? pausaSosia(j) : 550, pausa = j.relogio ? Math.min(quer, restante(j,n.pos.vez) / 20) : quer;
-  const instantaneo = cfg.unico && ls.length === 1;
+  const quer = dono ? 0 : j.sosia && !doLivro ? pausaSosia(j) : 550, pausa = j.relogio ? Math.min(quer, restante(j,n.pos.vez) / 20) : quer;
+  const instantaneo = !dono && cfg.unico && ls.length === 1;
   if (!instantaneo) await espera(Math.max(0, pausa - (Date.now() - t0)));
   if (!vale() || !registraTempo(j)) return;
   const naPonta = j.arv.atual === n, novo = j.ponta = joga(n, m); if (!fonte && j.sosia && ls.length === 1 && n.pai?.fonte?.vezes) fonte = { vezes: 1 }; if (fonte) novo.fonte = fonte; // lance único: ele também jogaria
+  if (dono && n.cp !== undefined) novo.cp = n.cp; // a barra segue com a nota do lance escolhido
   j.pensando = false; fecha(j);
+  if (dono) { if (naPonta && S.aba === 'jogar') await vai(novo); else { if (naPonta) j.arv.atual = novo; if (S.aba === 'jogar') pinta(false); } return j.passo === passo && Autojogo.proximo(j); }
   if (naPonta && S.aba === 'jogar') return vai(novo, {livre: instantaneo});
   if (naPonta) j.arv.atual = novo; else if (S.aba === 'jogar') pinta(false);
   pensa();
@@ -563,12 +595,13 @@ function fecha(j, f = acabou(j.ponta)) {
   if (j.relogio) {
     const r = j.relogio, cor = j.ponta.pos.vez;
     r[cor] = restante(j, cor); r.desde = 0;
-    j.arv.cab.TimeControl = (cfg.minutos * 60) + '+' + (r.inc / 1000);
+    j.arv.cab.TimeControl = ((j.ritmo?.min || cfg.minutos) * 60) + '+' + (r.inc / 1000);
     if (f.motivo === 'tempo esgotado') j.arv.cab.Termination = 'time forfeit';
   }
-  j.fim = f; j.pensando = false;
+  j.fim = f; j.pensando = false; if (j.auto) return Autojogo.fecha(j, f);
   const e = j.sosia ? `${nomeSosia(j.sosia)} (${nomeNivel(j.nivel)})` : `Soberana (${NIVEIS[j.nivel].n})`, hoje = new Date();
   Object.assign(j.arv.cab, { Event: 'Partida no Soberana', Date: `${hoje.getFullYear()}.${String(hoje.getMonth() + 1).padStart(2, '0')}.${String(hoje.getDate()).padStart(2, '0')}`, White: j.eu === 1 ? 'Você' : e, Black: j.eu === 1 ? e : 'Você', Result: f.vence === 1 ? '2-0' : f.vence ? '0-2' : '1-1' });
+  if (j.torneio) Torneios.fechaMinha(j, f);
   if (!j.arv.raiz.filhos.length) return;
   const g = dado('partidas') || [];
   g.unshift({ r: f.vence ? (f.vence === j.eu ? 'Vitória' : 'Derrota') : 'Empate', n: j.sosia ? `${nomeSosia(j.sosia)}, ${nomeNivel(j.nivel)}` : NIVEIS[j.nivel].n, sosia: !!j.sosia, d: hoje.toLocaleDateString('pt-BR'), eu: j.eu, t: pdn(j.arv) });
@@ -637,6 +670,7 @@ function botaoDesfaz(j) {
 function desfaz() {
   if (S.edit || S.rev || S.tenta || lendo()) return;
   if (tab.sel?.cam.length > 1) return pinta();
+  if (S.aba === 'torneios' || (S.aba === 'jogar' && S.j.torneio)) return; // no torneio, lance jogado é lance jogado
   if (emAnalise()) {
     let n = agora();
     if (!n?.pai) return;
@@ -672,20 +706,21 @@ const IC = (d) => `<svg class="ic" viewBox="0 0 24 24">${d}</svg>`;
 const htmlMotor = () => `<div class="cartao motor"><div class="motor-topo"><button class="liga" data-acao="motor" aria-pressed="${cfg.motorOn}" title="${cfg.motorOn ? 'Pausar' : 'Ligar'} a engine (Espaço)" aria-label="${cfg.motorOn ? 'Pausar' : 'Ligar'} a engine"><span></span></button><output id="motor-nota"></output>
   <div class="identidade-motor"><strong>${esc(motor.nome || 'Soberana')}</strong><div class="dados-motor"><button data-acao="aprofundar" id="aprofundar" hidden></button><span class="fraco" id="motor-info"></span></div></div>
   </div><div class="prog"><i></i></div><div id="linhas" style="min-height:${cfg.linhas * 40}px"></div>
-  <div class="motor-pe"><label for="tempo">Tempo por lance</label>${seletor('tempo', [2, 5, 8, 15, 30, 60, 0], cfg.tempo)}<span class="vao"></span>Linhas <button class="mini" data-acao="menos" aria-label="Menos linhas" ${cfg.linhas < 2 ? 'disabled' : ''}>−</button><b>${cfg.linhas}</b><button class="mini" data-acao="mais" aria-label="Mais linhas" ${cfg.linhas > 4 ? 'disabled' : ''}>+</button></div></div>`;
+  <div class="motor-pe"><label for="tempo">Tempo por lance</label>${seletor('tempo', [2, 5, 8, 15, 30, 60, 0], cfg.tempo)}<span class="vao"></span>Linhas <button class="mini" data-acao="menos" aria-label="Menos linhas" ${cfg.linhas < 2 ? 'disabled' : ''}>−</button><b>${cfg.linhas}</b><button class="mini" data-acao="mais" aria-label="Mais linhas" ${cfg.linhas > 6 ? 'disabled' : ''}>+</button></div></div>`;
 function seletor(id, l, v) { return `<select id="${id}">${l.map((x) => `<option value="${x}" ${x === v ? 'selected' : ''}>${x ? x + ' s' : 'infinita'}</option>`).join('')}</select>`; }
-const FERR = [['desfaz', 'Voltar lance (Ctrl+Z)', '<path d="M9 5 3 11l6 6M4 11h10a7 7 0 0 1 7 7"/>'], ['abre', 'Abrir PDN', '<path d="M3 18V6h6l2 2h10v10z"/>'], ['salva', 'Salvar PDN', '<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/>'], ['gif', 'Salvar GIF ou vídeo da partida', '<path d="M4 5h16v14H4zM10 9l5 3-5 3z"/>'], ['cola', 'Colar partida ou posição', '<path d="M8 5H5v16h14V5h-3M9 3h6v4H9z"/>'], ['copia', 'Copiar posição (FEN)', '<path d="M9 9h11v12H9zM5 15H4V3h11v2"/>'], ['monta', 'Montar posição', '<path d="M4 20l1-5L16 4l4 4L9 19z"/>'], ['apaga', 'Apagar deste lance em diante', '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>'], ['estuda', 'Guardar em um estudo', '<path d="M5 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM13 6a2 2 0 0 1 2-2h5v14h-5a2 2 0 0 0-2 2"/>'], ['zera', 'Nova aba (Ctrl+T)', '<path d="M12 5v14M5 12h14"/>']];
+const FERR = [['desfaz', 'Voltar lance (Ctrl+Z)', '<path d="M9 5 3 11l6 6M4 11h10a7 7 0 0 1 7 7"/>'], ['abre', 'Abrir PDN', '<path d="M3 18V6h6l2 2h10v10z"/>'], ['salva', 'Salvar PDN', '<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/>'], ['guarda-busca', 'Guardar na busca', '<path d="M4 6c0-3 16-3 16 0v12c0 3-16 3-16 0zM4 6c0 3 16 3 16 0M4 12c0 3 16 3 16 0"/>'], ['gif', 'Salvar GIF ou vídeo da partida', '<path d="M4 5h16v14H4zM10 9l5 3-5 3z"/>'], ['cola', 'Colar partida ou posição', '<path d="M8 5H5v16h14V5h-3M9 3h6v4H9z"/>'], ['copia', 'Copiar posição (FEN)', '<path d="M9 9h11v12H9zM5 15H4V3h11v2"/>'], ['monta', 'Montar posição', '<path d="M4 20l1-5L16 4l4 4L9 19z"/>'], ['apaga', 'Apagar deste lance em diante', '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>'], ['estuda', 'Guardar em um estudo', '<path d="M5 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM13 6a2 2 0 0 1 2-2h5v14h-5a2 2 0 0 0-2 2"/>'], ['zera', 'Nova aba (Ctrl+T)', '<path d="M12 5v14M5 12h14"/>']];
 // Torneios do Lidraughts podem sortear a posição inicial: 12 pedras de cada lado, fora do lugar de sempre.
 const sorteada = (a) => a.base && !a.base.includes('K') && a.base.split(',').length === 23 && a.base.slice(2) !== INICIAL.slice(2);
 const INICIAL = Regras.fen(Regras.inicial());
-const htmlPartida = (a, vazio, ferr = '') => `<div class="cartao partida ${ferr ? '' : 'so'}">${ferr}<div class="cresce">${htmlSorteio(a)}${a.raiz.filhos.length ? htmlLances(a) : `<p class="fraco">${vazio}</p>`}</div></div>`;
+const htmlPartida = (a, vazio, ferr = '') => `<div class="cartao partida ${ferr ? '' : 'so'}">${ferr}<div class="cresce">${ferr ? htmlNomeAbertura(a) : ''}${htmlSorteio(a)}${a.raiz.filhos.length ? htmlLances(a) : `<p class="fraco">${vazio}</p>`}</div></div>`;
+function htmlNomeAbertura(a) { const n = !a.base && a.raiz.filhos.length && aberturaNo(a.atual.pai ? a.atual : ultimo(a.raiz)); return n ? `<p class="nome-abertura">${esc(n)}</p>` : ''; }
 function painelAnalisar(P) {
   const a = S.a.arv;
   const r = S.rev, v = S.a.resumo, rel = cfg.guia === 'relatorio' || r, banco = !rel && cfg.guia === 'banco', liv = !rel && cfg.guia === 'livro', off = { desfaz: !a.atual.pai || r || S.tenta, apaga: !a.atual.pai || r, monta: r, estuda: r };
   const ferr = `<div class="ferr">${FERR.map(([k, t, d]) => `<button data-acao="${k}" title="${t}" aria-label="${t}" ${off[k] ? 'disabled' : ''}>${IC(d)}</button>`).join('')}</div>`;
   P.innerHTML = `<div class="guias" role="tablist"><button role="tab" data-guia="analise" aria-selected="${!rel && !banco && !liv}">Análise</button><button role="tab" data-guia="banco" aria-selected="${banco}">Partidas</button><button role="tab" data-guia="livro" aria-selected="${liv}">Livro</button><button role="tab" data-guia="relatorio" aria-selected="${!!rel}">Relatório</button></div>
     ${banco ? htmlExplorador(a) : liv ? htmlLivro(a) : !rel ? htmlMotor() + htmlFinais() : htmlRelatorio(a)}
-    ${htmlPartida(a, 'Mova as peças para começar, ou abra uma partida em PDN.', ferr)}`;
+    ${htmlSequencia(a)}${htmlPartida(a, 'Mova as peças para começar, ou abra uma partida em PDN.', ferr)}`;
 }
 function abreAnalise(a, como) { colocaNaAba(a, como); S.tenta = S.edit = S.vivo = S.dica = null; S.aba = 'analisar'; dado('aba', S.aba); guardaAnalise(); pinta(); pensa(); }
 function abreTexto(t) { try { abreAnalise(lePdn(t)); } catch (e) { avisa(e.message); } }
@@ -940,10 +975,10 @@ const ACAO = {
     } else if (quer() && !cfg.ameaca) pensa(true);
   },
   motor() { cfg.motorOn = !cfg.motorOn; salvaCfg(); if (!cfg.motorOn) S.vivo = null; pinta(false); pensa(); },
-  mais() { cfg.linhas = Math.min(5, cfg.linhas + 1); salvaCfg(); pinta(false); pensa(); },
+  mais() { cfg.linhas = Math.min(7, cfg.linhas + 1); salvaCfg(); pinta(false); pensa(); },
   menos() { cfg.linhas = Math.max(1, cfg.linhas - 1); salvaCfg(); S.vivo = null; pinta(false); pensa(); },
-  ...ACAO_EDITOR, ...ACAO_ESTUDOS, ...ACAO_BUSCA, ...ACAO_SOBRE, ...ACAO_LIVRO,
-  comeca, personaliza(guia) { if (S.j?.montando) abrePersonaliza(guia); }, nova() { motor.para(); S.j = montagem(); cfg.virado = cfg.cor === 'p'; S.vivo = null; pinta(); }, dica, desfaz,
+  ...ACAO_EDITOR, ...ACAO_ESTUDOS, ...ACAO_BUSCA, ...ACAO_SOBRE, ...ACAO_LIVRO, ...ACAO_AUTO,
+  comeca: () => comeca(), personaliza(guia) { if (S.j?.montando) abrePersonaliza(guia); }, nova() { motor.para(); S.j = montagem(); cfg.virado = cfg.cor === 'p' && !Autojogo.ligado(); S.vivo = null; pinta(); }, dica, desfaz,
   empate() {
     const j = S.j, b = $('[data-acao=empate]'); if (!j || j.fim || j.pensando || j.empate?.pensa || !b || b.disabled) return;
     if (!b.dataset.certeza) { // confirma, para um clique sem querer não oferecer empate
@@ -959,7 +994,7 @@ const ACAO = {
   'p-temas'() { S.temas = true; if (!(S.j && S.j.pensando)) motor.para(); pinta(); },
   async abre() { const t = await motor.invoke('arquivo_abre'); if (t) abreTexto(t); },
   cola() { $('#colar-texto').value = ''; $('#colar').showModal(); },
-  async salva() { if (await motor.invoke('arquivo_salva', { nome: 'partida.pdn', texto: pdn(S.a.arv) })) avisa('Partida salva.'); },
+  async salva() { if (await motor.invoke('arquivo_salva', { nome: 'partida.pdn', texto: comMeuNome(pdn(S.a.arv)) })) avisa('Partida salva.'); },
   gif() { gif.abre(); },
   async copia() { await navigator.clipboard.writeText(Regras.fen(agora().pos)); avisa('Posição copiada em FEN.'); },
   apaga() { editaLinha(agora(), 'excluir'); },
@@ -982,7 +1017,7 @@ function troca(a) {
   if (a === 'jogar' && !S.j) S.j = montagem();
   if (a === 'estudos' && S.e.cap) cfg.virado = ladoCap(S.e.cap) === -1;
   if (a === 'puzzles' && !S.p) S.temas = true;
-  if (a === 'puzzles' && S.p && S.p.z) cfg.virado = S.p.eu === -1; else if (a === 'jogar') cfg.virado = S.j.eu ? S.j.eu === -1 : cfg.cor === 'p';
+  if (a === 'puzzles' && S.p && S.p.z) cfg.virado = S.p.eu === -1; else if (a === 'jogar') cfg.virado = S.j.eu ? S.j.eu === -1 : cfg.cor === 'p' && !S.j.auto && !Autojogo.ligado();
   if (a === 'aberturas' && S.o?.c) { cfg.virado = S.o.c.lado < 0; if (S.o.estado === 'anda') proximaAb(S.o, S.o.modo === 'castigar' ? undefined : S.o.i); if (S.o.estado === 'erro') voltaAb(); }
   pinta(); if (!jogaUnico(false)) pensa();
 }
@@ -1007,7 +1042,7 @@ document.addEventListener('click', (e) => {
     $('#minutos').value = cfg.minutos; $('#incremento').value = cfg.incremento;
     marcaRitmo(); salvaCfg();
   }
-  else if (d.nivel) { cfg.nivel = +d.nivel; salvaCfg(); pinta(false); }
+  else if (d.nivel && t.isConnected && !t.closest('#personaliza')) { cfg.nivel = +d.nivel; salvaCfg(); pinta(false); }
   else if (d.comeco) { cfg.comeco = d.comeco; salvaCfg(); pinta(); }
   else if (d.cor) { cfg.cor = d.cor; cfg.virado = d.cor === 'p'; salvaCfg(); pinta(); }
   else if (d.dif) { cfg.dif = +d.dif; salvaCfg(); if (S.temas) pinta(); else novoPuzzle(); }
@@ -1052,15 +1087,15 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
-  const k = { ArrowLeft: 'volta', ArrowRight: 'avanca', ArrowUp: 'inicio', ArrowDown: 'final', f: 'gira', s: 'setas', t: 'ameaca' }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-  if (k) { e.preventDefault(); ACAO[k](); } else if (e.key === ' ' && !e.target.matches('button')) { e.preventDefault(); ACAO.motor(); }
+  const k = { ArrowLeft: 'volta', ArrowRight: 'avanca', ArrowUp: 'inicio', ArrowDown: 'final', ...(S.a?.arv.seq && S.aba === 'analisar' && { PageUp: 'seq-volta', PageDown: 'seq-proxima' }), f: 'gira', s: 'setas', t: 'ameaca' }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (k) { e.preventDefault(); ACAO[k](); } else if (e.key === ' ' && !e.target.matches('button')) { e.preventDefault(); if (S.aba === 'jogar' && S.j?.auto && !S.j.fim) S.j.auto.pausado ? Autojogo.segue(S.j) : Autojogo.para(S.j); else ACAO.motor(); }
 });
 document.addEventListener('paste', (e) => { if ((S.aba === 'analisar' || S.aba === 'inicio') && !$('dialog[open]')) abreTexto(e.clipboardData.getData('text')); });
 $('#colar').addEventListener('close', () => { const d = $('#colar'), t = $('#colar-texto').value.trim(); if (d.returnValue === 'ok' && t) abreTexto(t); d.returnValue = ''; });
 
 // ---------- ajustes e partida do programa ----------
-const AJ_TEXTO = new Set(['abNotas', 'abSetas', 'tema', 'pecas', 'destaque', 'notacao', 'somTipo']);
-const AJ = { abNotas: '#aj-ab-notas', abSetas: '#aj-ab-setas', abBarra: '#aj-ab-barra', abFesta: '#aj-ab-festa', pecas: '#aj-pecas', destaque: '#aj-destaque', coords: '#aj-coords', alvos: '#aj-alvos', notacao: '#aj-notacao', somTipo: '#aj-som-tipo', volume: '#aj-volume', tema: '#aj-tema', threads: '#aj-threads', hash: '#aj-hash', revisao: '#aj-revisao', som: '#aj-som', obriga: '#aj-obriga', unico: '#aj-unico', confirmaSair: '#aj-sair' };
+const AJ_TEXTO = new Set(['abNotas', 'abSetas', 'tema', 'pecas', 'destaque', 'notacao', 'somTipo', 'meuNome']);
+const AJ = { abNotas: '#aj-ab-notas', abSetas: '#aj-ab-setas', abBarra: '#aj-ab-barra', abFesta: '#aj-ab-festa', pecas: '#aj-pecas', destaque: '#aj-destaque', coords: '#aj-coords', alvos: '#aj-alvos', notacao: '#aj-notacao', somTipo: '#aj-som-tipo', volume: '#aj-volume', tema: '#aj-tema', threads: '#aj-threads', hash: '#aj-hash', revisao: '#aj-revisao', som: '#aj-som', obriga: '#aj-obriga', unico: '#aj-unico', confirmaSair: '#aj-sair', meuNome: '#aj-nome' };
 let trocandoBase = false;
 const baseOcupada = () => fundo.ativo() || S.j?.pensando || S.p?.estado === 'confere' || S.tenta;
 function mostraBase() {
@@ -1114,7 +1149,7 @@ $('#base-ligada').onchange = $('#base-limite').onchange = $('#base-confere').onc
 $('#base-pasta').onclick = () => trocaBase('pasta');
 // Volta os ajustes ao padrão. Fica o que é do computador (processadores, memória, base de finais) e o controle interno.
 // Partidas, puzzles feitos, estudos e abas não são ajustes e não mudam.
-const CFG_FICA = ['threads', 'hash', 'baseOn', 'baseLimite', 'baseOferta', 'versao', 'adiada'];
+const CFG_FICA = ['meuNome', 'threads', 'hash', 'baseOn', 'baseLimite', 'baseOferta', 'versao', 'adiada'];
 function voltaPadrao() {
   const fica = Object.fromEntries(CFG_FICA.filter((k) => k in cfg).map((k) => [k, cfg[k]]));
   for (const k of Object.keys(cfg)) delete cfg[k];
@@ -1148,6 +1183,7 @@ $('#abre-ajustes').onclick = () => {
 $('#ajustes').addEventListener('close', async () => {
   for (const k in AJ) { const e = $(AJ[k]); cfg[k] = e.type === 'checkbox' ? e.checked : AJ_TEXTO.has(k) ? e.value : k === 'volume' ? +e.value : +e.value || cfg[k]; }
   cfg.threads = Math.min(Math.max(1, cfg.threads), motor.cpus || 64); cfg.hash = Math.min(4096, Math.max(16, cfg.hash));
+  cfg.meuNome = cfg.meuNome.replace(/[\t\n"\\]/g, ' ').trim(); if (S.b?.todas) { juntaPartidas(); S.b.velha = true; }
   salvaCfg(); document.body.dataset.tema = cfg.tema; aplicaAparencia(); pinta();
   if (cfg.som && !audio) requestIdleCallback(preparaAudio, { timeout: 150 });
   if ($('#ajustes').returnValue === 'boas') {
@@ -1177,7 +1213,7 @@ async function iniciaMotor() {
 }
 // Tamanho do tabuleiro: de 0 (menor) a 100 (o maior que cabe), o mesmo em todas as abas.
 // A barra de menus e a das abas descontam a mesma altura em todas as telas, para o tabuleiro não mudar de tamanho.
-const limites = () => { const topo = 30 + (cfg.semAbas ? 0 : 44), max = Math.max(320, Math.min(innerHeight - topo - (S.edit ? 152 : 96), innerWidth - (cfg.semTrilho ? 0 : 52) - 52 - 400)); return [Math.min(320, max), max]; };
+const limites = () => { const topo = 30 + (cfg.semAbas ? 0 : 44), ve = document.body.classList.contains('assistindo'), max = Math.max(320, Math.min(innerHeight - topo - (S.edit ? 152 : ve ? 40 : 96), innerWidth - (cfg.semTrilho ? 0 : 52) - 52 - (ve && innerWidth >= 1240 ? 560 : 400))); return [Math.min(320, max), max]; };
 function mede() { const [a, b] = limites(); document.documentElement.style.setProperty('--lado', Math.round(a + (b - a) * cfg.zoom / 100) + 'px'); }
 addEventListener('resize', mede);
 {
@@ -1200,7 +1236,7 @@ const carrega = (f, v) => fetch(f).then((r) => (r.ok ? r.json() : v)).catch(() =
   const inicio = performance.now();
   // Abrir o dispositivo enquanto os dados carregam, fora do gesto no tabuleiro.
   requestIdleCallback(preparaAudio, { timeout: 150 });
-  [S.banco] = await Promise.all([carrega('puzzles/banco.json', []), guardadas.abre(), sosias.abre()]);
+  [S.banco] = await Promise.all([carrega('puzzles/banco.json', []), guardadas.abre(), sosias.abre(), Torneios.abre()]);
   indexaAberturas(); if (!TEMAS[cfg.tp]) cfg.tp = 'todos';
   await carregaEstudos();
   troca(S.aba); S.abertura = { banco: performance.now() - inicio, total: performance.now() };

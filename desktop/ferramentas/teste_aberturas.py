@@ -17,7 +17,7 @@ with abre(1280, 820, INICIO) as (g, erros):
         return n
     g.wait_for_function('motor.ligado')
     j("novidades.mostra=async()=>{};baseFinais.oferece=()=>{};0"); g.wait_for_timeout(400); j("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
-    g.click('.trilho [data-aba=aberturas]'); assert g.locator('.curso-ab').count() == 15; foto('1-cursos')
+    g.click('.trilho [data-aba=aberturas]'); assert g.locator('.curso-ab').count() == 24; foto('1-cursos')
     g.hover('[data-ab-curso=g5].curso-ab'); g.wait_for_timeout(5200); assert g.locator('[data-ab-curso=g5] .pecas-mini > g').count() < 24 or j("!!previaAb"); foto('1b-previa'); g.mouse.move(700, 15)
     g.wait_for_timeout(200); assert j("previaAb===null")
     j("document.querySelector('.pag-ab').parentElement.scrollTop=9999"); foto('1c-fim')

@@ -33,7 +33,7 @@ async function consultaFinal(pos) {
 
 const htmlFinais = () => '<div class="cartao finais" id="finais" hidden></div>';
 const RES_TXT = { ganha: 'Vitória', empata: 'Empate', perde: 'Derrota' };
-const FILTROS = [['todos', 'Todos'], ['ganha', 'Vitórias'], ['empata', 'Empates'], ['perde', 'Derrotas']];
+const FILTROS = [['todos', 'Todos'], ['ganha', 'Ganham'], ['empata', 'Empatam'], ['perde', 'Perdem']];
 function textoFinal(pos, v) {
   const a = v.aqui;
   if (!a) return '';
@@ -49,7 +49,7 @@ function htmlConteudoFinais(pos, v) {
   const dist = (l) => (l.em ? `${l.em} ${l.em === 1 ? 'lance' : 'lances'}` : l.res === 'empata' ? '=' : '—');
   return `<div class="finais-topo"><strong>Base de finais${textoFinal(pos, v) ? `: <span class="${v.aqui.result}">${textoFinal(pos, v)}</span>` : ''}</strong>
       <small>${pecas(pos)} peças · vez das ${COR[pos.vez].toLowerCase()}${melhor ? ` · melhor lance: <b>${esc(verLance(melhor))}</b>` : ''}</small></div>
-    <div class="finais-filtros" role="group" aria-label="Filtrar lances">${FILTROS.map(([k, t]) => `<button data-final-filtro="${k}" aria-pressed="${f === k}" ${conta[k] ? '' : 'disabled'}>${t} <span>${conta[k]}</span></button>`).join('')}</div>
+    <div class="finais-filtros" role="group" aria-label="Filtrar lances">${FILTROS.map(([k, t]) => `<button data-final-filtro="${k}" aria-pressed="${f === k}" ${conta[k] ? '' : 'disabled'}>${t} <span>${conta[k]}</span></button>`).join('')}</div><p class="fraco finais-nota">O resultado de cada lance se os dois jogarem perfeito depois dele.</p>
     <div class="finais-rola"><table class="finais-tabela"><thead><tr><th>Lance</th><th>Resultado</th><th>Fim em</th></tr></thead><tbody>${linhas.map((l) =>
       `<tr class="${l.res || ''}"><td><button data-final="${esc(l.t)}" title="Jogar ${esc(verLance(l.t))}">${esc(verLance(l.t))}${l.t === melhor ? ' <i title="Melhor lance">★</i>' : ''}</button></td><td>${RES_TXT[l.res] || 'Fora da base'}</td><td>${dist(l)}</td></tr>`).join('')}</tbody></table></div>`;
 }

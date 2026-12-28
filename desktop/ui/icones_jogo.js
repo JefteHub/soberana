@@ -30,6 +30,7 @@ function ritmoGuardado(pdnTexto) {
 // Uma linha do histórico: ritmo, resultado, sua cor, adversário e data.
 function linhaPartida(x, i) {
   const r = ritmoGuardado(x.t), s = { V: ['ganhou', 'M7 12h10M12 7v10'], D: ['perdeu', 'M7 12h10'] }[x.r?.[0]] || ['empatou', 'M7.500 9.500h9M7.500 14.500h9'];
+  if (x.auto) return `<button class="linha-partida" data-partida="${i}"><span class="lp-ritmo" title="${r.nome}">${icRitmo(r.k)}${r.curto ? `<small>${r.curto}</small>` : ''}</span><i class="lp-fim ${x.r === 'Empate' ? 'empatou' : 'auto'}">${x.r === 'Empate' ? desenho('<path d="M7.500 9.500h9M7.500 14.500h9"/>') : `<i class="pedrinha ${x.r === 'Brancas' ? 'clara' : ''}"></i>`}</i><b>${x.r === 'Empate' ? 'Empate' : x.r}</b><span class="lp-rival" title="Autojogo: ${esc(x.n)}">${esc(x.n)}</span><span class="lp-data">${esc(x.d)}</span></button>`;
   const rival = x.dxp || x.sosia || x.n === 'Força total' ? x.n : 'Nível ' + x.n;
   return `<button class="linha-partida" data-partida="${i}"><span class="lp-ritmo" title="${r.nome}">${icRitmo(r.k)}${r.curto ? `<small>${r.curto}</small>` : ''}</span>
     <i class="lp-fim ${s[0]}">${desenho(`<path d="${s[1]}"/>`)}</i><b>${esc(x.r)}</b>

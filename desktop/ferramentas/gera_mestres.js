@@ -30,13 +30,20 @@ const LISTA = [
   ['Oleg Dashkov', 'Rússia', 'Campeão mundial em 2011', ['Дашков О.']],
   ['Valery Grebenkin', 'Ucrânia', 'Campeão mundial em 1998', ['Гребёнкин В.']],
   ['Murodoullo Amrilloev', 'Tajiquistão', 'Campeão mundial em 1993', ['Амриллоев М.']],
-  ['Iser Kuperman', 'União Soviética', 'Campeão mundial em 1993, entre os quatro empatados', ['Куперман И.']],
+  ['Iser Kuperman', 'União Soviética', 'Sete vezes campeão mundial nas damas de 100 casas', ['Куперман И.', 'Куперман']],
   ['Vladimir Vigman', 'União Soviética', 'Vice-campeão mundial em 1985, 1987 e 1989', ['Вигман В.']],
   ['Igor Makarenkov', 'Ucrânia', 'Vice-campeão mundial em 1999', ['Макаренков И.']],
   ['Gennady Shapiro', 'Letônia', 'Terceiro no mundial de 1996', ['Шапиро Г.']],
-  ['Zinovy Tsirik', 'União Soviética', 'Clássico soviético', ['Цирик З.И.', 'Цирик З.']],
-  ['Vasily Sokov', 'União Soviética', 'Clássico soviético', ['Соков В.'], 1945],
+  ['Viktor Litvinovich', 'União Soviética', 'Campeão soviético em 1965, 1971 e 1979', ['Литвинович В.', 'Литвинович В.С.']],
+  ['Boris Blinder', 'União Soviética', 'Campeão soviético em 1934 e 1952', ['Блиндер Б.', 'Блиндер Б.М.']],
+  ['Igor Timkovsky', 'União Soviética', 'Campeão soviético em 1934', ['Тимковский И.'], 1941],
+  ['Vasily Medkov', 'União Soviética', 'Campeão soviético em 1924, 1925 e 1928', ['Медков В.', 'Медков В.В.'], 1933],
+  ['Vitaly Gabrielyan', 'União Soviética', 'Campeão soviético em 1966, 1969, 1973 e 1977', ['Габриелян В.', 'Габриелян В.Р.']],
+  ['Zinovy Tsirik', 'União Soviética', 'Seis vezes campeão soviético', ['Цирик З.И.', 'Цирик З.']],
+  ['Vasily Sokov', 'União Soviética', 'Campeão soviético em 1938 e grande teórico', ['Соков В.'], 1945],
 ];
+// Aparecem também na categoria Lendas: indicados por jogadores e conferidos nos títulos soviéticos e mundiais.
+const LENDAS = new Set(['Alexander Shvartsman', 'Iser Kuperman', 'Viktor Litvinovich', 'Vasily Sokov', 'Boris Blinder', 'Zinovy Tsirik', 'Igor Timkovsky', 'Vasily Medkov', 'Vitaly Gabrielyan', 'Arkadiy Plakhin']);
 const le = (f, cp) => { const b = fs.readFileSync(f); let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { t = new TextDecoder(cp).decode(b); } return t.replace(/\r/g, ''); };
 const t = le(process.argv[2], 'windows-1251') + '\n\n' + le(process.argv[3], 'windows-1252'), de = new Map(LISTA.flatMap((m, i) => m[3].map((n) => [n, i])));
 const jogos = LISTA.map(() => []), vistos = new Set(); let br = 0, cortadas = 0;
@@ -48,6 +55,6 @@ for (const g of t.split(/\n\s*\n(?=\[White )/)) {
   const r = { '2-0': 1, '1-0': 1, '0-2': 2, '0-1': 2, '1-1': 0, '1/2-1/2': 0 }[(c.Result || '').replace(/t$/, '')] ?? '';
   for (const [n, k] of [[c.White, 'b'], [c.Black, 'p']]) if (de.has(n)) { const i = de.get(n), ate = LISTA[i][4]; if (ate && !(+(c.Date || '').slice(0, 4) <= ate && +c.Date.slice(0, 4) > 0)) continue; const id = i + k + s; if (!vistos.has(id)) { vistos.add(id); jogos[i].push([(c.Date || '').slice(0, 4).replace(/\D/g, '') || '0', k, r, s]); } }
 }
-const sai = []; LISTA.forEach((m, i) => { const l = jogos[i].sort((a, b) => b[0] - a[0]).slice(0, 600); sai.push('#' + m.slice(0, 3).join('\t')); for (const [ano, k, r, s] of l) sai.push([k, r, ano, s].join('\t')); console.log(m[0], l.length, 'partidas', l.at(-1)?.[0], 'a', l[0]?.[0]); });
+const sai = []; LISTA.forEach((m, i) => { const l = jogos[i].sort((a, b) => b[0] - a[0]).slice(0, 600); sai.push('#' + [...m.slice(0, 3), ...(LENDAS.has(m[0]) ? ['L'] : [])].join('\t')); for (const [ano, k, r, s] of l) sai.push([k, r, ano, s].join('\t')); console.log(m[0], l.length, 'partidas', l.at(-1)?.[0], 'a', l[0]?.[0]); });
 console.log('brasileiras', br, 'interrompidas por lance ilegal', cortadas);
 fs.writeFileSync(path.join(__dirname, '../ui/mestres.txt'), sai.join('\n')); console.log(fs.statSync(path.join(__dirname, '../ui/mestres.txt')).size);

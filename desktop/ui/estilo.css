@@ -40,7 +40,7 @@ svg.ic { width: 20px; height: 20px; display: block; fill: none; stroke: currentC
 .jogador { padding-left: 26px; height: 40px; display: flex; align-items: center; gap: 9px; color: var(--forte); font-weight: 600; }
 .jogador small { font-size: 13px; font-weight: 400; color: var(--fraco); }
 
-.jogador .tomadas { margin-left: auto; display: flex; } .jogador .tomadas i { width: 14px; height: 14px; border-radius: 50%; margin-left: -4px; border: 1px solid var(--fundo); background: #fff; } .jogador .tomadas i.p { background: #000; border-color: #6A6E75; }
+.conta-pecas { min-width: 18px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; } .jogador .tomadas { margin-left: auto; display: flex; } .jogador .tomadas i { width: 14px; height: 14px; border-radius: 50%; margin-left: -4px; border: 1px solid var(--fundo); background: #fff; } .jogador .tomadas i.p { background: #000; border-color: #6A6E75; }
 .quadro { display: flex; gap: 8px; position: relative; }
 #puxador { position: absolute; right: -3px; bottom: -3px; width: 26px; height: 26px; padding: 5px; background: none !important; cursor: nwse-resize; touch-action: none; color: #16171A; opacity: .55; } #puxador:hover, .puxando #puxador { opacity: 1; } #puxador svg { width: 100%; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .puxando, .puxando * { cursor: nwse-resize !important; }
@@ -521,10 +521,10 @@ body.sem-trilho { --trilho: 0px; } .sem-trilho .trilho { visibility: hidden; ove
 .aj-linha > div:first-child { min-width: 0; } .aj-linha strong { display: block; color: var(--forte); font-weight: 500; } .aj-linha small { display: block; color: var(--fraco); font-size: 12.5px; margin-top: 1px; }
 .aj-linha select { min-width: 200px; } .aj-linha input[type=number] { width: 110px; } .aj-linha .botoes { flex: none; display: flex; gap: 8px; }
 .aj-linha > button { min-width: 90px; }
-#ajustes input[role=switch] { appearance: none; flex: none; width: 40px; height: 22px; background: #484e58; border-radius: 14px; margin: 0; cursor: pointer; transition: background .15s; }
-#ajustes input[role=switch]::before { content: ''; display: block; width: 16px; height: 16px; margin: 3px; background: white; border-radius: 50%; transition: transform .15s; }
-#ajustes input[role=switch]:checked { background: #247bc9; } #ajustes input[role=switch]:checked::before { transform: translateX(18px); }
-#ajustes input[role=switch]:disabled { opacity: .4; cursor: default; }
+:is(#ajustes,.torneios) input[role=switch] { appearance: none; flex: none; width: 40px; height: 22px; background: #484e58; border-radius: 14px; margin: 0; cursor: pointer; transition: background .15s; }
+:is(#ajustes,.torneios) input[role=switch]::before { content: ''; display: block; width: 16px; height: 16px; margin: 3px; background: white; border-radius: 50%; transition: transform .15s; }
+:is(#ajustes,.torneios) input[role=switch]:checked { background: #247bc9; } :is(#ajustes,.torneios) input[role=switch]:checked::before { transform: translateX(18px); }
+:is(#ajustes,.torneios) input[role=switch]:disabled { opacity: .4; cursor: default; }
 .aj-estado { padding: 12px 0; } .aj-estado p { color: var(--fraco); font-size: 13px; }
 .aj-nada { color: var(--fraco); padding: 30px 0; }
 .aj-oculta { display: none !important; }

@@ -6,7 +6,7 @@ const bancoLocal = {
   async faz(t, modo, f) { const db = await this.abre(); return new Promise((ok, ruim) => { const x = db.transaction(t, modo), r = f(x.objectStore(t)); x.oncomplete = () => ok(r && r.result); x.onerror = x.onabort = () => ruim(x.error); }); },
   todos(t) { return this.faz(t, 'readonly', (o) => o.getAll()); },
   guarda(t, ...l) { return this.faz(t, 'readwrite', (o) => { for (const x of l) o.put(x); }); },
-  apaga(t, id) { return this.faz(t, 'readwrite', (o) => o.delete(id)); },
+  apaga(t, ...ids) { return this.faz(t, 'readwrite', (o) => { for (const id of ids) o.delete(id); }); },
 };
 const textoRico = (t) => esc(t).replace(/\*\*(\S.*?)\*\*/g, '<b>$1</b>').replace(/\*(\S.*?)\*/g, '<i>$1</i>'); // **negrito** e *itálico*
 // ---------- símbolos ----------
@@ -103,9 +103,9 @@ const PARTIDAS_ESTUDO = {
 function editaEstudo(x) {
   const n = x || novoEstudo();
   formulario(x ? 'Editar estudo' : 'Novo estudo', [['nome', 'Nome', 'texto', n.nome], ...(x ? [] : [['molde', 'Começar com', 'escolha', Object.entries(PARTIDAS_ESTUDO).map(([k, v]) => [k, v[0]]), 'vazio']]), ['icone', 'Ícone', 'icone', ICONES, n.icone], ['sobre', 'Descrição', 'area', n.sobre], ['temas', 'Temas, separados por vírgula', 'texto', n.temas.join(', ')], ['fixo', 'Aviso que aparece em todos os capítulos', 'area', n.fixo]], x ? 'Salvar' : 'Criar estudo', (v) => {
-    const molde = PARTIDAS_ESTUDO[v.molde]; delete v.molde; if (molde) n.caps = molde[1].map(([nome, texto, modo = 'normal']) => novoCap({ nome, modo, texto }));
+    const molde = PARTIDAS_ESTUDO[v.molde], moldeLivro = v.molde === 'livro'; delete v.molde; if (molde) n.caps = molde[1].map(([nome, texto, modo = 'normal']) => novoCap({ nome, modo, texto }));
     Object.assign(n, v, { nome: v.nome || 'Meu estudo', temas: [...new Set(v.temas.split(',').map((t) => t.trim()).filter(Boolean))] });
-    if (!x) S.e.lista.push(n); salvaEstudo(n); x ? pinta() : abreEstudo(n);
+    if (!x) S.e.lista.push(n); salvaEstudo(n); if (x) pinta(); else { abreEstudo(n); if (moldeLivro) abreEditora(n, 'escreve'); }
   });
 }
 const DADOS_CAP = (c) => [['lado', 'Lado de baixo do tabuleiro', 'escolha', [[0, 'Automático'], [1, 'Brancas'], [-1, 'Pretas']], c.lado], ['modo', 'Como será lido', 'escolha', Object.entries(MODO).map(([k, v]) => [k, v[0]]), c.modo], ['fixo', 'Aviso fixo do capítulo', 'area', c.fixo]];
@@ -169,7 +169,7 @@ function painelEstudo(P) {
   $('#origem').innerHTML = `<div class="cartao cab-estudo"><button data-acao="es-fecha">‹ Todos os estudos</button><div class="titulo-tema">${icEstudo(x.icone)}<h2>${esc(x.nome)}</h2><button class="mais" data-menu-estudo="${x.id}" aria-label="Opções do estudo" title="Opções do estudo">•••</button></div>${x.fixo ? `<p class="descricao">${esc(x.fixo)}</p>` : ''}<button class="faz-livro" data-acao="es-livro">Fazer um livro</button></div>
     <div class="cartao capitulos"><ol>${x.caps.map((y, i) => `<li draggable="true" data-arrasta-cap="${i}" class="${y === c ? 'aqui' : ''}"><button data-cap="${i}" ${y === c ? 'aria-current="true"' : ''}><span>${i + 1}</span>${esc(y.nome)}</button><button class="mais" data-menu-cap="${i}" aria-label="Opções do capítulo ${i + 1}" title="Opções do capítulo">•••</button></li>`).join('')}</ol><button class="novo" data-acao="cap-novo">+ Novo capítulo</button></div>`;
   const topo = `<div class="escolha modo-cap" role="group" aria-label="Modo"><button data-ler="" aria-pressed="${!ler}">Editar</button><button data-ler="1" aria-pressed="${ler}">${{ licao: 'Fazer a lição', treino: 'Praticar' }[c.modo] || 'Ler'}</button></div>`;
-  const fixo = (c.fixo ? `<p class="aviso-cap">${esc(c.fixo)}</p>` : '') + (ler && c.texto ? `<div class="cartao leitura">${c.texto.split(/\n+/).filter((t) => t.trim()).map((t) => (/^#+\s/.test(t) ? `<h3>${esc(t.replace(/^#+\s*/, ''))}</h3>` : `<p>${textoRico(t)}</p>`)).join('')}</div>` : ''), lista = htmlPartida(a, 'Mova as peças para começar o capítulo.');
+  const fixo = (c.fixo ? `<p class="aviso-cap">${esc(c.fixo)}</p>` : '') + (ler && c.texto ? `<div class="cartao leitura">${htmlTexto(c.texto, true)}</div>` : ''), lista = htmlPartida(a, 'Mova as peças para começar o capítulo.');
   P.innerHTML = topo + fixo + (ler ? painelLeitura() + (c.modo === 'licao' || c.modo === 'treino' ? '' : lista) : htmlMotor() + lista + painelNotas(n));
   $('.motor', P)?.classList.toggle('pausado', !cfg.motorOn);
 }
@@ -178,7 +178,7 @@ function painelNotas(n) {
   const c = S.e.cap, g = GUIAS_NOTA[S.e.guia] ? S.e.guia : 'comentar', { cab } = S.e.arv, onde = n.pai ? `${n.txt}` : 'a posição inicial';
   const corpo = {
     comentar: () => `<textarea data-nota="com" rows="3" aria-label="Comentário" placeholder="Explique ${esc(onde)}">${esc(n.com || '')}</textarea>${n.pai ? `<div class="marcas rapidas">${botoesMarca(MARCAS[0], n, true)}</div>` : ''}<button class="marca-dia" data-acao="no-diagrama" aria-pressed="${!!n.dia}" title="No livro, esta posição aparece desenhada">Pôr um diagrama aqui no livro</button>`,
-    texto: () => `<textarea data-texto-cap rows="8" aria-label="Texto do capítulo" placeholder="Uma introdução ou explicação deste capítulo">${esc(c.texto || '')}</textarea><p class="fraco">Aparece antes dos lances, na leitura e no livro. Uma linha com # no começo vira subtítulo. Use **negrito** e *itálico*.</p>`,
+    texto: () => `<textarea data-texto-cap rows="8" aria-label="Texto do capítulo" placeholder="Uma introdução ou explicação deste capítulo">${esc(c.texto || '')}</textarea><p class="fraco">Aparece antes dos lances, na leitura e no livro. Para escrever com negrito, listas, imagens e ver as páginas, <button class="es-link" data-acao="es-escreve">abra a folha do livro</button>.</p>`,
     marcas: () => (n.pai ? MARCAS.map((m) => `<h3>${m[0]}</h3><div class="marcas">${botoesMarca(m, n)}</div>`).join('') : '<p class="fraco">Escolha um lance na lista para marcar.</p>'),
     licao: () => (c.modo !== 'licao' ? '<p>Este capítulo ainda não é uma lição. Na lição, a pessoa tenta achar os lances da linha principal.</p><div class="botoes"><button data-acao="vira-licao">Transformar em lição</button></div>'
       : `<label>Dica nesta posição<textarea data-nota="dica" rows="2" placeholder="Uma ajuda, sem entregar o lance">${esc(n.dica || '')}</textarea></label><label>Resposta para qualquer lance errado<textarea data-nota="errado" rows="2" placeholder="Por que os outros lances não servem">${esc(n.errado || '')}</textarea></label><p class="fraco">Para explicar um erro específico, jogue esse lance como variante e escreva um comentário nele.</p>`),
@@ -265,6 +265,7 @@ const ACAO_ESTUDOS = {
   async 'cap-pdn'() { guardaCapJa(); await navigator.clipboard.writeText(textoEstudo(S.e.est, S.e.cap)); avisa('PDN do capítulo copiado.'); },
   'cap-imagem'() { return copiaImagem(agora().pos); }, 'cap-joga'() { jogaDaqui(agora().pos); },
   'cap-prox'() { const x = S.e.est, i = x.caps.indexOf(S.e.cap) + 1; abreEstudo(x, i); modoLeitura(true); },
+  'es-escreve'() { abreEditora(S.e.est, 'escreve'); },
   'vira-licao'() { S.e.cap.modo = 'licao'; salvaEstudo(S.e.est); pinta(); },
   'lic-volta'() { const l = S.e.lic; l.estado = 'vez'; S.e.arv.atual = l.ponta; S.dica = null; pinta(); },
   'lic-segue': respondeLicao,

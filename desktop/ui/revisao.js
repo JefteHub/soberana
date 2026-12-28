@@ -71,17 +71,65 @@ function valorRevisao(cp, pos) {
   const p = WDL.posicao(cp,pos);
   return p.vitoria + p.empate / 2;
 }
-// Código do lance no livro de teoria, ou null quando a sequência já saiu dele.
+// O lance está no livro quando a posição a que ele chega é teoria, em qualquer ordem de lances. Fora dele, null.
 function livroDe(arv, n) {
-  const l = caminho(n); if (arv.base || l.length > 25) return null;
-  let codigo = '';
-  for (let i = 1; i < l.length; i++) {
-    const k = Regras.lances(l[i - 1].pos).findIndex((m) => Regras.nota(m) === l[i].txt);
-    if (k < 0) return null;
-    codigo += String.fromCharCode(40 + k);
-  }
-  return Object.hasOwn(TEORIA, codigo) ? { codigo, sequencia: l.slice(1).map((x) => x.txt).join(' ') } : null;
+  if (arv.base || !n.pai || caminho(n).length > 31) return null;
+  const codigo = chaveTeoria(Regras.fen(n.pos)); return Object.hasOwn(TEORIA, codigo) ? { codigo } : null;
 }
+// Nome da abertura pela posição, também quando os lances vieram em outra ordem. Vale a última com nome no caminho.
+let nomePorPosicao = null;
+function aberturaNo(n) {
+  if (!nomePorPosicao) { nomePorPosicao = new Map(); for (const [nome, t] of ABERTURAS) { const k = Regras.fen(posDe(t)); if (!nomePorPosicao.has(k)) nomePorPosicao.set(k, nome); } }
+  const l = caminho(n); let nome = ''; if (Regras.fen(l[0].pos) !== INICIAL) return '';
+  for (const x of l.slice(1, 25)) nome = nomePorPosicao.get(Regras.fen(x.pos)) || nome;
+  return nome;
+}
+// O que se sabe de cada posição: os nomes que ainda saem dela e o que os cursos dizem de cada lance.
+let mapaTeoria = null;
+function montaTeoria() {
+  const leva = new Map(), curso = new Map(), fecha = new Map();
+  for (const [nome, t, ruim] of ABERTURAS) {
+    let p = Regras.inicial(); const l = t.split(' ');
+    l.forEach((x, i) => {
+      p = Regras.aplica(p, Regras.acha(p, x)); if (ruim || i === l.length - 1) return;
+      const k = Regras.fen(p), m = leva.get(k) || new Map(), falta = l.length - 1 - i; leva.set(k, m); m.set(nome, Math.min(falta, m.get(nome) ?? 99));
+    });
+  }
+  for (const c of CURSOS) {
+    const p = posDeTexto(c.lances); if (p) fecha.set(Regras.fen(p), c);
+    for (const s of c.linhas) {
+      let q = Regras.inicial();
+      for (const t of s.split(' ')) { const m = Regras.acha(q, t); if (!m) break; const f = Regras.fen(q), k = f + t, texto = (q.vez === c.lado && NOTAS_CURSO[f]) || ''; if (!curso.get(k)?.texto) curso.set(k, { c, texto }); q = Regras.aplica(q, m); }
+    }
+  }
+  return mapaTeoria = { leva, curso, fecha };
+}
+const juntaNomes = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l.at(-1) : l[0] || '');
+// Tudo o que o cartão mostra de um lance teórico.
+function fichaTeoria(n) {
+  const M = mapaTeoria || montaTeoria(), pessoas = (p) => TEORIA[chaveTeoria(Regras.fen(p))] || 0, k = Regras.fen(n.pos), t = caminho(n).slice(1).map((x) => verLance(x.txt));
+  const antes = n.pai.pai ? aberturaNo(n.pai) : '', nome = aberturaNo(n), lance = verLance(n.txt);
+  const continua = (p) => Regras.lances(p).map((m) => [verLance(Regras.nota(m)), pessoas(Regras.aplica(p, m))]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
+  const iguais = continua(n.pai.pos), nota = M.curso.get(Regras.fen(n.pai.pos) + n.txt), aqui = M.fecha.get(k);
+  return {
+    nome: nome || (t.length === 1 ? `Saída ${t[0]}` : t.length === 2 ? `Resposta ${t[1]} à saída ${t[0]}` : `Linha ${t.join(' ')}`),
+    variante: !nome ? '' : !antes ? 'A abertura ganha o nome neste lance.' : nome !== antes ? `Até aqui era ${antes}.` : `Variante com ${lance}.`,
+    ideia: nota?.texto || aqui?.ideia || '', curso: nota?.c || aqui || null, pessoas: n.rv?.pessoas || pessoas(n.pos), lugar: iguais.findIndex((x) => x[0] === lance), iguais, segue: continua(n.pos).slice(0, 3),
+    leva: [...(M.leva.get(k) || [])].filter((x) => x[0] !== nome).sort((a, b) => a[1] - b[1]).slice(0, 4).map((x) => x[0]),
+  };
+}
+function textoTeoria(n, f = fichaTeoria(n)) {
+  const outros = f.iguais.length > 1;
+  return [f.ideia, outros && !f.lugar ? `É o lance mais jogado aqui. Depois vem ${f.iguais[1][0]}.` : outros && f.lugar > 0 ? `É o ${f.lugar + 1}º lance mais jogado aqui. O primeiro é ${f.iguais[0][0]}.` : '',
+    f.pessoas ? `${num(f.pessoas)} jogadores passaram por esta posição.` : 'Faz parte do repertório de aberturas.', f.leva.length ? `Daqui ${f.leva.length > 1 ? 'saem' : 'sai'} ${juntaNomes(f.leva)}.` : ''].filter(Boolean).join(' ');
+}
+function htmlTeoria(n) {
+  const f = fichaTeoria(n), maior = f.segue[0]?.[1] || 1;
+  return `<div class="teoria"><p class="nome-teoria">${esc(f.nome)}</p>${f.variante ? `<p class="fraco">${esc(f.variante)}</p>` : ''}<p>${esc(textoTeoria(n, f))}</p>
+    ${f.segue.length ? `<div class="segue-teoria"><h4>O que se joga depois</h4>${f.segue.map(([t, q]) => `<div><b>${t}</b><i style="--p:${Math.round(100 * q / maior)}%"></i><span>${num(q)} jogadores</span></div>`).join('')}</div>` : ''}
+    ${f.curso ? `<button data-treina-ab="${f.curso.id}">Treinar ${esc(f.curso.nome)}</button>` : ''}</div>`;
+}
+document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-treina-ab]'); if (b) { troca('aberturas'); abreCurso(b.dataset.treinaAb); } });
 // Classifica um lance. x e y são as análises antes e depois dele; antes é o que o adversário tinha acabado de perder.
 function julga(n, x, y, antes, livro) {
   const a = n.pai, k = a.pos.vez, ls = Regras.lances(a.pos), teoria = !!livro; n.cl = null; n.rv = null;
@@ -99,7 +147,7 @@ function julga(n, x, y, antes, livro) {
     : teoria ? 'l' : especial || (topo ? 't' : 'o');
   n.cl = tipo;
   const outra=alternativas.find(l=>l.pv[0]!==n.txt);
-  n.rv = { tipo, A, B, prova, outra, abertura: teoria ? nomeAbertura(livro.sequencia) : '', pessoas: teoria ? TEORIA[livro.codigo] : 0, melhor: x.l[0].pv, linha: (jogada || x.l[0]).pv, sozinho: sozinho(x.l.map((l) => pt(l.cp))), resposta: y.l?.[0]?.pv || [], ruim: 'imeg'.includes(tipo) };
+  n.rv = { tipo, A, B, prova, outra, abertura: teoria ? aberturaNo(n) : '', pessoas: teoria ? TEORIA[livro.codigo] : 0, melhor: x.l[0].pv, linha: (jogada || x.l[0]).pv, sozinho: sozinho(x.l.map((l) => pt(l.cp))), resposta: y.l?.[0]?.pv || [], ruim: 'imeg'.includes(tipo) };
   return { tipo, topo, teoria, perda, A, alternativas };
 }
 function resume(doc, L, q, eu) {
@@ -162,7 +210,7 @@ function explica(n) {
     if (!t) t = `Com empate valendo meio ponto, o aproveitamento esperado cai de ${pc(v.A)} para ${pc(v.B)}. `;
     return t + oMelhor;
   }
-  if (v.tipo==='l') return (v.abertura ? v.abertura+'. ' : '') + (v.pessoas ? v.pessoas+' jogadores diferentes seguiram esta sequência.' : 'A sequência faz parte do repertório de aberturas.');
+  if (v.tipo==='l') return (v.abertura ? v.abertura+'. ' : '') + textoTeoria(n);
   if (v.tipo==='b') {
     const t=v.prova, saldo=v.B>=.95?'mantém a vitória':v.B>.55?'fica em vantagem':'mantém o equilíbrio';
     return t.tipo==='contra'
@@ -214,7 +262,7 @@ async function continuacao() {
 
 // ---------- telas ----------
 // Veredito: o lance em destaque, a classificação ao lado e a nota à direita. O fundo leva a cor da classificação.
-const htmlFala = (n) => `<div class="veredito">${selo(n.rv.tipo)}<div><b>${verLance(n.txt)}</b><span>${TIPO[n.rv.tipo]}</span></div><output>${fmt(notaExibida(n), n.pos)}</output></div><p>${esc(explica(n))}</p>`;
+const htmlFala = (n) => `<div class="veredito">${selo(n.rv.tipo)}<div><b>${verLance(n.txt)}</b><span>${TIPO[n.rv.tipo]}</span></div><output>${fmt(notaExibida(n), n.pos)}</output></div>${n.rv.tipo === 'l' ? htmlTeoria(n) : `<p>${esc(explica(n))}</p>`}`;
 function htmlTreinador() {
   const n = agora(), R = S.a.resumo, T = S.tenta;
   if (T) return `<div class="cartao treino"><div class="fala"><i class="disco ${T.de.pos.vez === 1 ? '' : 'p'}"></i><div><strong>${T.feito ? 'Isso!' : `Ache um lance melhor que ${T.ruim}`}</strong><p class="${T.msg ? T.msg[0] : ''}">${T.msg ? esc(T.msg[1]) : `É a vez ${T.de.pos.vez === 1 ? 'das brancas' : 'das pretas'}.`}</p></div></div>

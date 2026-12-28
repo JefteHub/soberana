@@ -77,9 +77,11 @@
   // repete: aceita o erro que é a maioria do que ele jogou ali, em duas vezes ou mais.
   const sorteia = (P, sorte) => { let r = sorte * P.reduce((a, b) => a + b, 0), i = 0; for (; i < P.length - 1; i++) { r -= P[i]; if (r < 0) break; } while (i > 0 && !P[i]) i--; return P[i] ? i : -1; };
   // Posição conhecida: só o que ele jogou ali, na mesma proporção ou, com melhor, o mais forte dos que ele costuma jogar. -1 quando nada dele serve.
-  function daLinha(E, d, perde, { repete = true, limite = .1, melhor = false, sorte = Math.random() } = {}) {
+  function daLinha(E, d, perde, { repete = true, limite = .1, melhor = false, usos = null, sorte = Math.random() } = {}) {
     const e = noLivro(E, d.pos); if (!e) return { i: -1 };
     const v = d.ls.map((m) => e[R.nota(m)] || 0), de = v.reduce((a, b) => a + b, 0), P = v.map((x, i) => (perde[i] > limite && !(repete && x >= 2 && x * 2 > de) ? 0 : x)), m = Math.max(...P);
+    // usos: quantas vezes ele fez cada lance nas últimas partidas. O que já saiu perde a vez, e os menos comuns dele também aparecem.
+    if (usos && m) { if (melhor) perde = perde.map((x, i) => x + .02 * usos[i]); else { const i = sorteia(P.map((x, i) => Math.sqrt(x) / 4 ** usos[i]), sorte); return { i, vezes: v[i] || 0, de, erro: perde[i] > limite }; } }
     // melhor: entre os que ele costuma jogar (os raros ficam de fora), o que a Soberana prefere.
     const i = melhor && m ? P.reduce((a, x, i) => (x >= .2 * m && (a < 0 || perde[i] < perde[a] || (perde[i] === perde[a] && x > P[a])) ? i : a), -1) : sorteia(P, sorte);
     return { i, vezes: v[i] || 0, de, erro: perde[i] > limite };

@@ -19,7 +19,7 @@ def local(r):
     url = r.request.url
     if url.startswith(('https://lidraughts.org/api/', 'https://raw.githubusercontent.com/')):  # o teste nunca usa a internet
         return r.abort()
-    assert url.startswith('http://localhost/')
+    assert url.startswith('http://localhost/'), url
     nome = url.split('localhost/')[1]
     if nome == 'partidas/banco.txt':
         return r.fulfill(body='\n'.join(amostra))
