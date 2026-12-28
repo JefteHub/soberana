@@ -12,6 +12,7 @@ function paletas() {
     }).join('')}</div>`;
   }
 }
+const IC_BUSCA_POS = '<path d="M4 6h16M4 11h7M4 16h5"/><circle cx="15.5" cy="14.5" r="4"/><path d="M18.5 17.500L21 20"/>';
 const casaRuim = (s, v) => { const r = Math.abs(v) === 1 && Regras.promove(s, v); if (r) avisa('Na última fileira a pedra vira dama.'); return r; };
 // ponto = null quando o mouse arrasta pintando; aí não troca nem apaga o que já foi posto.
 function pintaCasa(s, ponto) {
@@ -40,7 +41,7 @@ function painelEditor(P) {
       ${linha('ed-inicial', 'Posição inicial', '<path d="M4 9a8.5 8.5 0 1 1-.5 5M4 4v5h5"/>')}${linha('ed-limpa', 'Limpar tabuleiro', FERRAMENTA.lixo[1])}${linha('gira', 'Girar tabuleiro', '<path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/>')}
       ${linha('ed-imagem', 'Copiar imagem da posição', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 5"/><circle cx="15.5" cy="9" r="1.2"/>')}</div>
     <div class="cartao comandos destino">
-      ${E.para ? linha('ed-estuda', 'Usar no capítulo', '<path d="M5 12l5 5L20 6"/>', no) : linha('ed-usa', 'Analisar', '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.500L21 21"/>', no) + linha('ed-joga', 'Jogar daqui contra a Soberana', '<circle cx="9" cy="9" r="5.5"/><circle cx="15" cy="15" r="5.5"/>', no) + linha('ed-estuda', 'Criar um capítulo de estudo', '<path d="M5 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM13 6a2 2 0 0 1 2-2h5v14h-5a2 2 0 0 0-2 2"/>', no)}
+      ${E.para ? linha('ed-estuda', E.volta === 'busca' ? 'Buscar partidas com esta posição' : 'Usar no capítulo', E.volta === 'busca' ? IC_BUSCA_POS : '<path d="M5 12l5 5L20 6"/>', no) : linha('ed-busca', 'Buscar partidas com esta posição', IC_BUSCA_POS, no) + linha('ed-usa', 'Analisar', '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.500L21 21"/>', no) + linha('ed-joga', 'Jogar daqui contra a Soberana', '<circle cx="9" cy="9" r="5.5"/><circle cx="15" cy="15" r="5.5"/>', no) + linha('ed-estuda', 'Criar um capítulo de estudo', '<path d="M5 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM13 6a2 2 0 0 1 2-2h5v14h-5a2 2 0 0 0-2 2"/>', no)}
       ${linha('ed-cancela', 'Voltar sem mudar', '<path d="M6 6l12 12M18 6L6 18"/>')}</div>
     <div class="cartao editor"><label class="campo-fen"><span>FEN</span><input id="ed-fen" spellcheck="false" value="${esc(Regras.fen(E.pos))}"><button data-acao="ed-fen" title="Copiar FEN" aria-label="Copiar FEN">${IC('<path d="M9 9h11v12H9zM5 15H4V3h11v2"/>')}</button></label>
       <p class="fraco">Clique para pôr ou tirar uma peça, ou segure e arraste para pôr várias. Com a mão, arraste as peças; para tirar, solte fora do tabuleiro.</p></div>`;
@@ -60,14 +61,15 @@ function imagemPosicao(pos, virado) {
 async function copiaImagem(pos) {
   try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': imagemPosicao(pos, cfg.virado) })]); avisa('Imagem copiada. Cole onde quiser.'); } catch { avisa('Não foi possível copiar a imagem.'); }
 }
-function abreEditor(para = null, pos = null) { const n = S.a.arv.atual; pos = pos || n.pos; if (S.aba !== 'analisar') troca('analisar'); S.edit = { v: 'mao', para, pos: { ...Regras.inicial(), vez: pos.vez, p: pos.p.slice() } }; pinta(); pensa(); }
+function abreEditor(para = null, pos = null, volta = 'estudos') { const n = S.a.arv.atual; pos = pos || n.pos; if (S.aba !== 'analisar') troca('analisar'); S.edit = { v: 'mao', para, volta, pos: { ...Regras.inicial(), vez: pos.vez, p: pos.p.slice() } }; pinta(); pensa(); }
 const ACAO_EDITOR = {
   monta() { if (!S.rev) abreEditor(); },
   'ed-limpa'() { S.edit.pos.p.fill(0); pinta(); }, 'ed-inicial'() { S.edit.pos = Regras.inicial(); pinta(); },
-  'ed-cancela'() { const para = S.edit.para; S.edit = null; if (para) return troca('estudos'); pinta(); pensa(); },
+  'ed-cancela'() { const { para, volta } = S.edit; S.edit = null; if (para) return troca(volta); pinta(); pensa(); },
   'ed-usa'() { const p = posEditada(); if (p) abreAnalise(arvore(p, Regras.fen(p)), { aqui: true }); },
   'ed-joga'() { const p = posEditada(); if (p) jogaDaqui(p); },
   'ed-estuda'() { const p = posEditada(); if (!p) return; const para = S.edit.para; S.edit = null; para ? para(Regras.fen(p)) : guardaEmEstudo(arvore(p, Regras.fen(p)), 'Posição'); },
+  'ed-busca'() { const p = posEditada(); if (p) return buscaPosicao(p); },
   'ed-imagem'() { return copiaImagem(S.edit.pos); },
   async 'ed-fen'() { await navigator.clipboard.writeText(Regras.fen(S.edit.pos)); avisa('Posição copiada em FEN.'); },
 };

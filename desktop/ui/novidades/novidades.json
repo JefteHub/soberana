@@ -1,6 +1,11 @@
 {
-  "versao": "0.9.4",
+  "versao": "0.9.5",
   "itens": [
+    {
+      "img": "posicao.webp",
+      "titulo": "Busque por posição num clique",
+      "texto": "A posição agora fica no alto da Busca avançada. Use a da análise ou monte outra no tabuleiro. Na guia Partidas, o botão Ver todas abre a lista completa."
+    },
     {
       "img": "torneios.webp",
       "titulo": "Monte seus torneios",
@@ -25,11 +30,6 @@
       "img": "escrever.webp",
       "titulo": "Escreva o seu livro",
       "texto": "A folha de escrever tem títulos, listas, diagramas, imagens e lances no meio do texto. Salve em PDF ou Word."
-    },
-    {
-      "img": "posicao.webp",
-      "titulo": "Ache a posição em qualquer ordem",
-      "texto": "A guia Partidas mostra quem já chegou àquela posição, mesmo que a ordem dos lances tenha sido outra."
     }
   ]
 }

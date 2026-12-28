@@ -977,7 +977,7 @@ const ACAO = {
   motor() { cfg.motorOn = !cfg.motorOn; salvaCfg(); if (!cfg.motorOn) S.vivo = null; pinta(false); pensa(); },
   mais() { cfg.linhas = Math.min(7, cfg.linhas + 1); salvaCfg(); pinta(false); pensa(); },
   menos() { cfg.linhas = Math.max(1, cfg.linhas - 1); salvaCfg(); S.vivo = null; pinta(false); pensa(); },
-  ...ACAO_EDITOR, ...ACAO_ESTUDOS, ...ACAO_BUSCA, ...ACAO_SOBRE, ...ACAO_LIVRO, ...ACAO_AUTO,
+  ...ACAO_EDITOR, ...ACAO_ESTUDOS, ...ACAO_BUSCA, ...ACAO_POSICAO, ...ACAO_SOBRE, ...ACAO_LIVRO, ...ACAO_AUTO,
   comeca: () => comeca(), personaliza(guia) { if (S.j?.montando) abrePersonaliza(guia); }, nova() { motor.para(); S.j = montagem(); cfg.virado = cfg.cor === 'p' && !Autojogo.ligado(); S.vivo = null; pinta(); }, dica, desfaz,
   empate() {
     const j = S.j, b = $('[data-acao=empate]'); if (!j || j.fim || j.pensando || j.empate?.pensa || !b || b.disabled) return;

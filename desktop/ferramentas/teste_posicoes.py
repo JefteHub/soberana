@@ -18,7 +18,13 @@ with abre(1400, 900, inicio="localStorage.setItem('sob.boas','true');localStorag
     # partida guardada depois entra; escondida sai
     g.evaluate("lid.guarda([S.b.todas.find(x=>x.c[0][0]==='L').c.map((v,i)=>i?v:'Lteste1').join('\\t')])"); g.wait_for_timeout(200); assert not g.evaluate('posicoes.pronto()'); n = g.evaluate("posicoes.prepara().then(()=>[posicoes.pronto(),posicoes.l.filter(x=>x.c[0]==='Lteste1').length])"); assert n == [True, 1], n
     # busca avançada
-    g.evaluate("troca('busca')"); g.wait_for_selector('[name=posicao]', state='attached'); g.evaluate("$('[name=posicao]').click()"); g.wait_for_function("S.b.pos?.ids"); g.wait_for_timeout(400); assert g.evaluate("S.b.pos.ids.size") >= b[1]; g.screenshot(path=F / 'busca.png')
+    g.evaluate("troca('busca')"); g.screenshot(path=F / 'busca-antes.png'); g.click('[data-acao=bu-pos-usa]'); g.wait_for_function("S.b.pos?.ids"); g.wait_for_timeout(400); assert g.evaluate("S.b.pos.ids.size") >= b[1]; g.screenshot(path=F / 'busca.png')
+    # abrir uma partida achada já cai na posição; Ver todas e o editor levam à mesma lista; cancelar volta à busca
+    fen = g.evaluate('S.b.posFen'); n = g.evaluate('S.b.achadas.length'); g.locator('[data-jogada]').first.click(); assert g.evaluate('Regras.fen(S.a.arv.atual.pos)') == fen
+    g.evaluate("cfg.guia='banco';pinta()"); g.screenshot(path=F / 'ver-todas.png'); g.click('[data-acao=ex-todas]'); g.wait_for_function(f"S.aba==='busca'&&S.b.achadas.length==={n}&&S.b.posFen==='{fen}'")
+    g.click('[data-acao=bu-pos-monta]'); g.screenshot(path=F / 'monta.png'); g.click('[data-acao=ed-cancela]'); g.wait_for_selector('.posicao-busca.ligada'); g.click('[data-acao=bu-pos-monta]'); g.click('[data-acao=ed-inicial]'); g.click('[data-acao=ed-estuda]'); g.wait_for_function(f"S.aba==='busca'&&S.b.pos?.ids&&S.b.achadas.length>{n}")
+    g.click('.posicao-busca [data-tira=posicao]'); assert g.evaluate("!temFiltro()&&S.b.achadas.length===S.b.todas.length")
+    g.evaluate("abreEditor()"); g.click('[data-acao=ed-busca]'); g.wait_for_selector('.posicao-busca.ligada'); g.evaluate("ACAO['bu-limpa']()")
     # arquivo do PlayOK, como o site entrega
     p = g.evaluate("""(()=>{const a=lePdn('[Event "?"]\\n[Site "PlayOK"]\\n[Date "2025.12.23"]\\n[Round "-"]\\n[White "um"]\\n[Black "dois"]\\n[Result "0-1"]\\n[Time "00:00:16"]\\n[TimeControl "60"]\\n[GameType "26,W,8,8,A0,0"]\\n[WhiteElo "1176"]\\n[BlackElo "1305"]\\n\\n1. a3-b4 b6-a5 2. b2-a3 c7-b6 3. c1-b2 b6-c5 4. g3-f4 f6-e5 5. c3-d4 e5xc3 6.\\nb2xd4xb6 a7xc5 7. f2-g3 a5xc3 8. d2xb4 g7-f6 9. e1-d2 f6-g5 0-1');return caminho(ultimo(a.raiz)).length-1})()"""); assert p == 18, p
     assert not erros, erros

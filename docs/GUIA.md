@@ -30,7 +30,7 @@ Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa
 
 ## 1. Instalar
 
-**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.9.4_x64-setup.exe`. É um arquivo só, com tudo dentro.
+**Passo 1. Baixe o instalador.** Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), clique em `Soberana_0.9.5_x64-setup.exe`. É um arquivo só, com tudo dentro.
 
 **Passo 2. Abra o arquivo.** Ele fica na sua pasta Downloads.
 
@@ -47,7 +47,7 @@ Você precisa de um computador com **Windows 10 ou 11 de 64 bits**. Não precisa
 
 ### Prefere não instalar?
 
-1. Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), baixe `Soberana_0.9.4_sem_instalar.zip`.
+1. Na [página de downloads](https://github.com/JefteHub/soberana/releases/latest), baixe `Soberana_0.9.5_sem_instalar.zip`.
 2. Clique no arquivo com o botão direito e escolha **Extrair tudo**. Não precisa de WinRAR.
 3. Abra a pasta `Soberana` e dê dois cliques em `Soberana.exe`.
 
@@ -184,7 +184,13 @@ A **Busca avançada** tem dezenas de milhares de partidas. Filtre por jogador, r
 
 Também dá para trazer as suas partidas com **Importar PDN**.
 
-Para ver quem já chegou a uma posição, abra a guia **Partidas** em **Analisar**. A ordem dos lances não importa.
+### Buscar por posição
+
+![Busca por posição](../desktop/ui/novidades/posicao.webp)
+
+A posição fica no alto da **Busca avançada**. Clique em **Buscar esta** para usar a que está aberta na análise, ou em **Montar outra** para pôr as peças no tabuleiro. A lista mostra quem chegou àquela posição em qualquer ordem de lances, e cada partida abre direto nela.
+
+Você também pode abrir a guia **Partidas** em **Analisar** e clicar em **Ver todas**.
 
 Não quer ver uma partida ou um jogador? Clique na partida com o botão direito e escolha **Esconder ou excluir**.
 

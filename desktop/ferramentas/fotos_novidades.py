@@ -45,7 +45,7 @@ with abre(1280, 800, CFG) as (g, erros):
     # cursos de abertura
     j("troca('aberturas');0"); g.wait_for_selector('.curso-ab'); g.mouse.move(700, 8); g.wait_for_timeout(900); foto(g, 'cursos', 52, 30, 1228)
     # posição em qualquer ordem
-    j("troca('analisar');baseFinais.oferece=()=>{};0"); j("(()=>{let n=S.a.arv.raiz;for(const t of 'c3-d4 d6-c5 b2-c3 f6-g5'.split(' '))n=joga(n,Regras.acha(n.pos,t));S.a.arv.atual=n;pinta()})()"); g.click('#painel [role=tab]:has-text("Partidas")'); g.wait_for_timeout(14000); foto(g, 'posicao', 52, 30, 1228)
+    j("troca('analisar');baseFinais.oferece=()=>{};0"); j("(()=>{let n=S.a.arv.raiz;for(const t of 'c3-d4 d6-c5 b2-c3 f6-g5'.split(' '))n=joga(n,Regras.acha(n.pos,t));S.a.arv.atual=n;pinta()})()"); j("buscaPosicao(S.a.arv.atual.pos);0"); g.wait_for_selector('.posicao-busca.ligada', timeout=60000); g.wait_for_function("S.b.pos?.ids&&S.b.achadas.length", timeout=60000); g.wait_for_timeout(600); foto(g, 'posicao', 52, 30, 1228)
     # folha de escrever
     j("(" + ESTUDO + ")()"); g.wait_for_timeout(500); j("abreEditora?.(S.e.est||S.e.lista.at(-1));0") if j("typeof abreEditora==='function'") else None; g.wait_for_timeout(3500); foto(g, 'escrever', 0, 0, 1280)
     if '--antigas' not in sys.argv and '--todas' not in sys.argv: assert not erros, erros; sys.exit()

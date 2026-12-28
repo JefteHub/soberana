@@ -54,7 +54,7 @@ function htmlExplorador(a) {
   linhas.sort((x, y) => y.s.n - x.s.n);
   const topo = jogos.slice().sort((x, y) => ((+y.c[3] || 0) + (+y.c[4] || 0)) - ((+x.c[3] || 0) + (+x.c[4] || 0))).slice(0, 30);
   return `<div class="cartao explorador">
-    <div class="ex-topo"><div><strong>${numero(total.n)} ${total.n === 1 ? 'partida' : 'partidas'}</strong><small>${pronto ? 'Em qualquer ordem de lances' : 'Juntando as outras ordens de lances…'}</small></div></div>
+    <div class="ex-topo"><div><strong>${numero(total.n)} ${total.n === 1 ? 'partida' : 'partidas'}</strong><small>${pronto ? 'Em qualquer ordem de lances' : 'Juntando as outras ordens de lances…'}</small></div>${total.n ? '<button data-acao="ex-todas">Ver todas</button>' : ''}</div>
     ${total.n ? barraWdl(total) : ''}
     ${linhas.length ? `<table class="ex-lances"><thead><tr><th>Lance</th><th>Partidas</th><th>Resultado</th></tr></thead><tbody>${linhas.map(({ t, s }) => `<tr><td><button data-ex-lance="${esc(t)}">${esc(t)}</button></td><td>${numero(s.n)} <small>${pct(s.n, total.n)}%</small></td><td>${barraWdl(s)}</td></tr>`).join('')}</tbody></table>`
       : `<p class="fraco">${total.n ? 'As partidas terminaram nesta posição.' : 'Nenhuma partida do banco chegou a esta posição.'}</p>`}

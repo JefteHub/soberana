@@ -6,7 +6,7 @@ const FONTE = { L: 'Lidraughts', C: 'Campeonatos', P: 'PlayOK', I: 'Importada', 
 const FIM_BUSCA = { d: 'fim por desistência', t: 'fim por tempo', e: 'empate por regra ou acordo', m: 'jogada até o fim' };
 const SENTIDO = { data: ['Mais novas', 'Mais antigas'], pontos: ['Mais fortes', 'Mais fracas'], lances: ['Mais longas', 'Mais curtas'], duracao: ['Mais demoradas', 'Mais rápidas'] };
 // Grupos do painel de filtros e o que cada etiqueta mostra quando o filtro está ativo.
-const GRUPOS_BUSCA = { jog: ['j1', 'cor', 'j2'], res: ['res', 'fim'], abl: ['abertura', 'comeco', 'sorteio', 'pts1', 'pts2', 'lan1', 'lan2'], rit: ['dia1', 'dia2', 'ini1', 'ini2', 'inc1', 'inc2', 'dur1', 'dur2'], ori: ['base', 'fonte', 'vale', 'puzzle'], pos: ['mbp', 'mbd', 'mpp', 'mpd', 'posicao'] };
+const GRUPOS_BUSCA = { jog: ['j1', 'cor', 'j2'], res: ['res', 'fim'], abl: ['abertura', 'comeco', 'sorteio', 'pts1', 'pts2', 'lan1', 'lan2'], rit: ['dia1', 'dia2', 'ini1', 'ini2', 'inc1', 'inc2', 'dur1', 'dur2'], ori: ['base', 'fonte', 'vale', 'puzzle'], pos: ['mbp', 'mbd', 'mpp', 'mpd'], posicao: ['posicao'] };
 const temFiltro = () => Object.values(GRUPOS_BUSCA).flat().some((k) => S.b.f[k] !== VAZIA[k]);
 function etiquetasBusca() {
   const f = S.b.f, txt = (k) => $(`#bu-${k}`)?.selectedOptions?.[0]?.textContent || f[k];
@@ -17,7 +17,7 @@ function etiquetasBusca() {
     faixa('pts', 'Pontos'), faixa('lan', 'Lances'), (f.dia1 || f.dia2) && [['dia1', 'dia2'], `Data: ${data(f.dia1) || '…'} a ${data(f.dia2) || '…'}`],
     faixa('ini', 'Relógio', ' min'), faixa('inc', 'Acréscimo', ' s'), faixa('dur', 'Duração', ' min'),
     f.base && [['base'], 'Base: ' + txt('base')], f.fonte && [['fonte'], FONTE[f.fonte]], f.vale && [['vale'], f.vale === '1' ? 'Valendo pontos' : 'Amistosas'],
-    f.puzzle && [['puzzle'], 'Viraram puzzle'], (f.mbp || f.mbd || f.mpp || f.mpd) && [['mbp', 'mbd', 'mpp', 'mpd'], 'Material'], f.posicao && [['posicao'], 'Passou pela posição'], ...etiquetaCaptura(f)].filter(Boolean);
+    f.puzzle && [['puzzle'], 'Viraram puzzle'], (f.mbp || f.mbd || f.mpp || f.mpd) && [['mbp', 'mbd', 'mpp', 'mpd'], 'Material'], f.posicao && [['posicao'], 'Posição'], ...etiquetaCaptura(f)].filter(Boolean);
   return l.map(([ks, t]) => `<button type="button" data-tira="${ks.join(',')}" title="Tirar este filtro">${esc(t)}<span aria-hidden="true">×</span></button>`).join('');
 }
 // Depois de mudar um filtro: números nos grupos, botão Limpar e etiquetas.
@@ -153,13 +153,14 @@ function desenhaBusca(P) {
   const grupo = (k, titulo, corpo) => { const n = GRUPOS_BUSCA[k].filter((c) => f[c] !== VAZIA[c]).length;
     return `<details class="grupo" data-grupo-busca="${k}" ${b.abertos.has(k) || n ? 'open' : ''}><summary>${titulo}${n ? `<span class="conta">${n}</span>` : ''}</summary><section>${corpo}</section></details>`; };
   P.innerHTML = `<div class="busca"><form class="filtros" id="bu-form"><header><h1>Busca avançada</h1><button type="button" data-acao="bu-limpa" ${temFiltro() ? '' : 'hidden'}>Limpar</button></header>
+    ${htmlPosicaoBusca(f)}
     ${grupo('jog', 'Jogadores', `${campo('j1', 'Jogador', nome('j1', 'Apelido'))}${campo('cor', 'Jogou de', esc1('cor', [['', 'Qualquer cor'], ['b', 'Brancas'], ['p', 'Pretas']]))}${campo('j2', 'Adversário', nome('j2', 'Apelido'))}
       <div class="online inteira" id="bu-online" hidden><div><b>Lidraughts</b><span id="bu-online-txt"></span></div><button type="button" class="forte" data-acao="bu-lid" id="bu-lid"></button></div>`)}
     ${grupo('res', 'Resultado', `${campo('res', 'Resultado', esc1('res', [['', 'Qualquer'], ['ganhou', 'O jogador venceu'], ['perdeu', 'O jogador perdeu'], ['b', 'Brancas venceram'], ['p', 'Pretas venceram'], ['e', 'Empate']]))}${campo('fim', 'Terminou por', esc1('fim', [['', 'Qualquer motivo'], ['m', 'Jogada até o fim'], ['d', 'Desistência'], ['t', 'Tempo'], ['e', 'Empate por regra ou acordo']]))}`)}
     ${grupo('abl', 'Abertura e lances', `${campo('abertura', 'Abertura', esc1('abertura', [['', 'Qualquer'], ...aberturasEmOrdem().map(([n]) => [n, n])]))}${campo('comeco', 'Começo', esc1('comeco', [['', 'Qualquer'], ['n', 'Normal'], ['s', 'Sorteado'], ['p', 'Posição montada']]))}${campo('sorteio', 'Sorteio', htmlSorteios(f.sorteio)).replace('<label', '<label class="so-sorteio"').replace('<select', '<select class="so-sorteio"')}${campo('pts1', 'Pontos, em média', faixa('pts', 'number', 'Pontos'))}${campo('lan1', 'Lances', faixa('lan', 'number', 'Lances'))}`)}
     ${grupo('rit', 'Data e ritmo', `${campo('dia1', 'Data', faixa('dia', 'date', 'Data').replace('faixa', 'faixa datas'))}${campo('ini1', 'Relógio, em minutos', faixa('ini', 'number', 'Minutos'))}${campo('inc1', 'Acréscimo, em segundos', faixa('inc', 'number', 'Segundos'))}${campo('dur1', 'Duração, em minutos', faixa('dur', 'number', 'Duração'))}`)}
     ${grupo('ori', 'Origem', `${htmlCampoBase(f)}${campo('fonte', 'De onde veio', esc1('fonte', [['', 'Todas'], ...Object.entries(FONTE)]))}${campo('vale', 'Tipo', esc1('vale', [['', 'Qualquer'], ['1', 'Valendo pontos'], ['0', 'Amistosa']]))}<label class="linha inteira">Só partidas que viraram puzzle<input type="checkbox" name="puzzle" ${f.puzzle ? 'checked' : ''}></label>`)}
-    ${grupo('pos', 'Posição e material', htmlFiltroPosicional(f).replace(/^<section class="material">/, '<div class="material inteira">').replace(/<\/section>$/, '</div>'))}
+    ${grupo('pos', 'Material', htmlFiltroPosicional(f).replace(/^<section class="material">/, '<div class="material inteira">').replace(/<\/section>$/, '</div>'))}
     ${grupo('cap', 'Capturas e damas', htmlCapturas(esc1, campo, faixa))}
     <datalist id="bu-nomes">${b.frequentes.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></form>
     <div class="achados"><header><div id="bu-conta" role="status"></div><div class="ordena"><label for="bu-ordem">Ordem</label>${esc1('ordem', [['data', 'Data'], ['pontos', 'Pontos'], ['lances', 'Número de lances'], ['duracao', 'Duração']])}${esc1('sentido', [['desc', SENTIDO[f.ordem][0]], ['asc', SENTIDO[f.ordem][1]]])}<button data-acao="bu-poe" title="Pôr todas as partidas achadas numa base">Pôr na base</button><button data-acao="bu-importa">Importar PDN</button><button data-acao="bu-exclui" title="Excluir ou esconder várias partidas de uma vez">Excluir…</button><button data-acao="bu-escondidas" id="bu-escondidas" hidden></button></div><div class="etiquetas" id="bu-etiquetas"></div></header><div id="bu-lista"></div></div></div>`;
@@ -187,7 +188,6 @@ document.addEventListener('input', (e) => {
   if (['cor', 'dia1', 'dia2', 'vale'].includes(k)) botaoLid();
   if (k === 'comeco' && S.b.f.comeco !== 's' && S.b.f.sorteio) { S.b.f.sorteio = ''; $('#bu-sorteio').value = ''; }
   marcaFiltros();
-  if (k === 'posicao') S.b.posFen = e.target.checked ? Regras.fen(noDaAnalise().pos) : '';
   if (k === 'ordem') [...$('#bu-sentido').options].forEach((o, i) => { o.textContent = SENTIDO[e.target.value][i]; });
   clearTimeout(timerProcura); timerProcura = setTimeout(() => { if (S.aba !== 'busca') return; procura(); listaBusca(); $('.achados').scrollTop = 0; }, 180);
 });
@@ -204,11 +204,11 @@ function abreNaSequencia(q, i) {
   q.i = i; q.x = x; cfg.virado = q.vira(x); fechaListaSeq();
   const pronta = q.abertas.get(x), a = pronta?.arv || arvoreDe(x);
   if (cfg.guia === 'relatorio' && !pronta?.resumo) cfg.guia = 'analise'; // partida ainda sem revisão abre na análise
-  if (!pronta) { a.seq = q; a.seqTexto = pdn(a); a.atual = q.momento ? noDoMomento(x, a) : a.raiz; }
+  if (!pronta) { a.seq = q; a.seqTexto = pdn(a); a.atual = q.fen ? noDaPosicao(a, q.fen) : q.momento ? noDoMomento(x, a) : a.raiz; }
   if (d) { d.a = pronta || { arv: a }; d.nome = ''; }
   if (d && pronta) { S.a = d.a; docs.atual = d.id; S.tenta = S.edit = S.vivo = S.dica = null; S.aba = 'analisar'; dado('aba', S.aba); guardaAnalise(); pinta(); pensa(); } else abreAnalise(a);
 }
-const abreAchada = (x) => abreNaSequencia({ l: S.b.achadas, i: 0, abertas: new Map(), momento: true, volta: 'busca', vira: (y) => y.eu === -1 }, Math.max(0, S.b.achadas.indexOf(x)));
+const abreAchada = (x) => abreNaSequencia({ l: S.b.achadas, i: 0, abertas: new Map(), momento: true, fen: S.b.f.posicao ? S.b.posFen : '', volta: 'busca', vira: (y) => y.eu === -1 }, Math.max(0, S.b.achadas.indexOf(x)));
 const seqAberta = () => (S.aba === 'analisar' ? S.a.arv.seq : null);
 function passaSequencia(k) { const q = seqAberta(); if (q?.l[q.i + k]) abreNaSequencia(q, q.i + k); }
 const PLACAR = (x) => (x.c[5] === '' ? '–' : ['1–1', '2–0', '0–2'][x.c[5]]);
