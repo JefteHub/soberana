@@ -1,35 +1,15 @@
 {
-  "versao": "0.9.5",
+  "versao": "0.9.6",
   "itens": [
     {
-      "img": "posicao.webp",
-      "titulo": "Busque por posição num clique",
-      "texto": "A posição agora fica no alto da Busca avançada. Use a da análise ou monte outra no tabuleiro. Na guia Partidas, o botão Ver todas abre a lista completa."
+      "img": "otimo096.webp",
+      "titulo": "Um lance quase tão forte quanto o melhor",
+      "texto": "O polegar verde marca um lance Ótimo. O Excelente continua com ! nas decisões críticas. Só o Brilhante ganha uma animação ao aparecer no tabuleiro."
     },
     {
-      "img": "torneios.webp",
-      "titulo": "Monte seus torneios",
-      "texto": "Mata-mata, todos contra todos, grupos, suíço, duelo e times. Junte a Soberana, os sósias dos mestres, você e seus amigos, ou comece um modelo pronto."
-    },
-    {
-      "img": "chave.webp",
-      "titulo": "As lendas voltam a jogar",
-      "texto": "Campeões do passado, como Kuperman, Sokov e Blinder, se enfrentam pelos seus sósias. Acompanhe a chave até o campeão."
-    },
-    {
-      "img": "mesa.webp",
-      "titulo": "Assista às partidas",
-      "texto": "A mesa mostra os dois jogadores, o placar, a avaliação e quantas peças cada um tem. Pause quando quiser."
-    },
-    {
-      "img": "cursos.webp",
-      "titulo": "24 cursos de abertura",
-      "texto": "São 24 aberturas com os nomes brasileiros, e todos os lances foram conferidos com a Soberana. O modo Castigar ensina a punir os erros do adversário."
-    },
-    {
-      "img": "escrever.webp",
-      "titulo": "Escreva o seu livro",
-      "texto": "A folha de escrever tem títulos, listas, diagramas, imagens e lances no meio do texto. Salve em PDF ou Word."
+      "img": "motivos096.webp",
+      "titulo": "Veja por que a alternativa funciona",
+      "texto": "A revisão compara respostas, aponta ameaças e mostra quais peças estão em jogo. Use Explicar para acompanhar os saltos e as recapturas no tabuleiro."
     }
   ]
 }

@@ -1,17 +1,22 @@
-'use strict';
+﻿'use strict';
 // Revisao da partida: classifica cada lance pela perda de pontos esperados e explica o que aconteceu.
 const tatica = taticaRevisao(Regras);
+const motivos = motivosRevisao(Regras);
 const SELO = {
   l: ['#93734F',''], s: ['#5E4FB8',''], // s: lance que veio das partidas do jogador copiado (sosia.js)
   b: ['#1098AD','!!'], u: ['#476AB1','!'], t: ['#38834D','★'],
-  o: ['#527254','✓'], f: ['#606875','→'], i: ['#B58700','?!'], m: ['#9950B3','×'],
+  p: ['#679534',''], o: ['#527254','✓'], f: ['#606875','→'], i: ['#B58700','?!'], m: ['#9950B3','×'],
   ok: ['#38834D','✓'], x: ['#CF3038','×'], e: ['#D6520C','?'], g: ['#CF3038','??']
 };
-const TIPO = { l: 'Teórico', b: 'Brilhante', u: 'Excelente', t: 'Melhor lance', o: 'Bom', f: 'Forçado', i: 'Imprecisão', m: 'Chance perdida', e: 'Erro', g: 'Erro grave' };
-const FRASE = { l: 'é teórico', b: 'é brilhante', u: 'é excelente', t: 'é o melhor lance', o: 'é um bom lance', f: 'era forçado', i: 'é uma imprecisão', m: 'perde uma chance', e: 'é um erro', g: 'é um erro grave' };
+const TIPO = { l: 'Teórico', b: 'Brilhante', u: 'Excelente', t: 'Melhor lance', p: 'Ótimo', o: 'Bom', f: 'Forçado', i: 'Imprecisão', m: 'Chance perdida', e: 'Erro', g: 'Erro grave' };
+const FRASE = { l: 'é teórico', b: 'é brilhante', u: 'é excelente', t: 'é o melhor lance', p: 'é um ótimo lance', o: 'é um bom lance', f: 'era forçado', i: 'é uma imprecisão', m: 'perde uma chance', e: 'é um erro', g: 'é um erro grave' };
 function desenhoSelo(k) {
   const simbolo=k==='s'
     ? '<g fill="white"><g opacity=".5"><circle cx="6" cy="-6" r="5"/><path d="M-2 11Q-2 1 6 1T15 11Z"/></g><g stroke="#5E4FB8" stroke-width="2"><circle cx="-4" cy="-4" r="6.500"/><path d="M-15 14Q-15 3-4 3T7 14Z"/></g></g>'
+    : k==='p'
+    ? '<path class="otimo" fill="white" d="M-14-3h5v14h-5a1 1 0 0 1-1-1V-2a1 1 0 0 1 1-1ZM-7-3c4-3 6-6 7-10 .4-2 3-2 4-.4 1.4 2 .9 5.1 0 8.4h7c2.4 0 3.7 2.3 3 4.5L11 9q-.7 3-4 3H1q-4 0-8-2Z"/>'
+    : k==='b'
+    ? '<g fill="white"><path d="M-10-12h7l-1.4 15h-4.2ZM3-12h7L8.6 3H4.4Z"/><circle cx="-6.5" cy="9" r="3.3"/><circle cx="6.5" cy="9" r="3.3"/></g>'
     : k==='l'||k==='m204' // m204: lance de livro marcado num estudo
     ? '<path class="livro" fill="white" d="M-14-10Q-7-12-1-8V12Q-7 8-14 10ZM14-10Q7-12 1-8V12Q7 8 14 10Z"/>'
     : `<text class="selo" y="9">${SELO[k][1]}</text>`;
@@ -99,7 +104,8 @@ function montaTeoria() {
     const p = posDeTexto(c.lances); if (p) fecha.set(Regras.fen(p), c);
     for (const s of c.linhas) {
       let q = Regras.inicial();
-      for (const t of s.split(' ')) { const m = Regras.acha(q, t); if (!m) break; const f = Regras.fen(q), k = f + t, texto = (q.vez === c.lado && NOTAS_CURSO[f]) || ''; if (!curso.get(k)?.texto) curso.set(k, { c, texto }); q = Regras.aplica(q, m); }
+      // O texto é do lance que o curso ensina. Antes disso, a mesma posição pode seguir por outro lance (1. c3-b4 em vez de 1. c3-d4).
+      for (const [i, t] of s.split(' ').entries()) { const m = Regras.acha(q, t); if (!m) break; const f = Regras.fen(q), k = f + t, texto = (q.vez === c.lado && i >= c.base - !c.passa && NOTAS_CURSO[f]) || ''; if (!curso.get(k)?.texto) curso.set(k, { c, texto }); q = Regras.aplica(q, m); }
     }
   }
   return mapaTeoria = { leva, curso, fecha };
@@ -110,26 +116,27 @@ function fichaTeoria(n) {
   const M = mapaTeoria || montaTeoria(), pessoas = (p) => TEORIA[chaveTeoria(Regras.fen(p))] || 0, k = Regras.fen(n.pos), t = caminho(n).slice(1).map((x) => verLance(x.txt));
   const antes = n.pai.pai ? aberturaNo(n.pai) : '', nome = aberturaNo(n), lance = verLance(n.txt);
   const continua = (p) => Regras.lances(p).map((m) => [verLance(Regras.nota(m)), pessoas(Regras.aplica(p, m))]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
-  const iguais = continua(n.pai.pos), nota = M.curso.get(Regras.fen(n.pai.pos) + n.txt), aqui = M.fecha.get(k);
+  const nota = M.curso.get(Regras.fen(n.pai.pos) + n.txt), aqui = M.fecha.get(k);
   return {
     nome: nome || (t.length === 1 ? `Saída ${t[0]}` : t.length === 2 ? `Resposta ${t[1]} à saída ${t[0]}` : `Linha ${t.join(' ')}`),
     variante: !nome ? '' : !antes ? 'A abertura ganha o nome neste lance.' : nome !== antes ? `Até aqui era ${antes}.` : `Variante com ${lance}.`,
-    ideia: nota?.texto || aqui?.ideia || '', curso: nota?.c || aqui || null, pessoas: n.rv?.pessoas || pessoas(n.pos), lugar: iguais.findIndex((x) => x[0] === lance), iguais, segue: continua(n.pos).slice(0, 3),
+    ideia: motivos.motivo(motivos.passos(n.pai.pos, [n.txt])), curso: aqui || (nota?.texto ? nota.c : null), pessoas: n.rv?.pessoas || pessoas(n.pos), segue: continua(n.pos).slice(0, 3),
     leva: [...(M.leva.get(k) || [])].filter((x) => x[0] !== nome).sort((a, b) => a[1] - b[1]).slice(0, 4).map((x) => x[0]),
   };
 }
 function textoTeoria(n, f = fichaTeoria(n)) {
-  const outros = f.iguais.length > 1;
-  return [f.ideia, outros && !f.lugar ? `É o lance mais jogado aqui. Depois vem ${f.iguais[1][0]}.` : outros && f.lugar > 0 ? `É o ${f.lugar + 1}º lance mais jogado aqui. O primeiro é ${f.iguais[0][0]}.` : '',
+  return [f.ideia,
     f.pessoas ? `${num(f.pessoas)} jogadores passaram por esta posição.` : 'Faz parte do repertório de aberturas.', f.leva.length ? `Daqui ${f.leva.length > 1 ? 'saem' : 'sai'} ${juntaNomes(f.leva)}.` : ''].filter(Boolean).join(' ');
 }
 function htmlTeoria(n) {
   const f = fichaTeoria(n), maior = f.segue[0]?.[1] || 1;
   return `<div class="teoria"><p class="nome-teoria">${esc(f.nome)}</p>${f.variante ? `<p class="fraco">${esc(f.variante)}</p>` : ''}<p>${esc(textoTeoria(n, f))}</p>
-    ${f.segue.length ? `<div class="segue-teoria"><h4>O que se joga depois</h4>${f.segue.map(([t, q]) => `<div><b>${t}</b><i style="--p:${Math.round(100 * q / maior)}%"></i><span>${num(q)} jogadores</span></div>`).join('')}</div>` : ''}
+    ${f.segue.length ? `<div class="segue-teoria"><h4>Posições depois de cada resposta</h4>${f.segue.map(([t, q]) => `<div><b>${t}</b><i style="--p:${Math.round(100 * q / maior)}%"></i><span>${num(q)} jogadores</span></div>`).join('')}</div>` : ''}
     ${f.curso ? `<button data-treina-ab="${f.curso.id}">Treinar ${esc(f.curso.nome)}</button>` : ''}</div>`;
 }
 document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-treina-ab]'); if (b) { troca('aberturas'); abreCurso(b.dataset.treinaAb); } });
+// O limite de 0,02 inclui diferenças residuais do cálculo em ponto flutuante.
+const qualidadeNormal = (topo, perda) => topo ? 't' : perda <= .02 + Number.EPSILON ? 'p' : 'o';
 // Classifica um lance. x e y são as análises antes e depois dele; antes é o que o adversário tinha acabado de perder.
 function julga(n, x, y, antes, livro) {
   const a = n.pai, k = a.pos.vez, ls = Regras.lances(a.pos), teoria = !!livro; n.cl = null; n.rv = null;
@@ -144,10 +151,10 @@ function julga(n, x, y, antes, livro) {
   const prova=ls.length>1 && !acabou(n) ? tatica.brilhante(a.pos,n.m,alternativas,y.l || [],A,B) : null;
   const especial=excelente(n,alternativas,A,B,perda,antes);
   const tipo = ls.length < 2 ? 'f' : prova ? 'b' : perda >= .1 && antes >= .1 && B >= .45 ? 'm' : perda > .2 ? 'g' : perda > .1 ? 'e' : perda > .05 ? 'i'
-    : teoria ? 'l' : especial || (topo ? 't' : 'o');
+    : teoria ? 'l' : especial || qualidadeNormal(topo, perda);
   n.cl = tipo;
   const outra=alternativas.find(l=>l.pv[0]!==n.txt);
-  n.rv = { tipo, A, B, prova, outra, abertura: teoria ? aberturaNo(n) : '', pessoas: teoria ? TEORIA[livro.codigo] : 0, melhor: x.l[0].pv, linha: (jogada || x.l[0]).pv, sozinho: sozinho(x.l.map((l) => pt(l.cp))), resposta: y.l?.[0]?.pv || [], ruim: 'imeg'.includes(tipo) };
+  n.rv = { tipo, A, B, prova, outra, abertura: teoria ? aberturaNo(n) : '', pessoas: teoria ? TEORIA[livro.codigo] : 0, melhor: x.l[0].pv, linha: jogada?.pv || [n.txt], sozinho: sozinho(x.l.map((l) => pt(l.cp))), resposta: y.l?.[0]?.pv || jogada?.pv.slice(1) || [], ruim: 'imeg'.includes(tipo) };
   return { tipo, topo, teoria, perda, A, alternativas };
 }
 function resume(doc, L, q, eu) {
@@ -199,40 +206,53 @@ function balanco(pos, pv, eu) {
   }
   return r;
 }
-function explica(n) {
-  const v = n.rv, a = n.pai, eu = a.pos.vez, ele = -eu, pc = (x) => Math.round(100 * x) + '%', ind = v.melhor[0], bom = balanco(a.pos, v.melhor, eu);
-  const oMelhor = `O melhor era ${ind}` + (bom.vence > 0 ? ', que vencia.' : bom.s > 0 ? `, que ganhava ${quantas(bom.s)}.` : bom.coroa > 0 ? ', que levava uma pedra até a dama.' : '.');
-  if (v.ruim) {
-    const r = balanco(n.pos, v.resposta, ele), c = v.resposta[0];
-    let t = r.vence > 0 && c ? `Depois de ${c}, ${ASCOR[ele]} vencem. ` : r.s > 0 && c ? `Depois de ${c}, ${ASCOR[ele]} ganham ${quantas(r.s)}. ` : r.coroa > 0 && c ? `Depois de ${c}, ${ASCOR[ele]} chegam à dama. ` : '';
-    if (v.tipo === 'm') t = 'O adversário tinha acabado de errar, e a resposta certa passou. ' + t;
-    else if (decisivo(notaExibida(a)) && notaExibida(a) * eu > 0 && (!decisivo(notaExibida(n)) || notaExibida(n) * eu < 0)) t += 'A vitória escapou. ';
-    if (!t) t = `Com empate valendo meio ponto, o aproveitamento esperado cai de ${pc(v.A)} para ${pc(v.B)}. `;
-    return t + oMelhor;
-  }
-  if (v.tipo==='l') return (v.abertura ? v.abertura+'. ' : '') + textoTeoria(n);
-  if (v.tipo==='b') {
-    const t=v.prova, saldo=v.B>=.95?'mantém a vitória':v.B>.55?'fica em vantagem':'mantém o equilíbrio';
-    return t.tipo==='contra'
-      ? `Permite ${t.linha[0]}, mas o contragolpe ${t.linha.at(-1)} ${saldo}.`
-      : `Entrega ${quantas(t.pecas)} em ${t.tempos} tempos e ${saldo}.`;
-  }
-  if (v.tipo === 'u' && !v.sozinho) return 'Aproveita o erro do adversário. Quase todos os outros lances deixavam a chance passar.';
-  if (v.tipo === 'u') return v.A >= .65 ? 'Qualquer outro lance deixava a vantagem escapar.' : 'Qualquer outro lance piorava bastante a posição.';
-  if (v.tipo === 't') {
-    if (bom.vence>0) return 'A sequência termina sem resposta legal para o adversário.';
-    if (bom.s>0) return `Na linha analisada, ganha ${quantas(bom.s)}.`;
-    if (bom.coroa>0) return 'Abre caminho para fazer uma dama.';
-    const situacao=v.A>=.95?'Mantém uma posição ganha':v.A>.55?'Mantém a vantagem':v.A>=.45?'Mantém o equilíbrio':'É a defesa mais resistente';
-    if (!v.outra) return situacao+'.';
-    const outra=v.outra.pv[0];
-    if (v.A-v.outra.p<=.05) return situacao+'. '+outra+' também é uma boa opção.';
-    return situacao+'. Com '+outra+', '+(v.outra.pv[1]?'a resposta seria '+v.outra.pv[1]+'.':'a posição piora.');
-  }
-  if (v.tipo === 'f') return 'Só havia esse lance.';
-  return `A engine prefere ${ind}, mas a diferença é pequena.`;
+function linhasExplicadas(n) {
+  const v = n.rv, p = n.pai.pos, antes = caminho(n.pai).slice(0,-1).map(x => x.pos);
+  const segue = pv => motivos.passos(p,pv,antes);
+  const real = segue([n.txt,...(v.prova?.linha || v.resposta.slice(0,4))]);
+  const melhor = v.melhor[0] === n.txt ? [] : segue(v.melhor.slice(0,5));
+  const contraste = v.ruim ? motivos.compara(real,melhor,antes) : null;
+  const unica = ['t','u'].includes(v.tipo) ? motivos.defesaUnica(real[0],antes) : '';
+  return {real, melhor, contraste, unica};
 }
-
+function explica(n, linhas = linhasExplicadas(n)) {
+  const v = n.rv, {real,melhor} = linhas, [a,b] = real;
+  if (!a) return n.txt + ' ficou sem continuação verificável.';
+  const jogado = motivos.motivo(real), ind = melhor[0]?.t;
+  if (v.tipo === 'l') return textoTeoria(n);
+  if (v.tipo === 'f') return motivos.acao(a) + ' Era o único lance legal.';
+  if (v.tipo === 'b' && real.length === v.prova.linha.length + 1) {
+    if (v.prova.tipo === 'contra')
+      return 'Depois de ' + n.txt + ', se ' + ASCOR[b.pos.vez] + ' tentarem ' + b.t +
+        ', há um contragolpe. A sequência termina com ' + real.at(-1).t + '.';
+    return 'Com ' + n.txt + ', ' + ASCOR[a.pos.vez] + ' oferecem ' + quantas(v.prova.pecas) +
+      ' em ' + v.prova.tempos + ' tempos. A primeira captura é ' + b.t + '.';
+  }
+  if (v.ruim) {
+    if (linhas.contraste) return linhas.contraste.texto;
+    const defesa = motivos.ameaca(real,melhor) || motivos.evita(real,melhor);
+    if (defesa) return defesa;
+    const golpe = motivos.desvio(real.slice(1)) || motivos.duplo(real.slice(1));
+    const efeito = golpe ? 'Depois de ' + n.txt + ', ' + golpe :
+      b?.coroa || b?.fim ? 'Depois de ' + n.txt + ', ' + motivos.motivo([b]) :
+      b && !b.m.cap.length && !a.fim ? 'Após ' + n.txt + ', ' + ASCOR[b.pos.vez] +
+        ' podem responder com ' + b.t + '.' : jogado;
+    if (!ind) return efeito;
+    const ideia = motivos.motivo(melhor);
+    const alternativa = v.tipo === 'm' ? 'A chance era ' : 'Era melhor jogar ';
+    if (!ideia.startsWith(ind + ' ')) return efeito + ' ' + alternativa + ind + '. ' + ideia;
+    return efeito + ' ' + alternativa + ind + ', que ' + ideia.slice(ind.length+1);
+  }
+  if (v.tipo === 'p' && ind) return jogado + ' A avaliação fica muito próxima da de ' + ind + '.';
+  if (v.tipo === 'o' && ind) return jogado + ' A Soberana prefere ' + ind + ' por pouco.';
+  if (linhas.unica) return linhas.unica;
+  if (v.tipo === 'u' && v.outra) {
+    const outra = motivos.passos(a.pos,v.outra.pv.slice(0,2));
+    if (outra.length === 2 && outra[0].t !== n.txt)
+      return jogado + ' Já ' + outra[0].t + ' permitiria ' + outra[1].t + '.';
+  }
+  return jogado;
+}
 // ---------- tentar de novo ----------
 function tentaDeNovo() { const n = agora(); S.tenta = { de: n.pai, ruim: n.txt, A: n.rv.A, certo: n.rv.melhor[0], msg: null }; vai(n.pai); }
 async function tentativa(m, livre) {

@@ -325,7 +325,7 @@ body.estudando {--esp-p:clamp(12px,1vw,18px);grid-template-columns:52px clamp(20
 .relatando .guias {border:0;background:var(--fundo)}
 .relatando .ferr {border:0}
 .relatando .partida {padding-top:6px}
-.t-l {--cor:#B08D66} .t-b {--cor:#14B3CC} .t-u {--cor:#5B8AE0} .t-t {--cor:#3FA35F} .t-o {--cor:#6F9A72} .t-f {--cor:#7C8593}
+.t-l {--cor:#B08D66} .t-b {--cor:#14B3CC} .t-u {--cor:#5B8AE0} .t-t {--cor:#3FA35F} .t-p {--cor:#91C753} .t-o {--cor:#6F9A72} .t-f {--cor:#7C8593}
 .t-i {--cor:#D9A514} .t-m {--cor:#B266CC} .t-e {--cor:#EE6F1F} .t-g {--cor:#E5484D}
 .relatando .painel .treino {position:relative;padding:18px 20px 16px;background:color-mix(in srgb,var(--cor,#8b94a1) 17%,#1f2024);transition:background .25s}
 .veredito {display:flex;align-items:center;gap:14px}
@@ -346,7 +346,23 @@ body.estudando {--esp-p:clamp(12px,1vw,18px);grid-template-columns:52px clamp(20
 .linha-viva span {opacity:.62} .linha-viva span:first-child {opacity:1;font-weight:600}
 .calculando .veredito span {font-size:15px;letter-spacing:0;font-weight:400;color:#b9c0c9;font-variant-numeric:tabular-nums}
 .andamento {position:absolute;left:0;right:0;bottom:0;height:3px;background:#63b4ff;transform-origin:left;transition:transform .1s linear}
-.selo-novo {animation:selo .2s cubic-bezier(.2,1.4,.5,1)} @keyframes selo {from {transform:scale(.4);opacity:0}}
+.ult.p {fill:#85BB43;opacity:.52}
+.onda-brilhante {opacity:0}
+@media (prefers-reduced-motion:no-preference) {
+  #selos .entra-brilhante {animation:brilhante-entra .57s cubic-bezier(.22,.72,.35,1) both}
+  #selos .onda-brilhante {animation:brilhante-onda .46s .12s ease-out}
+}
+@keyframes brilhante-entra {
+  0% {transform:translate(-6px,9px) scale(.38) rotate(-14deg);opacity:0}
+  30% {transform:translate(0,-3px) scale(1.36) rotate(5deg);opacity:1}
+  57% {transform:scale(.94) rotate(-2deg)}
+  78% {transform:scale(1.06)}
+  100% {transform:scale(1)}
+}
+@keyframes brilhante-onda {
+  from {transform:scale(.92);opacity:.92}
+  to {transform:scale(1.95);opacity:0}
+}
 .lances a .selinho {width:17px;height:17px;margin:0 0 0 5px;vertical-align:-3px}
 .relatando .faixa-grafico {padding:0}
 .relatando .grafico {border-radius:0;background:#2b2d33}

@@ -5,33 +5,45 @@ function iniciaExplicacao() {
   const n=agora(), v=n?.rv;
   if (!v || !emRevisao()) return;
   const passos=[];
-  function inclui(pos,linha,titulo,cl) {
-    for(const [i,t] of linha.entries()){
-      const m=Regras.acha(pos,t);
-      if(!m) break;
-      const depois=Regras.aplica(pos,m);
-      const cor=pos.vez===1?'As brancas':'As pretas';
-      const acao=m.cap.length?'capturam '+quantas(m.cap.length):
-        Math.abs(pos.p[m.cam[0]])===1 && Math.abs(depois.p[m.cam.at(-1)])===2?'fazem uma dama':'jogam '+t;
-      const principal=cl===v.tipo;
-      let texto=cor+' '+acao+'.';
-      if (!i) texto=principal?explica(n):'Em vez de '+n.txt+', a Soberana recomenda '+t+'.';
-      else if (principal && v.prova?.tipo==='contra') {
-        if (i===1) texto=cor+' oferecem material para desviar a defesa.';
-        else if (i===2) texto='A captura é obrigatória e abre caminho para o golpe.';
-        else if (i===3) texto=cor+' '+acao+' e ficam à frente na troca.';
-        else if (i===linha.length-1) texto='O contragolpe recupera o material e '+(v.B>.55?'deixa vantagem.':'mantém o equilíbrio.');
-        else if (pos.vez===n.pai.pos.vez && !m.cap.length) texto='Este é o recurso. A entrega força uma captura e prepara a resposta.';
-      } else if (principal && v.prova?.tipo==='entrega' && i%2===1)
-        texto=`Entrega ${(i+1)/2} de ${v.prova.tempos}. ${cor} capturam ${quantas(m.cap.length)}.`;
-      else if (m.cap.length && Regras.lances(pos).length===1) texto+=' É a única resposta legal.';
-      passos.push({pos,m,depois,t,cl:i===0?cl:null,titulo:i && principal?'Continuação possível':titulo,texto});
-      pos=depois;
+  const linhas = linhasExplicadas(n), prova = linhas.contraste;
+  function inclui(linha,principal) {
+    for (const [i,a] of linha.entries()) {
+      const cl = principal ? v.tipo : 't';
+      const titulo = !principal ? (prova && i ? 'Comparação possível' : 'Alternativa da Soberana') : i ? 'Continuação possível' :
+        S.a.resumo.L.includes(n) ? 'Lance da partida' : 'Sua variação';
+      let texto = motivos.acao(a);
+      if (!i && !prova) texto = principal ? explica(n,linhas) :
+        motivos.ameaca(linhas.real,linha) || motivos.evita(linhas.real,linha) || 'Em vez de ' + n.txt + ', a Soberana prefere ' + a.t + '. ' + motivos.motivo(linha);
+      else if (a.fim) texto = motivos.motivo([a]);
+      else if (a.unica) texto += ' É a única resposta legal.';
+      const setas = [];
+      if (prova) {
+        if (i === 0) texto = principal ? prova.texto : prova.explicacao;
+        if (i === 1 && principal) {
+          texto = prova.trecho;
+          if (a.depois.p[prova.alvo]) setas.push({cam:[prova.alvo],cor:'#D6383D'});
+        }
+        if (i === 3 && !principal && prova.resposta && a.m.cap.includes(prova.resposta.ate)) {
+          texto = motivos.acao(a) + (a.unica ? ' Era a única recaptura.' : ' É uma recaptura possível.');
+          if (prova.bloqueioMantido) {
+            texto += ' A pedra de ' + Regras.NOME[prova.alvo] + ' continua bloqueada.';
+            setas.push({cam:[prova.alvo],cor:'#D6383D'});
+          }
+        }
+        if (i === 1 && !principal && prova.resposta) {
+          texto = 'Agora ' + ASCOR[a.depois.vez] + ' podem capturar com ' + prova.resposta.t + '.';
+          setas.push({cam:prova.resposta.m.cam,cor:'#4E9A35'});
+        }
+      }
+      passos.push({...a,cl:i===0?cl:null,titulo,texto,setas});
     }
   }
-  const pv=v.prova?.linha || (v.tipo==='l'||v.tipo==='f'?[]:v.resposta.slice(0,4));
-  inclui(n.pai.pos,[n.txt,...pv],S.a.resumo.L.includes(n)?'Lance da partida':'Sua variação',v.tipo);
-  if(v.ruim) inclui(n.pai.pos,v.melhor.slice(0,5),'Alternativa da Soberana','t');
+  inclui(linhas.real.slice(0,v.prova ? undefined : v.tipo==='l'||v.tipo==='f' ? 1 : 5),true);
+  if (v.ruim) {
+    const ensaio = prova?.alternativa;
+    const coincide = ensaio?.every((x,i)=>linhas.melhor[i]?.t===x.t);
+    inclui(ensaio && !coincide ? ensaio : linhas.melhor,false);
+  }
   if (!passos.length) return;
   const e=S.explicando={n,passos,i:0,auto:!matchMedia('(prefers-reduced-motion: reduce)').matches};
   tab.setas=[];
@@ -43,7 +55,7 @@ function controlesExplicacao(e) {
   const el=$('#painel .treino');
   if (!el) return;
   el.innerHTML=`<div class="passo-rev"><span>${p.titulo}</span><span>${e.i+1} / ${e.passos.length}</span></div>
-    <div class="fala">${p.cl?selo(p.cl):''}<div aria-live="polite"><strong>${esc(p.t)}</strong><p>${esc(p.texto)}</p></div></div>
+    <div class="fala">${p.cl?selo(p.cl):''}<div aria-live="polite"><strong>${esc(verLance(p.t))}</strong><p>${esc(verLance(p.texto))}</p></div></div>
     <div class="botoes"><button data-acao="rv-anterior" ${e.i?'':'disabled'}>Anterior</button>
     <button data-acao="rv-play">${fim?'Repetir':e.auto?'Pausar':'Continuar'}</button>
     <button data-acao="rv-passo" ${fim?'disabled':''}>Próximo</button>
@@ -54,14 +66,15 @@ async function desenhaPasso(e) {
   const p=e.passos[e.i];
   controlesExplicacao(e);
   tab.setas=[];
-  if(!await tab.anima(p.pos,p.m,p.depois,p.cl) || S.explicando!==e) return;
+  if(!await tab.anima(p.pos,p.m,p.depois,p.cl) || S.explicando!==e || e.passos[e.i]!==p) return;
+  tab.setas = p.setas; tab.pintaSetas();
   agendaPasso(e);
 }
 function agendaPasso(e) {
   clearTimeout(e.timer);
   if(e.auto && e.i+1<e.passos.length) e.timer=setTimeout(()=>{
     if(S.explicando===e){e.i++;desenhaPasso(e);}
-  },e.i?1400:2600);
+  },Math.max(2000, Math.min(8500, e.passos[e.i].texto.length * 48)));
 }
 function passoExplicacao(delta) {
   const e=S.explicando;

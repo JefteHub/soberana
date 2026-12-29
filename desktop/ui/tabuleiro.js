@@ -27,7 +27,7 @@ class Tabuleiro {
   // O desenho depende do estilo escolhido nos ajustes (aparencia.js).
   static peca(v) { return desenhaPeca(v); }
 
-  mostra(pos, ultimo = null, animando = false, cl = null) { this.seloNovo = animando; this.cl = ultimo && cl; this.anim++; this.animando = animando; this.pos = pos; this.ultimo = ultimo; this.sel = null; this.arrasta = null; this.minhas = []; this.rascunho = null; this.pinta(); }
+  mostra(pos, ultimo = null, animando = false, cl = null) { this.cl = ultimo && cl; this.anim++; this.animando = animando; this.pos = pos; this.ultimo = ultimo; this.sel = null; this.arrasta = null; this.minhas = []; this.rascunho = null; this.pinta(); }
 
   // Mostra o lance saindo de "antes" e termina em "depois".
   async anima(antes, m, depois, cl = null) {
@@ -71,17 +71,24 @@ class Tabuleiro {
   }
   // Símbolo da revisão no canto da casa de chegada. Aparece junto com o lance, antes de a peça terminar de andar.
   pintaSelo() {
+    // Preserva o nó entre repinturas para não reiniciar a animação.
+    const novo = this.ultimo !== this.seloLance || this.cl !== this.seloClasse;
+    if (!novo && this.seloVirado === this.virado) return;
+    this.seloLance = this.ultimo;
+    this.seloClasse = this.cl;
+    this.seloVirado = this.virado;
     let h = '';
     if (this.cl && this.ultimo) {
+      const brilho = novo && this.cl === 'b';
       const [x, y] = this.xy(this.ultimo.cam.at(-1));
-      h = `<g pointer-events="none" transform="translate(${Math.min(x+40,778)} ${Math.max(y-40,22)})"><g class="${this.seloNovo ? 'selo-novo' : ''}">${desenhoSelo(this.cl)}</g></g>`;
+      h = `<g pointer-events="none" transform="translate(${Math.min(x+40,778)} ${Math.max(y-40,22)})">${brilho ? '<circle class="onda-brilhante" r="20" fill="none" stroke="#53e0d8" stroke-width="3"/>' : ''}<g class="${brilho ? 'entra-brilhante' : ''}">${desenhoSelo(this.cl)}</g></g>`;
     }
     this.g.selos.innerHTML = h;
   }
   // O veredito chegou depois do lance: troca só o símbolo e a cor das casas, sem mexer nas peças.
   marcaLance(cl) {
     if (!this.ultimo) return;
-    this.cl = cl; this.seloNovo = true;
+    this.cl = cl;
     for (const e of this.g.marcas.querySelectorAll('.ult')) e.setAttribute('class', 'ult ' + (cl || ''));
     this.pintaSelo();
   }

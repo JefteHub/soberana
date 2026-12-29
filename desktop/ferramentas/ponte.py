@@ -1,4 +1,4 @@
-"""Abre a interface no navegador, sem a casca nativa, ligada a engine real. Serve para testar e tirar fotos.
+﻿"""Abre a interface no navegador, sem a casca nativa, ligada a engine real. Serve para testar e tirar fotos.
 from ponte import abre  ->  with abre() as (pagina, erros): ..."""
 import contextlib, functools, http.server, os, subprocess, threading
 from pathlib import Path
@@ -13,7 +13,7 @@ EXTRA = {}  # comandos da casca que a prévia responde de verdade (Lidraughts); 
 
 
 @contextlib.contextmanager
-def abre(w=1280, h=820, inicio="", candidata=None, base=None):
+def abre(w=1280, h=820, inicio="", candidata=None, base=None, visivel=False):
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
     s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, directory=os.environ.get('SOB_UI') or str(D / 'ui')))
@@ -60,7 +60,8 @@ def abre(w=1280, h=820, inicio="", candidata=None, base=None):
         return None
     try:
         with sync_playwright() as pw:
-            b = pw.chromium.launch(channel='msedge'); g = b.new_page(viewport={'width': w, 'height': h})
+            b = pw.chromium.launch(channel='msedge', headless=not visivel, args=['--start-maximized'] if visivel else [])
+            g = b.new_page(no_viewport=True) if visivel else b.new_page(viewport={'width': w, 'height': h})
             g.on('pageerror', lambda e: erros.append(str(e))); g.on('console', lambda m: m.type == 'error' and '404' not in m.text and erros.append(m.text))
             g.expose_function('__invoca', invoca); g.expose_function('__linhas', pega); g.add_init_script(JS)
             if inicio: g.add_init_script(inicio)
