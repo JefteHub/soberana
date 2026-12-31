@@ -93,6 +93,10 @@ Nos dois casos, se aparecer "O Windows protegeu o computador", clique em **Mais 
 
 Funciona no Windows 10 e 11 de 64 bits, e não precisa de senha de administrador. Em computadores mais antigos, o programa usa sozinho uma versão compatível da engine. Ficou com dúvida? O [guia](docs/GUIA.md) mostra tudo passo a passo. Achou um problema? [Conte aqui](../../issues).
 
+## Desenvolvimento e sugestões
+
+A Soberana é um projeto independente, gratuito e de código aberto. O desenvolvimento ocorre conforme a disponibilidade do autor e as prioridades técnicas do projeto. Sugestões são bem-vindas, mas não implicam compromisso de implementação ou prazo.
+
 ## Visão geral
 
 A Soberana joga damas brasileiras: o jogo de damas internacionais (captura obrigatória da maior quantidade de peças, dama voadora, peão captura para trás) num tabuleiro 8x8.
