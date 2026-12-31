@@ -6,7 +6,7 @@ const FONTE = { L: 'Lidraughts', C: 'Campeonatos', P: 'PlayOK', I: 'Importada', 
 const FIM_BUSCA = { d: 'fim por desistência', t: 'fim por tempo', e: 'empate por regra ou acordo', m: 'jogada até o fim' };
 const SENTIDO = { data: ['Mais novas', 'Mais antigas'], pontos: ['Mais fortes', 'Mais fracas'], lances: ['Mais longas', 'Mais curtas'], duracao: ['Mais demoradas', 'Mais rápidas'] };
 // Grupos do painel de filtros e o que cada etiqueta mostra quando o filtro está ativo.
-const GRUPOS_BUSCA = { jog: ['j1', 'cor', 'j2'], res: ['res', 'fim'], abl: ['abertura', 'comeco', 'sorteio', 'pts1', 'pts2', 'lan1', 'lan2'], rit: ['dia1', 'dia2', 'ini1', 'ini2', 'inc1', 'inc2', 'dur1', 'dur2'], ori: ['base', 'fonte', 'vale', 'puzzle'], pos: ['mbp', 'mbd', 'mpp', 'mpd'], posicao: ['posicao'] };
+const GRUPOS_BUSCA = { jog: ['j1', 'cor', 'j2'], res: ['res', 'fim'], abl: ['abertura', 'comeco', 'sorteio', 'pts1', 'pts2', 'lan1', 'lan2'], rit: ['dia1', 'dia2', 'ini1', 'ini2', 'inc1', 'inc2', 'dur1', 'dur2'], bases: ['base'], ori: ['fonte', 'vale', 'puzzle'], pos: ['mbp', 'mbd', 'mpp', 'mpd'], posicao: ['posicao'] };
 const temFiltro = () => Object.values(GRUPOS_BUSCA).flat().some((k) => S.b.f[k] !== VAZIA[k]);
 function etiquetasBusca() {
   const f = S.b.f, txt = (k) => $(`#bu-${k}`)?.selectedOptions?.[0]?.textContent || f[k];
@@ -153,13 +153,14 @@ function desenhaBusca(P) {
   const grupo = (k, titulo, corpo) => { const n = GRUPOS_BUSCA[k].filter((c) => f[c] !== VAZIA[c]).length;
     return `<details class="grupo" data-grupo-busca="${k}" ${b.abertos.has(k) || n ? 'open' : ''}><summary>${titulo}${n ? `<span class="conta">${n}</span>` : ''}</summary><section>${corpo}</section></details>`; };
   P.innerHTML = `<div class="busca"><form class="filtros" id="bu-form"><header><h1>Busca avançada</h1><button type="button" data-acao="bu-limpa" ${temFiltro() ? '' : 'hidden'}>Limpar</button></header>
+    ${htmlCampoBase(f)}
     ${htmlPosicaoBusca(f)}
     ${grupo('jog', 'Jogadores', `${campo('j1', 'Jogador', nome('j1', 'Apelido'))}${campo('cor', 'Jogou de', esc1('cor', [['', 'Qualquer cor'], ['b', 'Brancas'], ['p', 'Pretas']]))}${campo('j2', 'Adversário', nome('j2', 'Apelido'))}
       <div class="online inteira" id="bu-online" hidden><div><b>Lidraughts</b><span id="bu-online-txt"></span></div><button type="button" class="forte" data-acao="bu-lid" id="bu-lid"></button></div>`)}
     ${grupo('res', 'Resultado', `${campo('res', 'Resultado', esc1('res', [['', 'Qualquer'], ['ganhou', 'O jogador venceu'], ['perdeu', 'O jogador perdeu'], ['b', 'Brancas venceram'], ['p', 'Pretas venceram'], ['e', 'Empate']]))}${campo('fim', 'Terminou por', esc1('fim', [['', 'Qualquer motivo'], ['m', 'Jogada até o fim'], ['d', 'Desistência'], ['t', 'Tempo'], ['e', 'Empate por regra ou acordo']]))}`)}
     ${grupo('abl', 'Abertura e lances', `${campo('abertura', 'Abertura', esc1('abertura', [['', 'Qualquer'], ...aberturasEmOrdem().map(([n]) => [n, n])]))}${campo('comeco', 'Começo', esc1('comeco', [['', 'Qualquer'], ['n', 'Normal'], ['s', 'Sorteado'], ['p', 'Posição montada']]))}${campo('sorteio', 'Sorteio', htmlSorteios(f.sorteio)).replace('<label', '<label class="so-sorteio"').replace('<select', '<select class="so-sorteio"')}${campo('pts1', 'Pontos, em média', faixa('pts', 'number', 'Pontos'))}${campo('lan1', 'Lances', faixa('lan', 'number', 'Lances'))}`)}
     ${grupo('rit', 'Data e ritmo', `${campo('dia1', 'Data', faixa('dia', 'date', 'Data').replace('faixa', 'faixa datas'))}${campo('ini1', 'Relógio, em minutos', faixa('ini', 'number', 'Minutos'))}${campo('inc1', 'Acréscimo, em segundos', faixa('inc', 'number', 'Segundos'))}${campo('dur1', 'Duração, em minutos', faixa('dur', 'number', 'Duração'))}`)}
-    ${grupo('ori', 'Origem', `${htmlCampoBase(f)}${campo('fonte', 'De onde veio', esc1('fonte', [['', 'Todas'], ...Object.entries(FONTE)]))}${campo('vale', 'Tipo', esc1('vale', [['', 'Qualquer'], ['1', 'Valendo pontos'], ['0', 'Amistosa']]))}<label class="linha inteira">Só partidas que viraram puzzle<input type="checkbox" name="puzzle" ${f.puzzle ? 'checked' : ''}></label>`)}
+    ${grupo('ori', 'Origem', `${campo('fonte', 'De onde veio', esc1('fonte', [['', 'Todas'], ...Object.entries(FONTE)]))}${campo('vale', 'Tipo', esc1('vale', [['', 'Qualquer'], ['1', 'Valendo pontos'], ['0', 'Amistosa']]))}<label class="linha inteira">Só partidas que viraram puzzle<input type="checkbox" name="puzzle" ${f.puzzle ? 'checked' : ''}></label>`)}
     ${grupo('pos', 'Material', htmlFiltroPosicional(f).replace(/^<section class="material">/, '<div class="material inteira">').replace(/<\/section>$/, '</div>'))}
     ${grupo('cap', 'Capturas e damas', htmlCapturas(esc1, campo, faixa))}
     <datalist id="bu-nomes">${b.frequentes.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></form>
@@ -182,7 +183,7 @@ function listaBusca() {
 }
 let timerProcura;
 document.addEventListener('input', (e) => {
-  const k = e.target.name; if (S.aba !== 'busca' || !S.b?.todas || !(k in VAZIA)) return;
+  const k = e.target.name; if (S.aba !== 'busca' || !S.b?.todas || !e.target.closest('.busca') || !Object.hasOwn(VAZIA, k)) return;
   S.b.f[k] = e.target.type === 'checkbox' ? (e.target.checked ? '1' : '') : e.target.value;
   if (k === 'j1' || k === 'j2') { botaoLid(); sugereLid(e.target); }
   if (['cor', 'dia1', 'dia2', 'vale'].includes(k)) botaoLid();

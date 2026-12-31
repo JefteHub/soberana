@@ -486,3 +486,10 @@ body:not(.resolvendo,.estudando,.assistindo)>.direita {margin-right:var(--folga)
 @media (max-width: 720px) { .regras-limpa { grid-template-columns: 1fr; } }
 .teoria {display:grid;gap:6px} .teoria p {margin:0} .teoria .nome-teoria {font-weight:600;font-size:17px;color:var(--forte)} .teoria > button {justify-self:start;margin-top:4px}
 .segue-teoria {display:grid;gap:5px;margin-top:6px} .segue-teoria h4 {margin:0;font-size:13.5px;font-weight:600;color:var(--forte)} .segue-teoria div {display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:13.5px} .segue-teoria b {color:var(--forte);font-weight:600;min-width:52px} .segue-teoria span {color:var(--fraco)} .segue-teoria i {height:5px;border-radius:3px;background:linear-gradient(var(--azul),var(--azul)) 0/var(--p) 100% no-repeat var(--alto)}
+
+.filtros .base-campo { margin-bottom: 14px; }
+.painel-bases h2 { overflow-wrap: anywhere; }
+.acoes-base { display: grid; gap: 6px; margin: 16px 0; }
+.acoes-base button { text-align: left; padding: 10px 14px; }
+.painel-bases button.perigo { background: #572e34; color: #ffbbb7; }
+.painel-bases button.perigo:hover { background: #763940; }

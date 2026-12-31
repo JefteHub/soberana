@@ -1,15 +1,15 @@
 {
-  "versao": "0.9.6",
+  "versao": "0.9.7",
   "itens": [
     {
-      "img": "otimo096.webp",
-      "titulo": "Um lance quase tão forte quanto o melhor",
-      "texto": "O polegar verde marca um lance Ótimo. O Excelente continua com ! nas decisões críticas. Só o Brilhante ganha uma animação ao aparecer no tabuleiro."
+      "img": "bases097.webp",
+      "titulo": "Bases no topo da busca",
+      "texto": "Na Busca avançada, use o seletor para filtrar as partidas ou abra Bases e clique em Opções para renomear, juntar ou exportar uma base."
     },
     {
-      "img": "motivos096.webp",
-      "titulo": "Veja por que a alternativa funciona",
-      "texto": "A revisão compara respostas, aponta ameaças e mostra quais peças estão em jogo. Use Explicar para acompanhar os saltos e as recapturas no tabuleiro."
+      "img": "excluir097.webp",
+      "titulo": "Exclua só a base escolhida",
+      "texto": "O botão Excluir base agora funciona dentro da janela. Confira o nome antes de confirmar. As partidas continuam no programa e as outras bases ficam intactas."
     }
   ]
 }

@@ -8,8 +8,8 @@ const chaveBase = (x) => (x.c[0][0] === 'M' ? 'M|' + x.c[9] + x.c[12] : x.c[0]);
 const chaveIgual = (x) => [x.c[11], x.c[12], x.c[1], x.c[2], x.c[9]].join('|'); // a mesma partida vinda de duas fontes
 let cacheBases = null;
 const listaBases = () => (cacheBases ??= (dado('bases') || []).map((b) => ({ ...b, set: new Set(b.ids) })));
-function salvaBases() {
-  dado('bases', listaBases().map(({ id, nome, ids }) => ({ id, nome, ids })));
+function salvaBases(bases = listaBases()) {
+  dado('bases', bases.map(({ id, nome, ids }) => ({ id, nome, ids })));
   cacheBases = null;
 }
 const baseDe = (id) => listaBases().find((b) => b.id === id);
@@ -38,7 +38,7 @@ function novaBase(pronto, sugestao = 'Minha base') {
 
 // Filtro da busca
 const filtroBase = (f) => { const b = f.base && baseDe(f.base); return b ? (x) => b.set.has(chaveBase(x)) : null; };
-const htmlCampoBase = (f) => `<label for="bu-base">Base</label><div class="base-campo"><select name="base" id="bu-base"><option value="">Todas as partidas</option>${listaBases().map((b) => `<option value="${esc(b.id)}" ${f.base === b.id ? 'selected' : ''}>${esc(b.nome)} (${num(b.ids.length)})</option>`).join('')}</select><button type="button" data-acao="bu-bases" title="Criar, juntar e limpar bases">Bases</button></div>`;
+const htmlCampoBase = (f) => `<div class="base-campo"><select aria-label="Base" name="base" id="bu-base"><option value="">Todas as partidas</option>${listaBases().map((b) => `<option value="${esc(b.id)}" ${f.base === b.id ? 'selected' : ''}>${esc(b.nome)} (${num(b.ids.length)})</option>`).join('')}</select><button type="button" data-acao="bu-bases" title="Criar, renomear, juntar ou excluir bases">Bases</button></div>`;
 
 // Menu "Adicionar a uma base" para uma lista de partidas
 function menuPoeEmBase(partidas, px, py) {
@@ -78,7 +78,7 @@ function tiraDaBusca(x) {
   const op = [['esta', `${x.c[1]} × ${x.c[2]}`, 'Só esta partida', [x], ''], ...gente.map((n, i) => { const l = de(n); return ['j' + i, `Todas de ${n}`, plural(l.length), l, n]; })];
   let certeza = false;
   d.innerHTML = `<form method="dialog" class="tira-busca"><h2>Tirar da busca</h2><fieldset><legend>O que sai</legend>${op.map(([k, t, s], i) => `<label class="opcao-tira"><input type="radio" name="que" value="${i}" ${i ? '' : 'checked'}><span><b>${esc(t)}</b><small>${esc(s)}</small></span></label>`).join('')}</fieldset>
-    <fieldset><legend>Como</legend><div class="dois-tira"><label class="opcao-tira"><input type="radio" name="como" value="esconde" checked><span><b>Esconder</b><small>Continua guardada. Você traz de volta quando quiser.</small></span></label><label class="opcao-tira"><input type="radio" name="como" value="exclui"><span><b>Excluir</b><small>Apaga as suas. As que vêm com o programa deixam de aparecer.</small></span></label></div></fieldset>
+    <fieldset><legend>Como</legend><div class="dois-tira"><label class="opcao-tira"><input type="radio" name="como" value="esconde" checked><span><b>Esconder</b><small>Continua guardada. Você traz de volta quando quiser.</small></span></label><label class="opcao-tira"><input type="radio" name="como" value="exclui"><span><b>Excluir</b><small>Afeta todas as bases. Apaga suas partidas e oculta as que vêm com o programa.</small></span></label></div></fieldset>
     <p class="fraco" id="tira-aviso"></p><div class="botoes"><button type="button" data-fecha>Cancelar</button><button class="forte" value="ok"></button></div></form>`;
   const f = $('form', d), b = $('button.forte', f);
   const mostra = () => {
@@ -184,31 +184,32 @@ function painelEscondidas() {
 // Painel de bases
 function painelBases() {
   const d = $('#form'), l = listaBases();
-  const conta = (b) => { const n = partidasDaBase(b).length; return n === b.ids.length ? num(n) : `${num(n)} de ${num(b.ids.length)}`; };
+  const chaves = new Set(S.b.completas.map(chaveBase));
+  const conta = (b) => { const n = b.ids.filter(k => chaves.has(k)).length; return n === b.ids.length ? num(n) : `${num(n)} de ${num(b.ids.length)}`; };
   d.innerHTML = `<form method="dialog" class="painel-bases"><h2>Bases</h2>
     <p class="fraco">Uma base junta partidas de qualquer origem. Para montar uma por tema, filtre na busca e use "Pôr na base".</p>
-    ${l.length ? `<ul>${l.map((b) => `<li><div><strong>${esc(b.nome)}</strong><small>${conta(b)} ${b.ids.length === 1 ? 'partida' : 'partidas'}</small></div><button type="button" data-base-menu="${esc(b.id)}" aria-label="Opções de ${esc(b.nome)}" title="Opções">•••</button></li>`).join('')}</ul>` : '<p>Nenhuma base ainda.</p>'}
+    ${l.length ? `<ul>${l.map((b) => `<li><div><strong>${esc(b.nome)}</strong><small>${conta(b)} ${b.ids.length === 1 ? 'partida' : 'partidas'}</small></div><button type="button" data-base-menu="${esc(b.id)}" aria-label="Opções de ${esc(b.nome)}" title="Opções">Opções</button></li>`).join('')}</ul>` : '<p>Nenhuma base ainda.</p>'}
     <div class="botoes"><button type="button" data-fecha>Fechar</button><button type="button" class="forte" data-base-nova>Nova base</button></div></form>`;
   const f = $('form', d);
   f.onclick = (e) => {
     const t = e.target;
     if (t.closest('[data-fecha]')) return d.close();
     if (t.closest('[data-base-nova]')) return novaBase(() => { redesenhaBusca(); painelBases(); });
-    const m = t.closest('[data-base-menu]'); if (m) { const r = m.getBoundingClientRect(); menuBase(baseDe(m.dataset.baseMenu), r.left, r.bottom); }
+    const m = t.closest('[data-base-menu]'); if (m) menuBase(baseDe(m.dataset.baseMenu));
   };
   if (!d.open) d.showModal();
 }
-function menuBase(b, px, py) {
+function menuBase(b) {
   const volta = () => { redesenhaBusca(); painelBases(); };
   const outras = listaBases().filter((x) => x !== b);
-  abreMenu(px, py, [
+  const acoes = [
     ['Ver na busca', () => { $('#form').close(); S.b.f = { ...VAZIA, base: b.id }; redesenhaBusca(); }],
     ['Renomear', () => formulario('Renomear base', [['nome', 'Nome', 'texto', b.nome]], 'Salvar', (v) => { b.nome = nomeLivre(v.nome || b.nome, b); salvaBases(); setTimeout(volta); })],
     outras.length && ['Juntar com outra base…', () => formulario(`Juntar ${esc(b.nome)}`, [['outra', 'Trazer as partidas de', 'escolha', outras.map((x) => [x.id, x.nome]), outras[0].id], ['apaga', 'Depois', 'escolha', [['', 'Manter a outra base'], ['1', 'Excluir a outra base']], '']], 'Juntar', (v) => {
       const o = baseDe(v.outra), n = o.ids.filter((k) => !b.set.has(k)).length;
       for (const k of o.ids) if (!b.set.has(k)) { b.set.add(k); b.ids.push(k); }
-      const fica = v.apaga ? listaBases().filter((x) => x !== o) : listaBases();
-      dado('bases', fica.map(({ id, nome, ids }) => ({ id, nome, ids }))); cacheBases = null;
+      salvaBases(v.apaga ? listaBases().filter(x => x.id !== o.id) : listaBases());
+      if (v.apaga && S.b.f.base === o.id) S.b.f.base = b.id;
       avisa(`${num(n)} ${n === 1 ? 'partida nova' : 'partidas novas'} em ${b.nome}.`); setTimeout(volta);
     })],
     ['Compactar e tirar repetidas', () => {
@@ -220,6 +221,37 @@ function menuBase(b, px, py) {
       const l = partidasDaBase(b); if (!l.length) return avisa('A base está vazia.');
       if (await motor.invoke('arquivo_salva', { nome: (b.nome.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'base') + '.pdn', texto: l.map(pdnPartida).join('\n\n') })) avisa('Base salva.');
     }],
-    ['Excluir base', () => { dado('bases', listaBases().filter((x) => x !== b).map(({ id, nome, ids }) => ({ id, nome, ids }))); cacheBases = null; if (S.b.f.base === b.id) S.b.f.base = ''; avisa('Base excluída. As partidas continuam na busca.'); volta(); }, 'Excluir mesmo?'],
-  ]);
+    ['Excluir base', () => {
+      const d = $('#form');
+      d.innerHTML = `<form class="painel-bases"><h2>Excluir “${esc(b.nome)}”?</h2>
+        <p>Só esta base será excluída. As partidas e as outras bases serão mantidas.</p>
+        <div class="botoes"><button type="button" data-cancela>Cancelar</button><button type="button" class="perigo" data-confirma>Excluir base</button></div></form>`;
+      const cancela = $('[data-cancela]', d);
+      cancela.onclick = () => painelBases();
+      cancela.focus();
+      $('[data-confirma]', d).onclick = () => {
+        const restantes = listaBases().filter(x => x.id !== b.id);
+        salvaBases(restantes);
+        if (S.b.f.base === b.id) S.b.f.base = '';
+        avisa('Base excluída. As partidas foram mantidas.');
+        volta();
+      };
+    }],
+  ].filter(Boolean);
+  // O menu global fica fora da camada modal. Mantenha as ações no próprio diálogo.
+  const d = $('#form');
+  d.innerHTML = `<div class="painel-bases"><h2>${esc(b.nome)}</h2><div class="acoes-base"></div>
+    <div class="botoes"><button data-volta>Voltar às bases</button></div></div>`;
+  const lista = $('.acoes-base', d);
+  for (const [texto, acao] of acoes) {
+    const botao = document.createElement('button');
+    botao.textContent = texto;
+    if (texto === 'Excluir base') botao.className = 'perigo';
+    botao.onclick = async () => {
+      try { await acao(); } catch (erro) { avisa(erro.message); }
+    };
+    lista.append(botao);
+  }
+  $('[data-volta]', d).onclick = () => painelBases();
+  lista.firstChild.focus();
 }
